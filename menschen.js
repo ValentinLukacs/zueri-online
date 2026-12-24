@@ -19,11 +19,21 @@ const RITT = {
   velo_halt: { n: 1, fps: 1, neig: .14, hand: s => amLenker(s, 0), fuss: s => s > 0 ? tritt(1, .5) : [.10, -.80, -.36], elle: [-.45, -.6, .55], hd: [.86, -.42, -.06], seite: -.10 },
   auto: { n: 8, fps: 8, neig: -.20, hand: (s, u) => amRad(s, u * 2 - 1, [.535, .34, 0], .17), fuss: s => [.82, -.24, s * .13], elle: [-.2, -.8, .5], hd: [.80, .30, -.28], fl: .35 },
   boot: { n: 8, fps: 8, neig: .16, hand: (s, u) => amRad(s, u * 2 - 1, [.70, .22, 0], .17), fuss: s => [.55, -.22, s * .16], elle: [-.2, -.8, .5], hd: [.90, .05, -.22], fl: .1 } };
+// Arme neu geführt, alles andere aus der Aufnahme `auf`: Geige spielen, einen grossen Kopf oder einen Kasten vor sich tragen.
+// Masse in Metern ab Schulterhöhe zwischen den Schultern: x voraus, y hoch, z rechts.
+export const GEIGE = { kinn: [.085, .045, -.115], hals: [.80, .10, -.59], breit: [.585, -.09, .806] }; // Kinnhalter, Richtung des Halses, Strichrichtung
+const strich = u => { const w = Math.sin(u * 6.28319), k = .34 + .23 * w; return GEIGE.kinn.map((v, i) => v + GEIGE.hals[i] * .175 + GEIGE.breit[i] * k + (i === 1 ? .055 : 0)); };
+const FUEHRUNG = {
+  geige: { auf: 'warten', n: 32, fps: 22, hand: (s, u) => s < 0 ? GEIGE.kinn.map((v, i) => v + GEIGE.hals[i] * .54 + (i === 1 ? -.03 : 0)) : strich(u), elle: s => s < 0 ? [.1, -1, -.05] : [-.15, -.75, .7], hd: s => s < 0 ? [.45, .75, .35] : [.55, -.25, -.75], neig: [.10, -.32] },
+  tragen: { auf: 'warten', hand: s => [.40, -.30, s * .35], elle: s => [-.35, -.8, s * .45], hd: s => [.80, .1, -s * .25] },
+  geh_tragen: { auf: 'geh1', hand: s => [.40, -.30, s * .35], elle: s => [-.35, -.8, s * .45], hd: s => [.80, .1, -s * .25] },
+  renn_tragen: { auf: 'renn', hand: s => [.42, -.28, s * .35], elle: s => [-.35, -.8, s * .45], hd: s => [.80, .1, -s * .25] } };
 function knochenbild(J, B) {
+  for (const k in FUEHRUNG) { const c = FUEHRUNG[k], b = J.clips[c.auf]; c.n ??= b.n; c.fps ??= b.fps; c.ab = b.ab; c.bn = b.n; c.schritt = b.schritt; }
   // Vorwärtskinematik je Figur und Bild; Füsse werden auf den Boden gestellt
-  const nb = J.knochen.length, n0 = J.zeilen, nz = n0 + Object.values(RITT).reduce((a, c) => a + c.n + 1, 0), nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, q = new Int16Array(B, J.dreh, n0 * nb * 4), hu = new Float32Array(B, J.huefte, n0 * 3), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
+  const nb = J.knochen.length, n0 = J.zeilen, nz = n0 + [...Object.values(RITT), ...Object.values(FUEHRUNG)].reduce((a, c) => a + c.n + 1, 0), nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, q = new Int16Array(B, J.dreh, n0 * nb * 4), hu = new Float32Array(B, J.huefte, n0 * 3), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
   const R = new Float32Array(nb * 9), P = new Float32Array(nb * 3), E = J.eltern, art = []; for (const k in J.clips) { const c = J.clips[k]; for (let i = 0; i <= c.n; i++) art[c.ab + i] = c; }
-  { let z = n0; for (const k in RITT) { const c = RITT[k]; J.clips[k] = { ab: z, n: c.n, fps: c.fps, schritt: 0, art: 'fahr', ding: 0 }; z += c.n + 1; } }
+  { let z = n0; for (const k in RITT) { const c = RITT[k]; J.clips[k] = { ab: z, n: c.n, fps: c.fps, schritt: 0, art: 'fahr', ding: 0 }; z += c.n + 1; } for (const k in FUEHRUNG) { const c = FUEHRUNG[k]; J.clips[k] = { ab: z, n: c.n, fps: c.fps, schritt: c.schritt, art: 'gefuehrt', ding: 0 }; z += c.n + 1; } }
   // Drehung, die Richtung a auf b legt, dazu ein Drall um b; zeilenweise 3x3
   const ZW = new Float32Array(9), nn = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], pkt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   // Glied ausrichten: Richtung ra der Ruhehaltung nach d, Beugeachse der Ruhehaltung rb nach e
@@ -52,8 +62,15 @@ function knochenbild(J, B) {
         for (const k of [sn + 'Hand', sn + 'FingerBase', sn + 'HandFinger1', sn[0] + 'Thumb']) rahmen(I[k], ruhe(G, I[sn + 'HandFinger1']), [.75, .25, .1 * s], hd, [0, k.endsWith('Finger1') ? 1 : 1, 0]);
         if (c.neig > -.5) { const q = I[sn + 'HandFinger1'], w = nn([hd[0] * .35, -.9, hd[2]]); folge(I[sn + 'FingerBase']); rahmen(q, ruhe(I[sn + 'FingerBase'], q), [.75, .25, .1 * s], w, [1, 0, 0]); } folge(I[sn + 'FingerBase']); folge(I[sn + 'HandFinger1']); folge(I[sn[0] + 'Thumb']);
         const z = c.fuss(s, u); glied(O, K, X, z, [1, .5, .10 * s], [1, 0, 0]); const n = c.fl || (sn === 'Left' && se ? 0 : -.12), CC = Math.cos(n), SS = Math.sin(n); for (const k of [X, Y]) { R.set([CC, -SS, 0, SS, CC, 0, 0, 0, 1], k * 9); } folge(Y); } };
-    const zeileRitt = []; for (const k in RITT) for (let i = 0; i <= RITT[k].n; i++) zeileRitt.push([RITT[k], i]);
-    for (let r = 0; r < nz; r++) { r < n0 ? lage(r) : reite(...zeileRitt[r - n0]); for (let b = 0; b < nb; b++) { const g = b * 9, h = H[b]; for (let k = 0; k < 3; k++) { const o = (r * W + (n * nb + b) * 3 + k) * 4, a = R[g + k * 3], c = R[g + k * 3 + 1], e = R[g + k * 3 + 2]; D[o] = half(a); D[o + 1] = half(c); D[o + 2] = half(e); D[o + 3] = half(P[b * 3 + k] - (a * h[0] + c * h[1] + e * h[2]) - (k === 1 && r < n0 ? tief[r] : 0)); } } }
+    /** Arme und Hände nach Zielpunkten, die mit dem Brustkorb mitgehen */
+    const fuehre = (c, i) => { const r = c.ab + Math.round(i / c.n * c.bn) % (c.bn + 1); lage(c.auf === 'warten' && c.fps === 22 ? c.ab : r); const u = i / c.n, gr = f.hoehe / 1.72, a = ort(I.LeftArm), b = ort(I.RightArm), m = [0, 1, 2].map(k => (a[k] + b[k]) / 2);
+      if (c.neig) { const [vor, seit] = c.neig, C = Math.cos(-vor), S = Math.sin(-vor), D2 = Math.cos(-seit), T = Math.sin(-seit); for (const k of ['Neck1', 'Head']) { const g = I[k] * 9; for (let j = 0; j < 3; j++) { let x = R[g + j], y = R[g + 3 + j], z = R[g + 6 + j]; const y1 = D2 * y - T * z, z1 = T * y + D2 * z; y = y1; z = z1; R[g + j] = C * x - S * y; R[g + 3 + j] = S * x + C * y; R[g + 6 + j] = z; } } folge(I.Head); }
+      for (const [sn, s] of [['Left', -1], ['Right', 1]]) { const A = I[sn + 'Arm'], F = I[sn + 'ForeArm'], G = I[sn + 'Hand'], hd = nn(c.hd(s)), hl = .085 * gr, g = c.hand(s, u);
+        glied(A, F, G, [0, 1, 2].map(k => m[k] + g[k] * gr - hd[k] * hl), c.elle(s), [-.6, -.1, .8 * s]);
+        for (const k of [sn + 'Hand', sn + 'FingerBase', sn + 'HandFinger1', sn[0] + 'Thumb']) rahmen(I[k], ruhe(G, I[sn + 'HandFinger1']), [.75, .25, .1 * s], hd, [0, 1, 0]); folge(I[sn + 'FingerBase']); folge(I[sn + 'HandFinger1']); folge(I[sn[0] + 'Thumb']); }
+      return tief[r]; };
+    const zeileRitt = []; for (const k in RITT) for (let i = 0; i <= RITT[k].n; i++) zeileRitt.push([RITT[k], i]); for (const k in FUEHRUNG) for (let i = 0; i <= FUEHRUNG[k].n; i++) zeileRitt.push([FUEHRUNG[k], i]);
+    for (let r = 0; r < nz; r++) { let ab_ = 0; if (r < n0) { lage(r); ab_ = tief[r]; } else { const z = zeileRitt[r - n0]; if (z[0].auf) ab_ = fuehre(...z); else reite(...z); } for (let b = 0; b < nb; b++) { const g = b * 9, h = H[b]; for (let k = 0; k < 3; k++) { const o = (r * W + (n * nb + b) * 3 + k) * 4, a = R[g + k * 3], c = R[g + k * 3 + 1], e = R[g + k * 3 + 2]; D[o] = half(a); D[o + 1] = half(c); D[o + 2] = half(e); D[o + 3] = half(P[b * 3 + k] - (a * h[0] + c * h[1] + e * h[2]) - (k === 1 ? ab_ : 0)); } } }
   });
   const t = new THREE.DataTexture(D, W, nz, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
@@ -92,7 +109,10 @@ export async function menschen({ scene, U, daten, bild, max = 60 }) {
     const o = new THREE.InstancedMesh(g, mat[0], m); o.customDepthMaterial = mat[1]; o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = st < 2; o.receiveShadow = true; o.userData.regt = true; scene.add(o); return { o, I, n: 0, m }; }));
   const fernzu = J.figuren.map((f, i) => FERN.includes(i) ? i : FERN.reduce((b, k) => { const g = J.figuren[k], w = h => Math.abs(h.g - f.g) * 3 + Math.abs(h.hoehe - f.hoehe) * 4 + (h.kl.slice(0, 5) === f.kl.slice(0, 5) ? 0 : .5); return w(g) < w(J.figuren[b]) ? k : b; }, FERN[0]));
   const M = new THREE.Matrix4(), C = J.clips, zeile = (c, t) => { const n = c.n, f = ((t * c.fps) % n + n) % n; return c.ab + f; };
-  return { J, clips: C, figuren: J.figuren, schritt: (f, c) => C[c].schritt * J.figuren[f].bein,
+  const nb = J.knochen.length, KD = kn.image.data, KW = kn.image.width, vonHalb = THREE.DataUtils.fromHalfFloat;
+  /** Lage eines Knochens in der Figur (Ruhelage auf Pose), damit Hut, Geige oder Sack an Kopf und Händen sitzen */
+  function knochen(f, name, clip, t, o) { const q = zeile(C[clip], t), r = Math.floor(q), u = q - r, b = J.knochen.indexOf(name), at = (z, k, i) => vonHalb(KD[(z * KW + (f * nb + b) * 3 + k) * 4 + i]), v = []; for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) v.push(at(r, k, i) * (1 - u) + (u ? at(r + 1, k, i) * u : 0)); return o.set(...v, 0, 0, 0, 1); }
+  return { J, clips: C, knochen, figuren: J.figuren, schritt: (f, c) => C[c].schritt * J.figuren[f].bein,
     /** f Figur, Ort, Drehung a (+x voraus), g Grösse, clip und Zeit in Sekunden, k [Oberteil, Hose, Tasche, Haar], clip2/t2/mix zum Überblenden */
     setze(cam, f, x, y, z, a, g, clip, t, k, clip2, t2, mix = 0, lage = null) {
       const e = Math.hypot(cam.x - x, cam.y - y - 1, cam.z - z); let st = e < STUFE[0] ? 0 : e < STUFE[1] ? 1 : 2, h = st === 2 ? fernzu[f] : f; const s = S[h][st]; if (s.n >= s.m) return; const i = s.n++, c = Math.cos(a) * g, q = Math.sin(a) * g, E = s.o.instanceMatrix.array, o = i * 16;

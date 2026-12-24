@@ -3,6 +3,7 @@ import * as THREE from 'three';
 const klemm = (a, b, x) => Math.max(a, Math.min(b, x)), nah = (a, b, k) => a + (b - a) * k, winkel = a => Math.atan2(Math.sin(a), Math.cos(a));
 // Gangarten nach Tempo (m/s, bei dem die Aufnahme echt ist). Dazwischen wird überblendet, alle beginnen mit demselben Fuss.
 const GAENGE = [[0, null], [1.45, 'geh1'], [2.1, 'flott'], [3.3, 'renn'], [5.0, 'sprint']];
+const TRAEGT = [[0, null], [1.45, 'geh_tragen'], [3.3, 'renn_tragen']]; // mit beiden Armen um etwas Grosses
 const PAUSEN = ['warten2', 'handy', 'warten', 'warten2', 'warten', 'foto', 'warten'];
 export const HAENDE = { hoch: 1.55, seite: .46, weit: 3.3, fov: 62 }; // Kamera: Höhe des Drehpunkts, Versatz zur Schulter, Abstand, Bildwinkel
 
@@ -27,10 +28,10 @@ export function figur({ volk, dicht, boden, U, scene, baeume = [], eng = () => n
     const oben = vy > .5 || ort.y - g > .4, c = C.sprung; if (oben) { s.inLuft = true; s.lt = klemm(0, 1, (4.6 - vy) / 9.2) * c.luft / c.fps; s.luft = Math.min(1, s.luft + dt * 11); }
     else { if (s.inLuft) { s.inLuft = false; s.lt = c.luft / c.fps; } if (s.luft > 0) { s.lt += dt; s.luft = Math.max(0, s.luft - dt * (s.v > 1 ? 6 : 2.6)); if (s.lt > (c.n - 2) / c.fps) s.lt = (c.n - 2) / c.fps; } }
     if (s.greif >= 0 && (s.greif += dt) > .7) s.greif = -1;
-    s.schirm = nah(s.schirm, U.uRegen.value > .3 && s.v < 3 && !s.inLuft && !eng() ? 1 : 0, 1 - Math.exp(-dt * 6));
+    s.schirm = nah(s.schirm, U.uRegen.value > .3 && s.traegt !== 'kopf' && s.v < 3 && !s.inLuft && !eng() ? 1 : 0, 1 - Math.exp(-dt * 6));
     // Stehen: nach einer Weile etwas anderes tun
     if (s.v < .15 && !oben) { s.steh += dt; if (s.p1) { s.pm += dt * 2; if (s.pm >= 1) { s.p0 = s.p1; s.p1 = null; s.pm = 0; } } else if (s.steh > 9) { s.steh = 0; s.p1 = PAUSEN[++s.nr % PAUSEN.length]; s.pm = 0; if (s.p1 === s.p0) s.p1 = null; } } else { s.steh = 0; s.p0 = 'warten'; s.p1 = null; s.pm = 0; } s.pt += dt;
-    s.i = 1; while (s.i < GAENGE.length - 1 && s.v > GAENGE[s.i][0]) s.i++; const [a0, ca] = GAENGE[s.i - 1], [a1, cb] = GAENGE[s.i]; s.m = klemm(0, 1, (s.v - a0) / (a1 - a0)); s.ca = ca; s.cb = cb;
+    const G_ = s.traegt === 'kopf' ? TRAEGT : GAENGE; s.i = 1; while (s.i < G_.length - 1 && s.v > G_[s.i][0]) s.i++; const [a0, ca] = G_[s.i - 1], [a1, cb] = G_[s.i]; s.m = klemm(0, 1, (s.v - a0) / (a1 - a0)); s.ca = ca; s.cb = cb;
     const lang = ca ? nah(schritt(ca), schritt(cb), s.m) : schritt(cb); const vor = s.phase; s.phase = (s.phase + s.v * dt / lang) % 1; if (!s.inLuft && s.v > .4 && Math.floor((vor + .46) * 2) % 2 !== Math.floor((s.phase + .46) * 2) % 2) s.tritte++; if (s.inLuft && s.v > 2.8) { const h = s.phase < .25 || s.phase > .75 ? 0 : .5; s.phase = (s.phase + winkel((h - s.phase) * 6.28319) / 6.28319 * Math.min(1, dt * 14) + 1) % 1; } }
 
   /** Vor dem Zeichnen der Menschen aufgerufen, siehe leben.js */
@@ -39,10 +40,10 @@ export function figur({ volk, dicht, boden, U, scene, baeume = [], eng = () => n
     { const { x, y, z } = s.ort, g = boden(x, z) ?? y, h = Math.max(0, y - g), d = .3, f = (a, b) => (b ?? g) - (a ?? g); nn.set(-f(boden(x - d, z), boden(x + d, z)), 2 * d, -f(boden(x, z - d), boden(x, z + d))).normalize(); fleck.quaternion.copy(q1.setFromUnitVectors(oben, nn)).multiply(q2.setFromAxisAngle(oben, s.a)); fleck.position.set(x, g + .025, z); const w = 1 + s.v * .06 + h * .5; fleck.scale.set(.95 * w, 1, .72 * w); fleck.material.opacity = Math.max(.12, 1 - h * .8); }
     const zeit = c => s.phase * C[c].n / C[c].fps, k = kleid(), { x, y, z } = s.ort, t = s.pt; let c1, t1, c2 = null, t2 = 0, m = 0;
     if (s.schirm > .5) { c1 = 'steh_schirm'; t1 = t; c2 = 'geh_schirm'; t2 = zeit('geh_schirm'); m = klemm(0, 1, s.v / 1.2); const hh = FG[wahl.f].hoehe / 1.7, co = Math.cos(s.a), si = Math.sin(s.a); setzeSchirm(x + co * .24 * hh + si * .10, y + 1.13 * hh, z - si * .24 * hh + co * .10, s.a); }
-    else if (!s.ca) { c1 = s.p0; t1 = t; c2 = s.cb; t2 = zeit(s.cb); m = s.m; if (m < .02 && s.p1) { c2 = s.p1; t2 = t; m = s.pm; } } else { c1 = s.ca; t1 = zeit(s.ca); c2 = s.cb; t2 = zeit(s.cb); m = s.m; }
-    if (s.greif >= 0) { const g = Math.min(1, s.greif / .22, (.7 - s.greif) / .25); c1 = m > .5 ? c2 : c1; t1 = m > .5 ? t2 : t1; c2 = 'greif'; t2 = t; m = g; }
+    else if (!s.ca) { c1 = s.traegt === 'kopf' ? 'tragen' : s.traegt && (s.p0 === 'handy' || s.p0 === 'foto') ? 'warten' : s.p0; t1 = t; c2 = s.cb; t2 = zeit(s.cb); m = s.m; if (m < .02 && s.p1 && !s.traegt) { c2 = s.p1; t2 = t; m = s.pm; } } else { c1 = s.ca; t1 = zeit(s.ca); c2 = s.cb; t2 = zeit(s.cb); m = s.m; }
+    if (s.greif >= 0 && s.traegt !== 'kopf') { const g = Math.min(1, s.greif / .22, (.7 - s.greif) / .25); c1 = m > .5 ? c2 : c1; t1 = m > .5 ? t2 : t1; c2 = 'greif'; t2 = t; m = g; }
     if (s.luft > .01) { if (m > .5) { c1 = c2; t1 = t2; } c2 = 'sprung'; t2 = Math.min(s.lt, (C.sprung.n - 1.01) / C.sprung.fps); const l = s.luft * s.luft * (3 - 2 * s.luft); m = l * (s.v > 2.8 ? .42 : 1); }
-    V.setze(cam, wahl.f, x, y, z, s.a, 1, c1, t1, k, c2, t2, m); }
+    s.pose = [c1, t1, c2, t2, m]; V.setze(cam, wahl.f, x, y, z, s.a, 1, c1, t1, k, c2, t2, m); }
 
   const dreh = new THREE.Vector3(), hin = new THREE.Vector3();
   // Ein Haus ist erst im Innern dicht: dünne Brüstungen und Geländer halten die Kamera nicht auf
