@@ -30,7 +30,7 @@ class Band {
 }
 
 /** teile: Formen aus data/fahrzeuge.txt, wasser: { hoehe: Uint16Array 1 m, sperre: Uint8Array 0,5 m }, trams(): Wagenmatrizen */
-export function fahren({ scene, U, volk, kern, teile, wasser, W, H, groundAt, block, setzeBlock, blocked, fig, ctl, cam, pos, trams, ton, mobil }) {
+export function fahren({ scene, U, volk, kern, teile, wasser, W, H, groundAt, block, feinSetze, blocked, fig, ctl, cam, pos, trams, ton, mobil }) {
   const { k } = kern, D = volk.D, V_ = volk.V_, fz = k.kern_fahrzeug(), DMAX = 72, dp = k.kern_speicher(DMAX * 12), zst = () => new Float32Array(k.memory.buffer, fz, 10);
   const see = (() => { const a = k.kern_speicher(W * H * 2), b = k.kern_speicher(W * H * 4); new Uint8Array(k.memory.buffer, a, W * H * 2).set(new Uint8Array(wasser.hoehe.buffer)); new Uint8Array(k.memory.buffer, b, W * H * 4).set(wasser.sperre); return k.kern_karte(W, H, a, b); })();
   const wasserAt = (x, z) => { const i = Math.floor(x + W / 2), j = Math.floor(H / 2 - z); if (i < 0 || j < 0 || i >= W || j >= H) return null; const v = wasser.hoehe[j * W + i]; return v ? v / 100 - 10 : null; };
@@ -67,10 +67,13 @@ export function fahren({ scene, U, volk, kern, teile, wasser, W, H, groundAt, bl
   let z_ = null, rest = 0, vor = new Float32Array(10), t0 = 0, will = false, maus = 9, yawZuletzt = 0, blend = 0; const altCam = new V3(), dreh = new V3(), hin = new V3(), b0 = [];
   const liste = { velo: D.velo, auto: D.auto, boot: D.boot };
   const zellen = (q, l, b, f) => { const c = Math.cos(q[3]), s = -Math.sin(q[3]), r = Math.hypot(l, b) + .5; for (let i = Math.floor((q[0] - r + W / 2) * 2); i <= (q[0] + r + W / 2) * 2; i++) for (let j = Math.floor((H / 2 - q[2] - r) * 2); j <= (H / 2 - q[2] + r) * 2; j++) { if (i < 0 || j < 0 || i >= W * 2 || j >= H * 2) continue; const x = (i + .5) / 2 - W / 2 - q[0], z = H / 2 - (j + .5) / 2 - q[2]; if (Math.abs(x * c + z * s) < l && Math.abs(-x * s + z * c) < b) f(j * W * 2 + i); } };
+  /** Der genaue Umriss im 25-cm-Raster: 1 fest, -1 wieder wie geladen */
+  const feld = (art, q, v) => { const A = ART[art], l = A.lang - .02, b = Math.max(.2, A.breit - .02), c = Math.cos(q[3]), s = -Math.sin(q[3]), r = Math.hypot(l, b) + .3; for (let i = Math.floor((q[0] - r + W / 2) * 4); i <= (q[0] + r + W / 2) * 4; i++) for (let j = Math.floor((H / 2 - q[2] - r) * 4); j <= (H / 2 - q[2] + r) * 4; j++) { if (i < 0 || j < 0 || i >= W * 4 || j >= H * 4) continue; const x = (i + .5) / 4 - W / 2 - q[0], z = H / 2 - (j + .5) / 4 - q[2]; if (Math.abs(x * c + z * s) < l && Math.abs(-x * s + z * c) < b) feinSetze(j * W * 4 + i, v); } };
+  for (const a of ['auto', 'velo']) for (const q of D[a]) if (!q.weg) feld(a, q, 1);
   for (const q of D.auto) zellen(q, 2.6, 1.3, i => autoZ[i >> 3] |= 1 << (i & 7));
   /** Stehendes Fahrzeug als Hindernis eintragen oder wegnehmen. Merkt sich, was vorher dort war */
-  function sperre(art, q, an) { if (art === 'boot') return; const A = ART[art]; if (an) { if (art === 'auto') zellen(q, 2.6, 1.3, i => autoZ[i >> 3] |= 1 << (i & 7)); q.unter = []; zellen(q, A.lang - .05, Math.max(.27, A.breit - .05), i => { if (block[i] < 201) { q.unter.push([i, block[i]]); block[i] = 255; setzeBlock(i, 255); } }); }
-    else if (q.unter) { for (const [i, v] of q.unter) { block[i] = v; setzeBlock(i, v); } q.unter = null; } else zellen(q, A.lang + .25, A.breit + .25, i => { if (block[i] === 255) { block[i] = 0; setzeBlock(i, 0); } }); }
+  function sperre(art, q, an) { if (art === 'boot') return; const A = ART[art]; feld(art, q, an ? 1 : -1); if (an) { if (art === 'auto') zellen(q, 2.6, 1.3, i => autoZ[i >> 3] |= 1 << (i & 7)); q.unter = []; zellen(q, A.lang - .05, Math.max(.27, A.breit - .05), i => { if (block[i] < 201) { q.unter.push([i, block[i]]); block[i] = 255; } }); }
+    else if (q.unter) { for (const [i, v] of q.unter) { block[i] = v; } q.unter = null; } else zellen(q, A.lang + .25, A.breit + .25, i => { if (block[i] === 255) { block[i] = 0; } }); }
   const rand = (q, A, x, z) => { const c = Math.cos(q[3]), s = -Math.sin(q[3]), dx = x - q[0], dz = z - q[2], u = Math.max(0, Math.abs(dx * c + dz * s) - A.lang), v = Math.max(0, Math.abs(-dx * s + dz * c) - A.breit); return Math.hypot(u, v); };
   /** Fahrzeug in Reichweite, das man am ehesten meint */
   function nah(p, blick) { if (z_) return null; let b = null, g = 1e9; for (const art in liste) { const A = ART[art], l = liste[art]; for (let i = 0; i < l.length; i++) { const q = l[i]; if (Math.abs(q[0] - p.x) > 7 || Math.abs(q[2] - p.z) > 7 || q.weg || art === 'boot' && q[4] !== 0) continue; const e = rand(q, A, p.x, p.z); if (e > (art === 'boot' ? 3.4 : art === 'velo' ? 1.1 : 1.5) || Math.abs(p.y - 1.7 - q[1]) > (art === 'boot' ? 4 : 1.2)) continue; const dx = q[0] - p.x, dz = q[2] - p.z, d = Math.hypot(dx, dz) || 1, w = e - (dx * blick.x + dz * blick.z) / d * 1.2; if (w < g) { g = w; b = { art, i, q, was: A.was, e }; } } } return b; }
@@ -92,6 +95,9 @@ export function fahren({ scene, U, volk, kern, teile, wasser, W, H, groundAt, bl
     if (art !== 'boot') { for (const c of volk.wagen) kreis(c.x, c.z, c.dx, c.dz, [-1.35, 0, 1.35], .92); for (const m of trams()) { const e = m?.elements; if (e && (e[0] || e[2])) kreis(e[12], e[14], e[0], e[2], [-2.6, 0, 2.6], 1.28); } }
     else for (const q of D.boot) if (!q.weg) { const c = Math.cos(q[3]), s = -Math.sin(q[3]); kreis(q[0], q[2], c, s, q[4] === 0 ? [-1.8, 0, 1.6] : [-1, .9], q[4] === 0 ? .85 : .62); }
     di.sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)); const f = new Float32Array(k.memory.buffer, dp, DMAX * 3); di.forEach((q, i) => f.set(q, i * 3)); return di.length; }
+  /** Hindernisse um die gehende Figur: fahrende Autos, Trams und Leute, die stehen oder sitzen */
+  function dingeUm(x, z, leute) { di.length = 0; const nahe = (X, Z, r) => { if (Math.hypot(X - x, Z - z) < 6 && di.length < DMAX) di.push([X, Z, r]); }; for (const c of volk.wagen) if (Math.abs(c.x - x) < 9 && Math.abs(c.z - z) < 9) for (const u of [-1.35, 0, 1.35]) nahe(c.x + c.dx * u, c.z + c.dz * u, .85); for (const m of trams()) { const e = m?.elements; if (e && (e[0] || e[2]) && Math.abs(e[12] - x) < 10 && Math.abs(e[14] - z) < 10) for (const u of [-2.8, -1.4, 0, 1.4, 2.8]) nahe(e[12] + e[0] * u, e[14] + e[2] * u, 1.15); }
+    for (const q of leute || []) if (!q.weg && Math.abs(q[1] - x) < 2 && Math.abs(q[3] - z) < 2) nahe(q[1], q[3], .2); const f = new Float32Array(k.memory.buffer, dp, DMAX * 3); di.forEach((q, i) => f.set(q, i * 3)); return [dp, di.length]; }
   function neigung(q, l) { const g = (u, v) => groundAt(q.x + q.dx * u - q.dz * v, q.z + q.dz * u + q.dx * v) ?? q.y, a = klemm(-.6, .6, (g(l, 0) - g(-l, 0)) / (2 * l)), b = klemm(-.3, .3, (g(0, .7) - g(0, -.7)) / 1.4); return [a, b]; }
 
   /** e: { gas −1…1, lenk −1…1, hand, hupe }. Rechnet, setzt die Kamera und gibt den Bildwinkel zurück */
@@ -139,5 +145,5 @@ export function fahren({ scene, U, volk, kern, teile, wasser, W, H, groundAt, bl
 
   /** Fahrzeug dazustellen, etwa beim Start. Gibt den Eintrag zurück oder null, wenn dort kein Platz ist */
   function stelle(art, x, z, a, mehr) { const A = ART[art], y = art === 'boot' ? wasserAt(x, z) : groundAt(x, z); if (y === null) return null; const c = Math.cos(a), s = -Math.sin(a); for (let u = -A.lang; u <= A.lang; u += .4) for (const v of [-A.breit, 0, A.breit]) { const X = x + c * u - s * v, Z = z + s * u + c * v; if (art === 'boot' ? wasserAt(X, Z) === null || seeZu(X, Z) : blocked(X, Z) || groundAt(X, Z) === null) return null; } const q = [x, y, z, a, ...mehr]; q.eigen = true; liste[art].push(q); sperre(art, q, true); volk.neuZeichnen(); return q; }
-  return { istAuto, get an() { return z_; }, nah, ein, aus, schritt, kamera, zeichne, leeren, fein, karte, stelle, HILFE, will(j = true) { will = j; }, get wartet() { return will; }, wasserAt, seeZu, ART, zst };
+  return { dingeUm, istAuto, get an() { return z_; }, nah, ein, aus, schritt, kamera, zeichne, leeren, fein, karte, stelle, HILFE, will(j = true) { will = j; }, get wartet() { return will; }, wasserAt, seeZu, ART, zst };
 }

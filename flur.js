@@ -69,7 +69,7 @@ function baue(q, stiege, L, uni) {
 }
 
 /** oeffne(x, z, h) und zurueck() ändern das Spielfeld im Kern; ladenTon spielt das Türgeräusch */
-export function flur({ scene, U, volk, groundAt, walk, block, W, Hh, setzeHoehe, setzeBlock, ton }) {
+export function flur({ scene, U, volk, groundAt, walk, block, W, Hh, feld, setzeHoehe, setzeBlock, ton }) {
   const TUER = volk.tueren, mk = {}, uni = { uLa: { value: new THREE.Vector3() }, uLb: { value: new THREE.Vector3() }, uMass: { value: new THREE.Vector4() }, uSockel: { value: new THREE.Color() }, uMuster: { value: 0 }, uOffen: { value: 0 } };
   uni.mat = new THREE.MeshBasicMaterial({ vertexColors: true }); uni.mat.onBeforeCompile = s => { Object.assign(s.uniforms, uni, { uNight: U.uNight }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float art;varying float vA;varying vec3 vL,vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=art;vL=position;vNn=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -107,10 +107,11 @@ vec3 lampe(vec3 L,vec3 n,vec3 v,float gl,vec3 c){ vec3 d=L-vL; float r=length(d)
     const alt = { b: new Map(), w: new Map() }; for (let x = -L - 1.4; x < .75; x += .2) for (let k = -B - 1.4; k < B + 1.41; k += .2) { const [X, Z] = ort(q, x, k), i = zelle(X, Z), [lx, lz] = (() => { const u = (Math.floor((X + W / 2) * 2) + .5) / 2 - W / 2, v = Hh / 2 - (Math.floor((Hh / 2 - Z) * 2) + .5) / 2; return lokal(q, u, v); })();
       if (!alt.b.has(i) && lx > -L - .3 && (lx < -.35 ? Math.abs(lz) < B + .3 : lx < .6 && Math.abs(lz) < .95) && block[i] > 200) { alt.b.set(i, block[i]); block[i] = 0; setzeBlock(i, 0); }
       const iu = Math.floor(X + W / 2), jv = Math.floor(Hh / 2 - Z), j = jv * W + iu, [mx, mz] = lokal(q, iu + .5 - W / 2, Hh / 2 - jv - .5); if (!alt.w.has(j) && mx > -L - 1.2 && Math.abs(mz) < B + 1.2 && (mx < -.05 || (!walk[j] && mx < .5))) { alt.w.set(j, walk[j]); walk[j] = Math.round((q[1] + 10) * 100); setzeHoehe(j, walk[j]); } }
+    alt.f = new Map(); if (feld.da()) for (let x = -1.2; x < .75; x += .1) for (let k = -1.05; k < 1.06; k += .1) { const [X, Z] = ort(q, x, k), n = Math.floor((Hh / 2 - Z) * 4) * W * 4 + Math.floor((X + W / 2) * 4); if (!alt.f.has(n)) { alt.f.set(n, feld.lies(n)); feld.setze(n, 0); } } // die Wand liegt oft knapp vor dem 50-cm-Feld
     const art = q[4]; if (!da[art]) { const [a, b] = teile(art); da[art] = [volk.neuerSchwarm(a), volk.neuerSchwarm(b)]; }
     z = { q, L, stiege, g, alt, w: 0, soll: 1, warte: .24, art, drin: false }; volk.offen.p = q; volk.neuZeichnen(); U.uTor.value.set(q[0], q[2], Math.cos(q[3]), Math.sin(q[3])); U.uTorB.value.set(q[1], HOCH[art], L, B); return true;
   }
-  function raeume() { if (!z) return; for (const [i, v] of z.alt.b) { block[i] = v; setzeBlock(i, v); } for (const [i, v] of z.alt.w) { walk[i] = v; setzeHoehe(i, v); } scene.remove(z.g); z.g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== uni.mat) { o.material.map?.dispose(); o.material.dispose(); } } }); z = null; volk.offen.p = null; volk.neuZeichnen(); U.uTorB.value.set(0, 0, 0, 0); }
+  function raeume() { if (!z) return; for (const [i, v] of z.alt.b) { block[i] = v; setzeBlock(i, v); } for (const [n, v] of z.alt.f) feld.setze(n, v); for (const [i, v] of z.alt.w) { walk[i] = v; setzeHoehe(i, v, true); } scene.remove(z.g); z.g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== uni.mat) { o.material.map?.dispose(); o.material.dispose(); } } }); z = null; volk.offen.p = null; volk.neuZeichnen(); U.uTorB.value.set(0, 0, 0, 0); }
 
   const hoehe = (lx, lz) => !z?.stiege || lx > TR.x ? 0 : lx < TE ? TH : lz > TR.z - .02 ? klemm(0, 1, (TR.x - lx) / (TR.x - TE)) * TH : 0;
   return {
