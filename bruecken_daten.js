@@ -30,6 +30,6 @@ export const uebergangsfelder = () => UEBERGANG.flatMap(u => Array.from({ length
  *  Wo der Boden mehr als 1.2 m abweicht (Unterführung, Brücke darüber), gilt die gerade Linie. */
 export function aufStrasse(l, groundAt) {
   const P = []; for (let i = 0; i + 5 < l.length; i += 3) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 3] - l[i], l[i + 5] - l[i + 2]) / 3)); for (let k = 0; k < n; k++) { const f = k / n; P.push([0, 1, 2].map(j => l[i + j] + (l[i + 3 + j] - l[i + j]) * f)); } } P.push([...l.slice(-3)]);
-  const h = P.map(p => { const g = groundAt(p[0], p[2]); return g === null || Math.abs(g - p[1]) > 1.2 ? null : g; }), m = h.map((v, i) => { if (v === null) return null; const q = [h[i - 1] ?? v, v, h[i + 1] ?? v].sort((a, b) => a - b); return q[1]; });
+  const h = P.map(p => { const g = groundAt(p[0], p[2], p[1]); return g === null || Math.abs(g - p[1]) > 1.2 ? null : g; }), m = h.map((v, i) => { if (v === null) return null; const q = [h[i - 1] ?? v, v, h[i + 1] ?? v].sort((a, b) => a - b); return q[1]; });
   return P.flatMap((p, i) => [p[0], m[i] ?? p[1], p[2]]);
 }

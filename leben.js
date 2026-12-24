@@ -1,5 +1,6 @@
 // Strassenleben: ein einziger Werkstoff für alle Teile, je Vorlage ein Zeichenaufruf. Unbewegtes wird nur im Umkreis der Kamera gezeigt.
 import { aufStrasse } from './bruecken_daten.js';
+import { durchTunnel, umGruben, inGrube } from './tunnels.js';
 import * as THREE from 'three';
 import * as STIL from './stil.js';
 import { lese } from './bau.js';
@@ -46,10 +47,10 @@ class Schwarm {
   fertig() { const n = this.n; this.o.count = n; this.o.visible = n > 0; if (n) for (const a of [this.o.instanceMatrix, this.g, ...this.t]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } this.n = 0; }
 }
 
-export async function leben({ drin = () => false, loch = () => false, sitzend = [], sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, bild, ziele = [], gassen, vogel, enten = [] }) {
+export async function leben({ bodenBei, tunnel, velos = [], drin = () => false, loch = () => false, sitzend = [], sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, bild, ziele = [], gassen, vogel, enten = [] }) {
   const D = JSON.parse(new TextDecoder().decode(daten)), G = {}, mat = werkstoff(U); let k = mobil ? .6 : 1, WEIT = 115; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
   for (const [n, r] of [['boot', 1.6], ['segel', 1.6], ['schwan', .8], ['sitz', .2], ['steht', .2], ['beet', .4], ['kuebel', .3], ['velo', .3]]) if (D[n]) D[n] = D[n].filter(q => !drin(q[0], q[2], r)); // der Uferweg ist frei
-  D.sitz.push(...sitzend);
+  D.sitz.push(...sitzend); D.velo.push(...velos); if (tunnel) { D.fahrt = D.fahrt.map(l => umGruben(durchTunnel(l, tunnel), tunnel)); D.gang = D.gang.map(l => umGruben(l, tunnel, 2, .7)); for (const k of ['auto', 'velo', 'steht', 'sitz', 'kuebel', 'parkfeld']) if (D[k]) { const w = D[k].filter(q => q[1] < 5.71 && k === 'velo' || !inGrube(tunnel, q[0], k === 'parkfeld' ? q[1] : q[2], .6)); if (w.length < D[k].length) D[k] = w; } }
   // Fusswege, die über einen Treppenabgang führen, enden davor
   D.gang = D.gang.map(l => { const teile = [[l[0], l[1]]]; for (let i = 2; i < l.length; i += 2) { const dx = l[i] - l[i - 2], dz = l[i + 1] - l[i - 1], n = Math.ceil(Math.hypot(dx, dz) * 2) || 1; for (let j = 0; j <= n; j++) if (loch(l[i - 2] + dx * j / n, l[i - 1] + dz * j / n)) { teile.push([]); break; } teile[teile.length - 1].push(l[i], l[i + 1]); } return teile.length < 2 ? l : teile.sort((a, b) => b.length - a.length)[0]; }).filter(l => l.length > 3);
   const S = {}, schwarm = (n, max, sch) => S[n] ||= new Schwarm(scene, G[n], mat, max, sch), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Euler(), Q = new THREE.Quaternion(), EINS = new THREE.Vector3(1, 1, 1);
@@ -113,14 +114,14 @@ export async function leben({ drin = () => false, loch = () => false, sitzend = 
   const RN = new Set(['markise', 'kasten_rot', 'kasten_rosa', 'kuebel_0', 'kuebel_1', 'kuebel_2', 'beet', 'velo2', 'stand_0', 'stand_1', 'boot_0', 'boot_1', 'boot_2', 'stuhl2', 'tisch2', 'schirm2', ...GN]);
 
   // --- Autos: feste Wege von Kartenrand zu Kartenrand, Abstand zu Vorausfahrenden und Trams
-  const wege = D.fahrt.map(l => { l = aufStrasse(l, groundAt); const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; }), wagen = [];
+  const wege = D.fahrt.map(l => { l = aufStrasse(l, bodenBei || groundAt); const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; }), wagen = [];
   wege.forEach((w, i) => { const n = Math.max(1, Math.round(w.L / 330)); for (let j = 0; j < n; j++) wagen.push({ w, s: (j + zufall(i * 9 + j) * .6) * w.L / n, v: 7, id: wagen.length, x: 0, y: 0, z: 0, dx: 1, dz: 0, nick: 0 }); });
   const punkt = (w, s, o) => { s = Math.max(0, Math.min(w.L, s)); let a = 0, b = w.d.length - 1; while (b - a > 1) { const m = a + b >> 1; w.d[m] <= s ? a = m : b = m; } const f = (s - w.d[a]) / (w.d[b] - w.d[a] || 1); for (let i = 0; i < 3; i++) o[i] = w.l[a * 3 + i] * (1 - f) + w.l[b * 3 + i] * f; return o; }, A = [0, 0, 0], B = [0, 0, 0];
   function fahre(dt) {
-    const hind = []; for (const m of trams()) { const e = m.elements; if (e[15] && (e[0] || e[2])) hind.push([e[12], e[14], e[0], e[2], 3.6]); } for (const c of wagen) hind.push([c.x, c.z, c.dx, c.dz, 1.6, c.id]);
+    const hind = []; for (const m of trams()) { const e = m.elements; if (e[15] && (e[0] || e[2])) hind.push([e[12], e[14], e[0], e[2], 3.6, undefined, e[13]]); } for (const c of wagen) hind.push([c.x, c.z, c.dx, c.dz, 1.6, c.id, c.y]);
     // Autos halten auch vor der Spielfigur
-    const wo = ich.ort; if (wo && Math.abs(wo.y - (groundAt(wo.x, wo.z) ?? -1e3)) < 1.7) hind.push([wo.x, wo.z, 0, 0, .8, 'ich']);
-    for (const c of wagen) { let warte = false; let frei = 40; for (const h of hind) { if (h[5] === c.id) continue; const dx = h[0] - c.x, dz = h[1] - c.z, l = dx * c.dx + dz * c.dz; if (l < .5 || l > 26) continue; if (h[5] === 'ich') { if (Math.abs(dx * c.dz - dz * c.dx) < 1.7) { frei = Math.min(frei, l - 2.4 - h[4]); warte = l < 9; } continue; } const q = Math.abs(dx * c.dz - dz * c.dx), quer = Math.abs(h[2] * c.dz - h[3] * c.dx); if (h[5] !== undefined && h[2] * c.dx + h[3] * c.dz < -.3) continue; if (quer > .6 && h[5] > c.id) continue; if (q < 1.7 + quer * h[4]) frei = Math.min(frei, l - 2.4 - h[4]); }
+    const wo = ich.ort; if (wo && Math.abs(wo.y - ((bodenBei || groundAt)(wo.x, wo.z, wo.y) ?? -1e3)) < 1.7) hind.push([wo.x, wo.z, 0, 0, .8, 'ich', wo.y]);
+    for (const c of wagen) { let warte = false; let frei = 40; for (const h of hind) { if (h[5] === c.id || h[6] !== undefined && Math.abs(h[6] - c.y) > 2.5) continue; const dx = h[0] - c.x, dz = h[1] - c.z, l = dx * c.dx + dz * c.dz; if (l < .5 || l > 26) continue; if (h[5] === 'ich') { if (Math.abs(dx * c.dz - dz * c.dx) < 1.7) { frei = Math.min(frei, l - 2.4 - h[4]); warte = l < 9; } continue; } const q = Math.abs(dx * c.dz - dz * c.dx), quer = Math.abs(h[2] * c.dz - h[3] * c.dx); if (h[5] !== undefined && h[2] * c.dx + h[3] * c.dz < -.3) continue; if (quer > .6 && h[5] > c.id) continue; if (q < 1.7 + quer * h[4]) frei = Math.min(frei, l - 2.4 - h[4]); }
       const soll = Math.min(8.6, Math.max(0, (frei - 2.2) * .8)); c.steht = c.v < .2 && !warte ? (c.steht || 0) + dt : 0; c.v += (c.steht > 14 ? 2 : soll > c.v ? Math.min(soll - c.v, 2.2 * dt) : Math.max(soll - c.v, -6 * dt)); if (c.v < 0) c.v = 0; if (c.steht > 14) c.steht = 0; c.s += c.v * dt; if (c.s > c.w.L) { c.s = 0; }
       punkt(c.w, c.s - 1.3, A); punkt(c.w, c.s + 1.3, B); const l = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1; c.dx = (B[0] - A[0]) / l; c.dz = (B[2] - A[2]) / l; c.nick = Math.atan2(B[1] - A[1], l); c.x = (A[0] + B[0]) / 2; c.y = (A[1] + B[1]) / 2; c.z = (A[2] + B[2]) / 2; }
   }

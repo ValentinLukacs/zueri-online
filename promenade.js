@@ -19,10 +19,10 @@ const rahmen = w => { const n = w.x.length, R = []; for (let i = 0; i < n; i++) 
 function huelle(P) { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const k = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), h = q => { const r = []; for (const p of q) { while (r.length > 1 && k(r[r.length - 2], r[r.length - 1], p) <= 0) r.pop(); r.push(p); } r.pop(); return r; }; return [...h(P), ...h(P.reverse())]; }
 export function schnitt(wege, bruecken = [], felder = []) {
   const Z = 8, netz = new Map(), K = []; let box = [1e9, 1e9, -1e9, -1e9];
-  for (const w of wege) { const R = rahmen(w), n = w.x.length; for (let i = 0; i < n - 1; i += 3) { const j = Math.min(n - 1, i + 3), s = (q, v) => { const b = w.hw + ((v < 0 ? w.l : w.r)[q] === 'g' ? .14 : .02); return [w.x[q] + R[q][0] * v * b, w.z[q] + R[q][1] * v * b]; }, P = huelle([s(i, -1), s(i, 1), s(j, 1), s(j, -1)]);
+  for (const w of wege) { const R = rahmen(w), n = w.x.length; for (let i = 0; i < n - 1; i += 3) { const j = Math.min(n - 1, i + 3), s = (q, v) => { const b = w.tunnel ? w.h[q] + (w.d[q] ? .10 : .32) : w.hw + ((v < 0 ? w.l : w.r)[q] === 'g' ? .14 : .02); return [w.x[q] + R[q][0] * v * b, w.z[q] + R[q][1] * v * b]; }, P = huelle([s(i, -1), s(i, 1), s(j, 1), s(j, -1)]);
     let y0 = 1e9, d = 1e9; for (let q = i; q <= j; q++) { y0 = Math.min(y0, w.y[q]); if (w.d[q]) d = Math.min(d, w.d[q]); } const E = [[0, -1, 0, y0 - .30]]; if (d < 1e9) E.push([0, 1, 0, -(d - .30)]);
     for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); if (l > 1e-4) E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); }
-    const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y), y0: y0 - .30 }, nr = K.push(k) - 1; box = [Math.min(box[0], k.x0), Math.min(box[1], k.z0), Math.max(box[2], k.x1), Math.max(box[3], k.z1)];
+    const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y), y0: y0 - .30, zu: !!w.tunnel && d < 1e9 }, nr = K.push(k) - 1; box = [Math.min(box[0], k.x0), Math.min(box[1], k.z0), Math.max(box[2], k.x1), Math.max(box[3], k.z1)];
     for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } } }
   // Felder: Vierecke [x, z] mit Unter- und Obergrenze, in denen der alte Boden ganz wegfällt (Übergänge vom Ufer auf die Brücke)
   for (const f of felder) { const P = huelle(f.p), E = [[0, -1, 0, f.y0], [0, 1, 0, -f.y1]]; for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); if (l > 1e-4) E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); }
@@ -41,7 +41,7 @@ export function schnitt(wege, bruecken = [], felder = []) {
       if (Math.max(T[0][1], T[1][1], T[2][1]) > 3) for (const q of s) { if (q >= nurWand && !wand) continue; const N = []; for (const p of L) { const r = minus(p, K[q]); if (r === null) N.push(p); else { an = true; N.push(...r); } } L = N; }
       if (!an) { bleibt.push(ix[i], ix[i + 1], ix[i + 2]); continue; } hit = true; for (const p of L) for (let j = 1; j + 1 < p.length; j++) neu.push(p[0], p[j], p[j + 1]); }
     return hit ? { bleibt, neu } : null; }
-  return { netzSchneiden, drin: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand),
+  return { netzSchneiden, drin: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand && !K[q].zu),
     /** Reine Dreieckslisten (Float32, x y z) */
     liste(P, wand = true) { const n = P.length / 9, ix = Array.from({ length: n * 3 }, (_, i) => i), r = netzSchneiden(ix, i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], null, wand); if (!r) return P; const o = []; for (const i of r.bleibt) o.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); for (const v of r.neu) o.push(...v); return new Float32Array(o); },
     /** Bodennetz mit gepackten Ecken (1/s m, Höhe ab 30 m); weiter: übrige Eckenwerte als [name, anzahl, faktor] */
