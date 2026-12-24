@@ -38,15 +38,15 @@ function werkstoff(U) {
 class Schwarm {
   constructor(scene, geo, mat, max, schatten = true) {
     const g = geo.clone(); this.max = max; this.n = 0; this.t = ['tA', 'tB', 'tC', 'tD'].map(k => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); g.setAttribute(k, a); return a; }); this.g = new THREE.InstancedBufferAttribute(new Float32Array(max * 2).fill(-1), 2); g.setAttribute('gang', this.g);
-    this.o = new THREE.InstancedMesh(g, mat[0], max); this.o.customDepthMaterial = mat[1]; this.o.count = 0; this.o.frustumCulled = false; this.o.castShadow = schatten; this.o.receiveShadow = true; scene.add(this.o);
+    this.o = new THREE.InstancedMesh(g, mat[0], max); this.o.customDepthMaterial = mat[1]; this.o.count = 0; this.o.frustumCulled = false; this.o.castShadow = schatten; this.o.receiveShadow = true; this.o.userData.regt = true; scene.add(this.o);
   }
   setze(M, a, b, c, d, gx = 0, gy = -1) { if (this.n >= this.max) return; const i = this.n++; M.toArray(this.o.instanceMatrix.array, i * 16); [a, b, c, d].forEach((f, k) => { if (f) f.toArray(this.t[k].array, i * 3); }); this.g.array[i * 2] = gx; this.g.array[i * 2 + 1] = gy; }
   toene(a) { if (this.n) a.toArray(this.t[0].array, (this.n - 1) * 3); }
-  fertig() { this.o.count = this.n; this.o.visible = this.n > 0; this.o.instanceMatrix.needsUpdate = this.g.needsUpdate = true; for (const a of this.t) a.needsUpdate = true; this.n = 0; }
+  fertig() { const n = this.n; this.o.count = n; this.o.visible = n > 0; if (n) for (const a of [this.o.instanceMatrix, this.g, ...this.t]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } this.n = 0; }
 }
 
-export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, figuren, bild, ziele = [], gassen, vogel, enten = [] }) {
-  const D = JSON.parse(new TextDecoder().decode(daten)), G = {}, mat = werkstoff(U), k = mobil ? .6 : 1; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
+export async function leben({ sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, bild, ziele = [], gassen, vogel, enten = [] }) {
+  const D = JSON.parse(new TextDecoder().decode(daten)), G = {}, mat = werkstoff(U); let k = mobil ? .6 : 1, WEIT = 115; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
   const S = {}, schwarm = (n, max, sch) => S[n] ||= new Schwarm(scene, G[n], mat, max, sch), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Euler(), Q = new THREE.Quaternion(), EINS = new THREE.Vector3(1, 1, 1);
   const lage = (x, y, z, a, sx = 1, sy = 1, sz = 1, nick = 0, roll = 0) => M.compose(V.set(x, y, z), Q.setFromEuler(E.set(roll, a, nick, 'YXZ')), sx === 1 && sy === 1 && sz === 1 ? EINS : new THREE.Vector3(sx, sy, sz));
   const nim = (l, i) => l[Math.floor(zufall(i) * l.length) % l.length];
@@ -56,11 +56,11 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
   const kleid = (i, f) => { const p = FG[f], an = p.kl === 'me01', a = nim(an ? F.anzug : p.kl === 'mc05' ? F.jacke : F.ober, i * 3 + 1), b = an ? a : nim(F.hose, i * 3 + 2); return [a, b, nim(F.tasche, i * 13 + 3), nim(p.alter > .8 ? F.haarAlt : p.r[2] < .5 ? F.haarDunkel : F.haar, i * 5 + 4)]; };
   const ich = { ort: null, zeichne: null }; // die eigene Figur, siehe figur.js
   let kam = { x: 0, y: 0, z: 0 }, blick = { x: 0, z: 0 };
-  const mensch = (f, x, y, z, a, clip, t, k, g = 1, c2, t2, mix) => { const dx = x - kam.x, dz = z - kam.z; if (dx * blick.x + dz * blick.z < -9 || (ich.ort && dx * dx + dz * dz < 1 && Math.abs(kam.y - y - .9) < 1.6)) return; V_.setze(kam, f, x, y, z, a, g, clip, t, k, c2, t2, mix); };
+  const mensch = (f, x, y, z, a, clip, t, k, g = 1, c2, t2, mix) => { const dx = x - kam.x, dz = z - kam.z; if (dx * blick.x + dz * blick.z < -9 || (dx * dx + dz * dz > 400 && !sicht.tief(x, z)) || (ich.ort && dx * dx + dz * dz < 1 && Math.abs(kam.y - y - .9) < 1.6)) return; V_.setze(kam, f, x, y, z, a, g, clip, t, k, c2, t2, mix); };
 
   // --- Unbewegtes: Gruppen mit Sichtweite; jede Liste wird nur neu gefüllt, wenn sich die Kamera merklich bewegt
   const AUTOS = ['auto_klein', 'auto_kombi', 'auto_limo', 'auto_klein', 'auto_kombi', 'auto_bus'], ruhend = [];
-  const gruppe = (liste, R, xi, zi, f) => ruhend.push({ liste, R: R * k, xi, zi, f });
+  const gruppe = (liste, R, xi, zi, f) => ruhend.push({ liste, R, xi, zi, f });
   for (const n of ['auto_klein', 'auto_kombi', 'auto_limo', 'auto_bus']) schwarm(n, 160); for (let i = 0; i < 2; i++) schwarm('stand_' + i, 26); schwarm('wagen', 40); schwarm('gitarre', 4);
   for (let i = 0; i < 3; i++) { schwarm('kuebel_' + i, 130); schwarm('boot_' + i, 260); } schwarm('boot_3', 60); schwarm('kasten_rot', 900, false); schwarm('kasten_rosa', 900, false); schwarm('beet', 130, false); schwarm('markise', 700); schwarm('stuhl2', 420); schwarm('tisch2', 170); schwarm('schirm2', 170); schwarm('velo2', 200); schwarm('schwan3', 30, false); for (let i = 0; i < 3; i++) schwarm('ente_' + i, 60, false); schwarm('moewe', 40, false);
   gruppe(D.auto, 230, 0, 2, (p, i) => S[AUTOS[Math.floor(zufall(i) * 6)]].setze(lage(p[0], p[1], p[2], p[3], 1, 1, 1, p[4]), nim(F.auto, i + 77), null, null, null, 0, -2));
@@ -130,7 +130,7 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
   function musik() { // Strassenmusik auf dem Münsterhof, von Hand gesetzt: Rücken zum Fraumünster, Blick auf den Platz
     const bx = -44, bz = 268, bh = groundAt(bx, bz), frei = bh === null ? null : [bx, bh, bz, Math.PI / 2];
     if (!frei) return null; const [x, y, z, a] = frei; stell(NR.ravi, x, y, z, a, 'spielen', 8800); fest[fest.length - 1][6] = 0; for (let j = 0; j < 6; j++) { const w = a + (j - 2.5) * .42, r = 2.5 + zufall(j + 3) * .5, px = x + Math.cos(w) * r, pz = z - Math.sin(w) * r, h = groundAt(px, pz); if (h !== null && Math.abs(h - y) < .35) stell(j === 2 ? NR.olivia : nim(LEUTE, j + 210), px, h, pz, w + Math.PI, nim(['warten', 'foto', 'warten2', 'trinken', 'handy'], j + 41), 8810 + j); } return frei; }
-  function gehen(t, dt, cam) { const R = 115 * k; kam = cam;
+  function gehen(t, dt, cam) { const R = WEIT; kam = cam;
     gehn.forEach((g, i) => { if (Math.hypot(cam.x - g.mx, cam.z - g.mz) > g.r + R) { g.w = null; return; }
       const T1 = g.L / g.v, T = T1 + g.halt, u = (t + g.o) % (2 * T), hin = u < T, e_ = hin ? u : u - T, s_ = Math.min(e_, T1) * g.v, s = hin ? s_ : g.L - s_, steh = Math.max(0, e_ - T1), rest = g.halt - steh; let a = 0, b = g.d.length - 1; while (b - a > 1) { const m = a + b >> 1; g.d[m] <= s ? a = m : b = m; } const f = (s - g.d[a]) / (g.d[b] - g.d[a] || 1), l = g.l; let x = l[a * 2] * (1 - f) + l[b * 2] * f, z = l[a * 2 + 1] * (1 - f) + l[b * 2 + 1] * f; const e = Math.hypot(cam.x - x, cam.z - z); if (e > R || e < .55) return;
       if (ich.ort) { const dx = x - ich.ort.x, dz = z - ich.ort.z, dd = Math.hypot(dx, dz), ux = l[b * 2] - l[a * 2], uz = l[b * 2 + 1] - l[a * 2 + 1], ul = Math.hypot(ux, uz) || 1, quer = (dx * -uz + dz * ux) / ul, soll = dd < 2.6 ? (quer < 0 ? -1 : 1) * Math.max(0, .95 - Math.abs(quer)) * Math.min(1, (2.6 - dd) / 1.4) : 0; g.aus = (g.aus || 0) + (soll - (g.aus || 0)) * Math.min(1, dt * 5); if (Math.abs(g.aus) > .01) { const X = x - uz / ul * g.aus, Z = z + ux / ul * g.aus, h = groundAt(X, Z); if (h !== null && Math.abs(h - (groundAt(x, z) ?? 1e3)) < .35) { x = X; z = Z; } } }
@@ -153,12 +153,13 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
     for (const p of D.parkfeld) { const v = p[5] * 1.02, w = .06; for (const u of [-2.65, 2.65]) strich(p, u - w, -1.02, u + w, 1.02); strich(p, -2.65, v - w, 2.65, v + w); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3f78c4, roughness: .8, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); o.receiveShadow = true; scene.add(o); }
 
+  for (const n of RN) S[n].o.userData.regt = false;
   let erst = true;
-  return { D, S, V_, ich, tueren: Ga.tuer, tuerG: G, tuerF: F.tuere, werk: mat, offen, neuerSchwarm: g => new Schwarm(scene, g, mat, 1), neuZeichnen() { alt.set(1e9, 0, 0); }, farben: { ober: [...F.ober, ...F.jacke], hose: [...F.hose, ...F.anzug], haar: [...F.haar, ...F.haarAlt], tasche: F.tasche }, fest, gehn, spiel, wagen, fahr: fahre, step(dt, t, cam) {
+  return { D, S, V_, ich, tueren: Ga.tuer, tuerG: G, tuerF: F.tuere, werk: mat, offen, neuerSchwarm: g => new Schwarm(scene, g, mat, 1), stufe(S) { k = S.k; WEIT = S.leute; alt.set(1e9, 0, 0); }, neuZeichnen() { alt.set(1e9, 0, 0); }, farben: { ober: [...F.ober, ...F.jacke], hose: [...F.hose, ...F.anzug], haar: [...F.haar, ...F.haarAlt], tasche: F.tasche }, fest, gehn, spiel, wagen, fahr: fahre, step(dt, t, cam, neu) {
     const p = cam.position; { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; blick = { x: -e[8] / l, z: -e[10] / l }; } fahre(Math.min(dt, .1));
-    if (erst || p.distanceTo(alt) > 7) { erst = false; alt.copy(p); for (const { liste, R, xi, zi, f } of ruhend) { if (liste === D.auto) continue; for (let i = 0; i < liste.length; i++) { const q = liste[i], dx = q[xi] - p.x, dz = q[zi] - p.z; if (dx * dx + dz * dz < R * R && p.y - 8 < R) f(q, i); } } for (const n of RN) S[n].fertig(); }
-    const RA = 225 * k; D.auto.forEach((q, i) => { const dx = q[0] - p.x, dz = q[2] - p.z; if (dx * dx + dz * dz < RA * RA) ruhend[0].f(q, i); });
-    for (const c of wagen) if (Math.hypot(c.x - p.x, c.z - p.z) < 420) S[AUTOS[Math.floor(zufall(c.id + 40) * 6)]].setze(lage(c.x, c.y, c.z, Math.atan2(-c.dz, c.dx), 1, 1, 1, c.nick), nim(F.auto, c.id + 500));
+    if (erst || neu || p.distanceTo(alt) > 7) { erst = false; alt.copy(p); for (const { liste, R: R1, xi, zi, f } of ruhend) { if (liste === D.auto) continue; const R = R1 * k; for (let i = 0; i < liste.length; i++) { const q = liste[i], dx = q[xi] - p.x, dz = q[zi] - p.z; const e = dx * dx + dz * dz; if (e < R * R && p.y - 8 < R && (e < 900 || sicht.hoch(q[xi], q[zi]))) f(q, i); } } for (const n of RN) S[n].fertig(); }
+    const RA = 225 * k; D.auto.forEach((q, i) => { const dx = q[0] - p.x, dz = q[2] - p.z; const e = dx * dx + dz * dz; if (e < RA * RA && (e < 900 || sicht.tief(q[0], q[2]))) ruhend[0].f(q, i); });
+    for (const c of wagen) if (Math.hypot(c.x - p.x, c.z - p.z) < 420 && (sicht.tief(c.x, c.z) || Math.hypot(c.x - p.x, c.z - p.z) < 30)) S[AUTOS[Math.floor(zufall(c.id + 40) * 6)]].setze(lage(c.x, c.y, c.z, Math.atan2(-c.dz, c.dx), 1, 1, 1, c.nick), nim(F.auto, c.id + 500));
     gehen(t, dt, p);
     D.segel.forEach((q, i) => { const s = Math.sin(t * 1.4 / q[3] + i), r = s * q[3], a = q[2] + (Math.cos(t * 1.4 / q[3] + i) < 0 ? Math.PI : 0); S.boot_3.setze(lage(q[0] + Math.cos(q[2]) * r, 5.75 + Math.sin(t * .9 + i) * .04, q[1] - Math.sin(q[2]) * r, a, 1, 1, 1, Math.sin(t * .7 + i) * .012, .10), F.boot[q[4]]); });
 const schwimmt = (q, i, n, r, w, g) => { const f = q[3] + t * w * (i % 2 ? 1 : -1) + i, R = r * (.7 + .6 * zufall(i + 60)), v = i % 2 ? f : f + Math.PI; S[n].setze(lage(q[0] + Math.sin(f) * R, q[1] + Math.sin(t * 1.3 + i) * .012, q[2] + Math.cos(f) * R, v, g, g, g, Math.sin(t * 1.1 + i) * .015, Math.sin(t * 1.5 + i * 2) * .03)); };
