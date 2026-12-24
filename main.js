@@ -5,6 +5,10 @@ import { materialien, lese, fuege, TEX } from './bau.js';
 import { Bild } from './bild.js';
 import { leben } from './leben.js';
 import { lindenhof, platzAbtrennen } from './lindenhof.js';
+import { fahren } from './fahren.js';
+import { mitfahren, HILFE as TRAMHILFE } from './mitfahren.js';
+import { ABFAHRT, WAGEN, lage as tramLage, plan as tramPlan } from './tram.js';
+import { anheben, rathausbruecke, waendeKuerzen } from './rathausbruecke.js';
 import { natur } from './natur.js';
 import { lichtkarte, seilleuchten, quailampen, lichtpunkte } from './licht.js';
 import { klang } from './klang.js';
@@ -17,6 +21,7 @@ import { Schatten } from './schatten.js';
 import { Sicht } from './sicht.js';
 import { regler } from './stufen.js';
 import { auspacken } from './auspacken.js';
+import { inhalt, netz } from './boden.js';
 import { anzeige, leistungstest } from './messung.js';
 import { facadeVertexPars, facadeNormal, facadeFragPars } from './facade.js';
 
@@ -149,34 +154,25 @@ const inPoly = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 2; i
 const inHaus = (x, z) => bau.haus.some(r => inPoly(r, x, z));
 // Boden des ganzen Zentrums: je 128-m-Kachel und Belag ein Netz. Ecken und Dreiecke liegen als Differenzen in getrennten Bytes vor.
 const randNetze = [];
-function bodenBauen(b) {
-  const l = new DataView(b.buffer, b.byteOffset).getUint32(0, true), M = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + l))), B = b.subarray(4 + l + 3 & ~3);
-  // je vier Kacheln und Belag ein Netz (256 m, Raster 1/128 m): deutlich weniger Zeichenaufrufe
-  const G = new Map(); for (const t of M) for (const [name, q] of Object.entries(t.m)) { const x = t.x >> 1, y = t.y >> 1, k = name + x + '_' + y; let g = G.get(k); if (!g) G.set(k, g = { name, x, y, v: 0, t: 0, l: [] }); g.l.push([t, q]); g.v += q.v; g.t += q.t; }
-  return [...G.values()].map(({ name, x, y, v: vn, t: tn, l: L }) => () => {
-    const P = new Int16Array(vn * 4), N = new Int8Array(vn * 4), I = new (vn > 65535 ? Uint32Array : Uint16Array)(tn); let lo = 1e9, hi = -1e9, vo = 0, to = 0;
-    for (const [t, q] of L) {
-      const n = q.v, m = q.t, off = [(t.x & 1 ? 1 : -1) * 8192, 0, (t.y & 1 ? -1 : 1) * 8192, 0];
-      for (let k = 0; k < 4; k++) { let v = 0; for (let i = 0, a = q.p + k * n, c = a + 4 * n; i < n; i++) { const z = B[a + i] | B[c + i] << 8; v += z & 1 ? -(z + 1 >> 1) : z >> 1; v = v << 16 >> 16; const w = P[(vo + i) * 4 + k] = k === 3 ? v : Math.min(32767, (v >> 1) + off[k]); if (k === 1) { if (w < lo) lo = w; if (w > hi) hi = w; } } }
-      for (let k = 0; k < 3; k++) for (let i = 0, a = q.n + k * n; i < n; i++) N[(vo + i) * 4 + k] = B[a + i] << 24 >> 24;
-      for (let i = 0, a = q.i, hw = 0; i < m; i++) { const v = hw - (B[a + i] | B[a + m + i] << 8 | B[a + 2 * m + i] << 16); I[to + i] = v + vo; if (v === hw) hw++; }
-      vo += n; to += m;
-    }
-    const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(P, 4); g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('winkel', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
-    g.boundingSphere = new THREE.Sphere(new V3(0, (lo + hi) / 2, 0), Math.hypot(128 * 1.42 * 128, (hi - lo) / 2 + 128));
-    if (x === 0 || x === 5 || y === 0 || y === 7) randweg(g, x * 256 + 128 - W / 2, H / 2 - y * 256 - 128);
-    const kies = ['rand', 'stab', 'mauer', 'treppe', 'rasen'].includes(name) ? null : platzAbtrennen(g, x * 256 + 128 - W / 2, H / 2 - y * 256 - 128);
-    if (kies) { const k = add(kies, bauM.belag.platzkies); k.scale.setScalar(1 / 128); k.position.set(x * 256 + 128 - W / 2, 30, H / 2 - y * 256 - 128); }
-    const o = add(g, bauM.belag[name], name === 'mauer' || name === 'stab'); o.scale.setScalar(1 / 128); o.position.set(x * 256 + 128 - W / 2, 30, H / 2 - y * 256 - 128); if (name === 'rand' || name === 'stab') randNetze.push(o); sicht.netz(o, o.position.x - 128, o.position.z - 128, o.position.x + 128, o.position.z + 128, name === 'stab' || name === 'mauer' ? 'h' : 't');
-  });
+const bodenBauen = b => { const { B, liste } = inhalt(b); return liste.map(g => () => bodenNetz(netz(B, g))); };
+function bodenNetz({ name, x, y, P, N, I, lo, hi }) {
+  const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(P, 4), ox = x * 256 + 128 - W / 2, oz = H / 2 - y * 256 - 128; g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('winkel', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  g.boundingSphere = new THREE.Sphere(new V3(0, (lo + hi) / 2, 0), Math.hypot(128 * 1.42 * 128, (hi - lo) / 2 + 128));
+  if (name === 'mauer') anheben(g, ox, oz);
+  const kies = ['rand', 'stab', 'mauer', 'treppe', 'rasen'].includes(name) ? null : platzAbtrennen(g, ox, oz);
+  if (kies) { const k = add(kies, bauM.belag.platzkies); k.scale.setScalar(1 / 128); k.position.set(ox, 30, oz); }
+  const o = add(g, bauM.belag[name], name === 'mauer' || name === 'stab'); o.scale.setScalar(1 / 128); o.position.set(ox, 30, oz); if (name === 'rand' || name === 'stab') randNetze.push(o); sicht.netz(o, ox - 128, oz - 128, ox + 128, oz + 128, name === 'stab' || name === 'mauer' ? 'h' : 't');
 }
-function randweg(g, ox, oz) { // senkrechte Flächen genau am Kartenrand weglassen, sonst steht eine Mauer quer im See
-  const p = g.attributes.position, ix = g.index, n = ix ? ix.count : p.count, r = i => { const k = ix ? ix.getX(i) : i; return [p.getX(k) / 128 + ox, p.getZ(k) / 128 + oz]; }, am = q => Math.abs(q[0]) > W / 2 - 2.6 || Math.abs(q[1]) > H / 2 - 2.6, L = [];
-  for (let i = 0; i < n; i += 3) { const a = r(i), b = r(i + 1), c = r(i + 2), f = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])); if (!(f < .02 && am(a) && am(b) && am(c))) for (let k = 0; k < 3; k++) L.push(ix ? ix.getX(i + k) : i + k); }
-  if (L.length < n) g.setIndex(new THREE.BufferAttribute(new Uint32Array(L), 1));
+/** Entpackt in einem eigenen Faden und stellt je Bild nur so viele Netze auf, wie in 4 ms passen. Ohne Worker (gesperrt oder alt): hier, in Stücken */
+async function bodenNebenher(b) {
+  let w; try { w = new Worker(new URL('./boden.js', import.meta.url), { type: 'module' }); } catch { }
+  const da = []; let n = -1, ruf = null, tot = !w; const weck = () => { ruf?.(); ruf = null; };
+  if (w) { w.onmessage = e => { if (typeof e.data === 'number') n = e.data; else da.push(e.data); weck(); }; w.onerror = e => { e.preventDefault?.(); tot = true; weck(); }; const k = b.slice(); w.postMessage(k.buffer, [k.buffer]); await new Promise(r => { ruf = r; setTimeout(r, 6000); }); if (n < 0) { tot = true; w.terminate(); } }
+  if (!tot) { let t = performance.now(); for (let i = 0; i < n; i++) { while (!da.length && !tot) await new Promise(r => ruf = r); if (tot) throw new Error('Boden unterbrochen'); bodenNetz(da.shift()); if (performance.now() - t > 4) { await naechstesBild(); t = performance.now(); } } w.terminate(); return; }
+  let t = performance.now(); for (const f of bodenBauen(b)) { f(); if (performance.now() - t > 5) { await naechstesBild(); t = performance.now(); } }
 }
 /** Boden ausserhalb des Startgebiets: lädt, während man schon spielt, und baut sich Stück für Stück auf */
-let ganz = null; const bodenRest = () => ganz ??= gz('data/boden1.txt').then(async b => { let t = performance.now(); for (const f of bodenBauen(b)) { f(); if (performance.now() - t > 5) { await naechstesBild(); t = performance.now(); } } ruhen(); ganz.da = true; }).catch(e => { ganz = null; throw e; });
+let ganz = null; const bodenRest = () => ganz ??= gz('data/boden1.txt').then(async b => { await bodenNebenher(b); ruhen(); ganz.da = true; }).catch(e => { ganz = null; throw e; });
 const imStart = o => o[5] ? false : Math.hypot(...en(o[1], o[2]).map((v, i) => v - [87, 210][i])) < 210;
 async function abschnittLaden() {
   const t = {}, l = TEX.flatMap(n => [[n + '_f', 0], [n + '_n', 1]]), [h, st, ...kir] = await Promise.all([gz('data/bau/haeuser.txt'), gz('data/bau/strasse.txt'), ...['gross', 'frau', 'peter', 'zeiger'].map(n => gz(`data/bau/kirche_${n}.txt`)), ...l.map(async ([n, raw]) => { const x = t[n] = await klein(`tex/${n}.webp`, { raw }); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.generateMipmaps = true; x.minFilter = THREE.LinearMipmapLinearFilter; })]);
@@ -242,7 +238,7 @@ async function build() {
   const tr = new THREE.DataTexture(ru, 2048, C.nruns / 1024, THREE.RGBAFormat, THREE.FloatType); tr.needsUpdate = true;
   const wm = wallMaterial(tr);
   for (const t of C.walls) {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(arr(Int16Array, t.p), 4), 3, 0));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(waendeKuerzen(arr(Int16Array, t.p), t.x * 256 + 128 - W / 2, H / 2 - t.y * 256 - 128), 4), 3, 0));
     g.setAttribute('fuv', new THREE.BufferAttribute(arr(Int16Array, t.u), 2)); g.setAttribute('run', new THREE.BufferAttribute(arr(Float32Array, t.r), 1));
     let ix = arr(t.b ? Uint32Array : Uint16Array, t.i); { const r = g.attributes.run.array; let weg = 0; for (let i = 0; i < ix.length; i += 3) if (bau.set.has(r[ix[i]])) weg++; if (weg) { const n = new ix.constructor(ix.length - weg * 3); let k = 0; for (let i = 0; i < ix.length; i += 3) if (!bau.set.has(r[ix[i]])) { n[k++] = ix[i]; n[k++] = ix[i + 1]; n[k++] = ix[i + 2]; } ix = n; } }
     g.setIndex(new THREE.BufferAttribute(ix, 1)); sphere(g, 150, ...t.h);
@@ -276,7 +272,7 @@ async function build() {
           for(int i=0;i<9;i++){ float f=(float(i)+jl)/9.,s=s0*exp(mix(-1.9,.55,f)); if(s>150.)break; vec2 p=vW.xz+(w+qu*.35)*s; vec2 r=texture2D(tLicht,vec2((p.x+768.)/1536.,(1024.-p.y)/2048.)).rg; ls+=(pow(r.x,3.6)+pow(r.y,3.)*.8)*exp(-pow(f*2.-1.35,2.)*1.6-s*.012); }
           outgoingLight+=vec3(1.,.60,.26)*ls*uNight*(.55+.45*smoothstep(-.05,.10,wN.x+wN.z))*pow(1.-clamp(dot(-V,vec3(0.,1.,0.)),0.,1.),2.)*2.4; } }
       #include <opaque_fragment>`); };
-  add(soup(C.water), wmat);
+  add(soup(C.water), wmat); rathausbruecke({ add, stein: stone(0x9a958a, '0.60'), wasser: wmat });
   // Umland
   const fg = new THREE.BufferGeometry(), fv = arr(Float32Array, C.farv), fuv = new Float32Array(fv.length / 3 * 2), fb = C.farbox;
   for (let i = 0, k = 0; i < fv.length; i += 3) { fuv[k++] = (fv[i] - fb[0]) / fb[2]; fuv[k++] = (-fv[i + 2] - fb[1]) / fb[3]; }
@@ -369,13 +365,13 @@ function signs() { // Ladenschilder: Tafel mit 6 cm Tiefe, Schrift nur vorne. Da
 
 // ---------- Trams ----------
 function tramCars() {
-  routes = C.routes.map(l => { const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; });
+  routes = C.routes.map(l => { const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); const r = { l, d, L: d[n - 1] }; r.plan = tramPlan(r); return r; });
 trams = []; const lege = (k, js) => { for (const o of vorlagen[k]) { const m = new THREE.InstancedMesh(o.geometry, o.material, routes.length * js.length); m.castShadow = o.castShadow; m.receiveShadow = true; m.frustumCulled = false; m.userData.regt = true; trams.push([m, js]); scene.add(m); } }; lege('tram_kopf', [0, 4]); lege('tram_mitte', [1, 2, 3]); lege('tram_buegel', [2]);
 }
 const TA = [], at = (r, s) => { s = Math.max(0, Math.min(r.L, s)); let a = 0, b = r.d.length - 1; while (b - a > 1) { const m = a + b >> 1; r.d[m] <= s ? a = m : b = m; } const f = (s - r.d[a]) / (r.d[b] - r.d[a] || 1), l = r.l; return [0, 1, 2].map(k => l[a * 3 + k] * (1 - f) + l[b * 3 + k] * f); };
 const TM = new THREE.Matrix4(), TX = new V3(), TU = new V3(), TY = new V3(0, 1, 0), TZ = new V3();
 function moveTrams(t) {
-  if (!trams) return; routes.forEach((r, i) => { const cyc = r.L + 60, s = (t * 7.5 + i * 397) % cyc; for (let j = 0; j < 5; j++) { const M = TA[i * 5 + j] ||= new THREE.Matrix4(), c = s - j * 7.35, a = at(r, c - 2.6), b = at(r, c + 2.6); if (c < 3 || c > r.L - 3) M.makeScale(0, 0, 0); else { TX.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); if (j === 4) TX.negate(); TZ.crossVectors(TX, TY).normalize(); TU.crossVectors(TZ, TX); M.makeBasis(TX, TU, TZ).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .02, (a[2] + b[2]) / 2); } } });
+  if (!trams) return; routes.forEach((r, i) => { const q = r.jetzt = tramLage(r.plan, t + ABFAHRT[i]), s = q ? q.s : -99; for (let j = 0; j < 5; j++) { const M = TA[i * 5 + j] ||= new THREE.Matrix4(), c = s - 3.7 - j * WAGEN, a = at(r, c - 2.6), b = at(r, c + 2.6); if (c < 3 || c > r.L - 3) M.makeScale(0, 0, 0); else { TX.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); if (j === 4) TX.negate(); TZ.crossVectors(TX, TY).normalize(); TU.crossVectors(TZ, TX); M.makeBasis(TX, TU, TZ).setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .02, (a[2] + b[2]) / 2); } } });
   for (const [m, js] of trams) { let k = 0; for (let i = 0; i < routes.length; i++) for (const j of js) m.setMatrixAt(k++, TA[i * 5 + j]); m.instanceMatrix.needsUpdate = true; }
 }
 
@@ -421,7 +417,7 @@ const nah = (x, y) => tex(`data/nah/${x}_${y}.webp`);
 
 // ---------- Steuerung ----------
 // pos: Augen der eigenen Figur. Die Kamera folgt ihr (figur.js); wird cam.position von aussen gesetzt, springt die Figur dorthin.
-const pos = new V3(), camAlt = new V3(1e9, 0, 0), fuesse = new V3(), vorher = new V3(), lauf = new V3(); let fig = null, tuer = null, vorTuer = null, anprobe = null, druck = 1;
+const pos = new V3(), camAlt = new V3(1e9, 0, 0), fuesse = new V3(), vorher = new V3(), lauf = new V3(); let fig = null, tuer = null, vorTuer = null, vorFz = null, vorTram = null, anprobe = null, druck = 1;
 function folgen(dt, ziel) {
   lauf.copy(pos).sub(vorher).divideScalar(Math.max(dt, .001)); if (lauf.length() > 12) lauf.set(0, 0, 0); vorher.copy(pos); fuesse.copy(pos); fuesse.y -= 1.7; { const h = tuer?.boden(pos.x, pos.z); if (h != null && fuesse.y < h + .12) fuesse.y = h; } if (!fig) { cam.position.copy(pos); cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); camAlt.copy(pos); return; }
   fig.ablauf(dt, fuesse, lauf, ctl.vy, ziel); ctl.schritte = fig.s.tritte; fig.s.sichtbar = true; const fov = fig.kamera(dt, cam, pos, ctl.yaw, ctl.pitch); if (Math.abs(fov - cam.fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse; U.uSicht.value.set(fuesse.x, fuesse.y + 1.05, fuesse.z, fig.s.ego ? 0 : 1);
@@ -429,6 +425,7 @@ function folgen(dt, ziel) {
 const inHaltung = () => ctl.yaw + Math.PI / 2;
 /** Vorschau im Menü: Kamera steht vor der Figur, daneben liegt das Blatt mit der Auswahl */
 function anproben(an) {
+  if (an) verlassen();
   if (!an) { if (anprobe) { anprobe = null; cam.fov = menu.begonnen ? 62 : 68; cam.updateProjectionMatrix(); shKey = ''; } return; }
   if (!menu.begonnen || ctl.fly) { const o = ORTE[7], y = ctl.yaw; goto(...en(o[1], o[2]), 0, ...en(o[3], o[4])); pos.copy(cam.position); camAlt.copy(cam.position); fig.neu(inHaltung()); if (menu.begonnen) ctl.yaw = y; }
   let b = -1, a0 = fig.s.a; for (let i = 0; i < 16; i++) { const a = fig.s.a + i * .3927, c = Math.cos(a), s = -Math.sin(a); let d = .6; while (d < 11 && !blocked(pos.x + c * d, pos.z + s * d) && groundAt(pos.x + c * d, pos.z + s * d) !== null) d += .3; const q = Math.min(d, innerHeight > innerWidth ? 9.5 : 6) * 3 - Math.min(i, 16 - i) * .2; if (q > b) { b = q; a0 = a; } }
@@ -443,23 +440,26 @@ const key = {}, ctl = { yaw: 0, pitch: 0, fly: true, vy: 0, v: new V3(), jx: 0, 
 const ORTE = [['Übersicht vom See', 2683395, 1246560, 2683400, 1247300, 95], ['Bahnhofplatz', 2683222, 1247928, 2683185, 1248010], ['Bahnhofstrasse', 2683140, 1247560, 2683080, 1247250], ['Paradeplatz', 2683105, 1247085, 2683160, 1247180], ['Lindenhof', 2683268, 1247505, 2683480, 1247420], ['Münsterhof', 2683225, 1247150, 2683290, 1247140], ['Rathausbrücke', 2683370, 1247362, 2683440, 1247190], ['Limmatquai', 2683415, 1247214, 2683413, 1247262], ['Grossmünster', 2683398, 1247128, 2683476, 1247184], ['Niederdorf', 2683478, 1247620, 2683500, 1247500], ['Polyterrasse', 2683712, 1247700, 2683300, 1247400], ['Sechseläutenplatz', 2683640, 1246780, 2683720, 1246640], ['Bürkliplatz', 2683310, 1246795, 2683500, 1246300], ['Flug über die Altstadt', 2683180, 1247750, 2683450, 1247150, 110]];
 function face(x, z) { ctl.yaw = Math.atan2(-(x - cam.position.x), -(z - cam.position.z)); }
 function goto(x, z, alt, tx, tz) {
+  verlassen();
   if (!alt) { let b = null; for (let r = 0; r < 60 && !b; r += 1) for (let a = 0; a < 6.28; a += .4) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (free(X, Z) && !(volk?.D.auto || []).some(q => Math.abs(q[0] - X) < 7 && Math.abs(q[2] - Z) < 7) && !(volk?.D.fahrt || []).some(l => { for (let i = 0; i + 5 < l.length; i += 3) { const ux = l[i + 3] - l[i], uz = l[i + 5] - l[i + 2], t = Math.max(0, Math.min(1, ((X - l[i]) * ux + (Z - l[i + 2]) * uz) / (ux * ux + uz * uz || 1))); if (Math.hypot(l[i] + ux * t - X, l[i + 2] + uz * t - Z) < 2.6) return true; } })) { b = [X, Z]; break; } } if (!b) return; cam.position.set(b[0], groundAt(...b) + 1.7, b[1]); mode(false); ctl.pitch = .05; }
   else { cam.position.set(x, alt + 8, z); mode(true); ctl.pitch = -.22; }
   if (tx !== undefined) face(tx, tz);
   if (!alt && tx !== undefined) { const p = cam.position, y0 = ctl.yaw; let best = -1e9; for (let a = -1.4; a <= 1.4; a += .1) { const s = -Math.sin(y0 + a), c = -Math.cos(y0 + a); let d = 1; while (d < 90 && !blocked(p.x + s * d, p.z + c * d)) d += 1; const q = Math.min(d, 60) - Math.abs(a) * 26; if (q > best) { best = q; ctl.yaw = y0 + a; } } } ctl.v.set(0, 0, 0); ctl.vy = 0; ctl.idle = false; shKey = '';
 }
 function mode(fly) { ctl.fly = fly; $('modus').textContent = fly ? 'Landen' : 'Drohne'; cam.fov = fly ? 58 : fig && !fig.s.ego ? 62 : 70; cam.updateProjectionMatrix(); if (fly) camAlt.set(1e9, 0, 0); hint(fly ? '<b>W A S D</b> fliegen, <b>Leertaste / C</b> hoch und runter, <b>Umschalt</b> schneller, <b>Maus ziehen</b> umsehen, <b>F</b> landen, <b>M</b> Karte' : '<b>W A S D</b> gehen, <b>Umschalt</b> rennen, <b>Leertaste</b> springen, <b>E</b> Türe öffnen, <b>V</b> Ansicht, <b>Klick</b> fängt die Maus, <b>F</b> Drohne, <b>M</b> Karte'); }
-let menu = null, ht; function hint(s) { const h = $('hilfe'); if (mobile) s = 'Links lenken, ganz nach aussen rennt. Rechts wischen zum Umsehen'; h.innerHTML = s; h.style.opacity = 1; clearTimeout(ht); ht = setTimeout(() => h.style.opacity = 0, 9000); }
-function toggle() { if (ctl.fly) { const p = cam.position, y = ctl.yaw; goto(p.x, p.z, 0); ctl.yaw = y; } else { cam.position.y += 22; mode(true); } ctl.idle = false; }
+let menu = null, ht; function hint(s, fest) { const h = $('hilfe'); if (mobile && !fest) s = 'Links lenken, ganz nach aussen rennt. Rechts wischen zum Umsehen'; h.innerHTML = s; h.style.opacity = 1; clearTimeout(ht); ht = setTimeout(() => h.style.opacity = 0, 9000); }
+function toggle() { if (ctl.fly) { const p = cam.position, y = ctl.yaw; goto(p.x, p.z, 0); ctl.yaw = y; } else { verlassen(); cam.position.y += 22; mode(true); } ctl.idle = false; }
 addEventListener('keydown', e => { if (e.target.matches('input,select') && e.code !== 'Escape') return; if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } key[e.code] = 1; ctl.idle = false; if (e.code === 'Space' && !e.target.matches('button')) e.preventDefault(); if (e.code === 'KeyF') toggle(); if (e.code === 'KeyM') big(); if (e.code === 'KeyV') ansicht(); if (e.code === 'KeyE' && !ctl.fly) tun(); if (e.code === 'Escape') { if ($('gross').classList.contains('an')) $('gross').classList.remove('an'); else menu?.auf(); } });
-function ansicht() { if (!fig || ctl.fly) return; fig.s.ego = !fig.s.ego; try { localStorage.setItem('ego', fig.s.ego ? 1 : ''); } catch { } }
+function ansicht() { if (!fig || ctl.fly) return; if (bahn?.an) { bahn.sicht(); return; } fig.s.ego = !fig.s.ego; try { localStorage.setItem('ego', fig.s.ego ? 1 : ''); } catch { } }
 function tun() {
+  if (fz?.an) { fz.will(); return; } if (bahn?.an) { bahn.will(); tuerHinweis(); return; } if (vorTram) return einsteigenTram(vorTram); if (vorFz) { fig.greifen(); return einsteigen(vorFz); }
   if (!vorTuer) return; const q = vorTuer.q, a = tuer.tun(q), n = Math.hypot(q[0] - pos.x, q[2] - pos.z) || 1; fig.greifen(); if (n > .2) fig.s.dahin = Math.atan2(-(q[2] - pos.z), q[0] - pos.x); if (a === 'zu') { q.abgeschlossen = 1; } tuerHinweis();
 }
 /** Hinweis vor einer Haustüre. Er liegt nur dann auf dem Bild, wenn man dort etwas tun kann */
 function tuerHinweis() {
-  const b = $('tun'), v = !ctl.fly && !ctl.menu && tuer ? tuer.nah(pos, { x: -Math.sin(ctl.yaw), z: -Math.cos(ctl.yaw) }) : null; vorTuer = v; if (!v) { b.hidden = true; return; }
-  const t = v.q.abgeschlossen ? 'Abgeschlossen' : v.was, k = hand.da ? 'X' : 'E'; if (b.dataset.t !== t + k) { b.dataset.t = t + k; b.innerHTML = `<kbd>${k}</kbd><span>${t}</span>`; } b.hidden = false;
+  const b = $('tun'), v = !ctl.fly && !ctl.menu && tuer ? tuer.nah(pos, { x: -Math.sin(ctl.yaw), z: -Math.cos(ctl.yaw) }) : null; vorTuer = v; const frei = !v && !fz?.an && !bahn?.an && !ctl.fly && !ctl.menu && !tuer?.eng(); vorTram = frei ? bahn?.nah(pos) : null; vorFz = frei && !vorTram && fz && !fz.an && !ctl.fly && !ctl.menu && !tuer?.eng() ? fz.nah(pos, { x: -Math.sin(ctl.yaw), z: -Math.cos(ctl.yaw) }) : null;
+  const am = fz?.an, raus = am && !ctl.menu && (Math.abs(am.v) < 1.2 && am.zeit > 1.5 || mobile) && !fz.wartet; if (!v && !vorFz && !raus && !vorTram && (!bahn?.an || ctl.menu)) { b.hidden = true; return; }
+  const t = bahn?.an ? bahn.an.q?.hier ? 'Aussteigen' : bahn.wartet ? 'Halt verlangt' : 'Halt verlangen' : vorTram ? vorTram.was : raus ? am.art === 'velo' ? 'Absteigen' : 'Aussteigen' : vorFz ? vorFz.was : v.q.abgeschlossen ? 'Abgeschlossen' : v.was, k = hand.da ? 'X' : 'E'; if (b.dataset.t !== t + k) { b.dataset.t = t + k; b.innerHTML = `<kbd>${k}</kbd><span>${t}</span>`; } b.hidden = false;
 }
 $('tun').onclick = e => { tun(); e.currentTarget.blur(); };
 addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
@@ -472,10 +472,33 @@ cv.addEventListener('pointermove', e => { if (document.pointerLockElement === cv
 cv.addEventListener('pointerup', () => { if (drag && moved < 4 && !ctl.fly && !mobile) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch { } } drag = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!ctl.fly) return; const d = new V3(); cam.getWorldDirection(d); cam.position.addScaledVector(d, -e.deltaY * .12); ctl.idle = false; }, { passive: false });
 { const s = $('stick'), k = s.firstChild; let id = null; const mv = e => { const r = s.getBoundingClientRect(); let x = (e.clientX - r.left - 60) / 50, y = (e.clientY - r.top - 60) / 50; const l = Math.max(1, Math.hypot(x, y)); ctl.jx = x / l; ctl.jy = y / l; hand.rand = Math.hypot(x, y) > 1.12; k.style.transform = `translate(${ctl.jx * 38}px,${ctl.jy * 38}px)`; }; s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); ctl.idle = false; mv(e); }; s.onpointermove = e => { if (id === e.pointerId) mv(e); }; s.onpointerup = s.onpointercancel = () => { id = null; ctl.jx = ctl.jy = 0; hand.rand = false; k.style.transform = ''; }; }
+// ---------- Am Steuer ----------
+let fz = null, bahn = null;
+const tacho = $('tacho'), hupeKnopf = $('hupe');
+function steuern(dt, pad) {
+  if (pad.sicht) ansicht(); if (pad.tun) { tun(); if (!fz.an) return; } const an = (...l) => l.some(c => key[c]) ? 1 : 0;
+  const e = { gas: klemme(an('KeyW', 'ArrowUp') - an('KeyS', 'ArrowDown') - (Math.abs(ctl.jy) > .18 ? ctl.jy * 1.15 : 0) + (pad.gas || 0) - (pad.brems || 0)), lenk: klemme(an('KeyD', 'ArrowRight') - an('KeyA', 'ArrowLeft') + weich(ctl.jx) + weich(pad.x)), hand: !!(key.Space || pad.hoch || hand.hops), hupe: !!(key.KeyH || pad.hupe || hand.hupe) };
+  if (fz.wartet && Math.abs(e.gas) > .5) fz.will(false);
+  const r = fz.schritt(dt, e); if (r?.raus) return ausgestiegen(r.raus); const q = fz.an, fov = fz.kamera(dt); if (Math.abs(fov - cam.fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 5); cam.updateProjectionMatrix(); }
+  camAlt.copy(cam.position); vorher.copy(pos); fuesse.set(q.x, q.y, q.z); volk.ich.ort = fuesse; U.uSicht.value.set(q.x, q.y + 1.05, q.z, fig.s.ego ? 0 : 1); ton?.fahrzeug?.(q, dt, e);
+  const v = Math.round(Math.abs(q.v) * 3.6); if (tacho.dataset.v !== '' + v) { tacho.dataset.v = v; tacho.firstChild.textContent = v; }
+}
+const klemme = v => Math.max(-1, Math.min(1, v)), weich = v => Math.abs(v) < .1 ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - .1) / .8) ** 1.5;
+function amSteuer(art) { document.body.classList.toggle('faehrt', !!art); tacho.hidden = !art; tacho.dataset.v = ''; hupeKnopf.textContent = art === 'velo' ? 'Klingel' : 'Hupe'; $('hops').textContent = art ? 'Bremse' : 'Springen'; }
+function einsteigen(n) { const q = fz.ein(n); amSteuer(q.art); camAlt.copy(cam.position); hint(mobile ? 'Kreis links: Gas, Bremse, Lenken. Knopf rechts: Bremse' : fz.HILFE[q.art], 1); tuerHinweis(); }
+function ausgestiegen(r) { if (typeof r === 'string') { hint(r, 1); return; } amSteuer(null); if (r.p) { cam.position.copy(camAlt); vorher.copy(pos); fig.s.dist = 4; folgen(.016, null); ctl.v.set(0, 0, 0); ctl.vy = 0; } tuerHinweis(); }
+/** Ohne Suche nach Platz: Karte, Drohne oder Menü springen anderswohin */
+function verlassen() { if (fz?.an) { fz.aus(true); amSteuer(null); } if (bahn?.an) { bahn.aus(true); tafel.hidden = true; } }
+const tafel = $('tafel');
+function mitgefahren(dt, pad) {
+  if (pad.sicht) ansicht(); if (pad.tun) tun(); const r = bahn.schritt(dt); if (r?.raus) { tafel.hidden = true; ausgestiegen(r.raus); return; }
+  const q = bahn.an.q, s = q.hier ? `<b>${q.hier}</b>` : q.n ? `<span>Nächster Halt</span><b>${q.n}</b>` : '<span>Endstation</span><b>Stadtgrenze</b>'; if (tafel.dataset.t !== s) { tafel.dataset.t = s; tafel.innerHTML = s; } tafel.hidden = false;
+  if (cam.fov !== 66) { cam.fov = 66; cam.updateProjectionMatrix(); } camAlt.copy(cam.position); vorher.copy(pos); volk.ich.ort = null; ctl.v.set(0, 0, 0); ctl.vy = 0; }
+function einsteigenTram(n) { if (!bahn.ein(n)) return; camAlt.copy(cam.position); hint(mobile ? 'Wischen zum Umsehen' : TRAMHILFE, 1); tuerHinweis(); }
 function move(dt, t) {
-  if (!cam.position.equals(camAlt) && !ctl.fly) { pos.copy(cam.position); vorher.copy(pos); fig?.neu(inHaltung()); }
-  if (ctl.menu) { if (anprobe) return anprobeBild(dt); if (menu?.begonnen && !ctl.fly) { folgen(dt, null); return; } if (volk) { volk.ich.ort = null; if (fig) fig.s.sichtbar = false; } if (!menu?.begonnen) { const a = t * .05; cam.position.set(BLICK.x + Math.sin(a) * 1.6, BLICK.y + Math.sin(a * .7) * .35, BLICK.z + Math.sin(a) * 1.2); face(BLICK.zx, BLICK.zz); ctl.yaw += Math.sin(a * .8) * .018; ctl.pitch = BLICK.neigung; } cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); return; }
-  const pad = hand.lies(dt, look); if (pad.sicht) ansicht(); if (pad.tun && !ctl.fly) tun();
+  if (!cam.position.equals(camAlt) && !ctl.fly && !fz?.an && !bahn?.an) { pos.copy(cam.position); vorher.copy(pos); fig?.neu(inHaltung()); }
+  if (ctl.menu) { if (anprobe) return anprobeBild(dt); if (menu?.begonnen && bahn?.an) { bahn.schritt(dt); camAlt.copy(cam.position); return; } if (menu?.begonnen && fz?.an) { ton?.fahrzeug?.(null); return; } if (menu?.begonnen && !ctl.fly) { folgen(dt, null); return; } if (volk) { volk.ich.ort = null; if (fig) fig.s.sichtbar = false; } if (!menu?.begonnen) { const a = t * .05; cam.position.set(BLICK.x + Math.sin(a) * 1.6, BLICK.y + Math.sin(a * .7) * .35, BLICK.z + Math.sin(a) * 1.2); face(BLICK.zx, BLICK.zz); ctl.yaw += Math.sin(a * .8) * .018; ctl.pitch = BLICK.neigung; } cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); return; }
+  const pad = hand.lies(dt, look); if (fz?.an) { steuern(dt, pad); return; } if (bahn?.an) { mitgefahren(dt, pad); return; } if (pad.sicht) ansicht(); if (pad.tun && !ctl.fly) tun();
   const f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) - ctl.jy - pad.y, r = (key.KeyD ? 1 : 0) - (key.KeyA ? 1 : 0) + ctl.jx + pad.x; ctl.yaw += ((key.ArrowLeft ? 1 : 0) - (key.ArrowRight ? 1 : 0)) * dt * 1.6;
   const sh = key.ShiftLeft || key.ShiftRight || pad.renn || hand.rand, hops = key.Space || pad.hoch || hand.hops, sn = Math.sin(ctl.yaw), cs = Math.cos(ctl.yaw), p = ctl.fly ? cam.position : pos, w = new V3(-sn * f + cs * r, 0, -cs * f - sn * r); if (w.lengthSq() > 1) w.normalize();
   if (ctl.fly) {
@@ -508,7 +531,7 @@ const mini = $('map').firstChild, mx = mini.getContext('2d');
 function drawMini() {
   const p = ctl.fly ? cam.position : pos, s = ctl.fly ? Math.max(.5, 1.6 - (p.y - 10) / 260) : 2.6; mx.setTransform(1, 0, 0, 1, 0, 0); mx.fillStyle = '#23272e'; mx.fillRect(0, 0, 528, 352); mx.translate(264, 230); mx.rotate(ctl.yaw); mx.scale(s, s); mx.translate(-p.x, -p.z); mx.drawImage(mc, -W / 2, -H / 2);
   mx.fillStyle = '#ffd23c'; for (const o of ORTE) { if (o[5]) continue; const [x, z] = en(o[1], o[2]); mx.beginPath(); mx.arc(x, z, 7 / s, 0, 7); mx.fill(); }
-  mx.setTransform(1, 0, 0, 1, 264, 230); mx.fillStyle = '#fff'; mx.strokeStyle = '#0a0d16'; mx.lineWidth = 4; mx.beginPath(); mx.moveTo(0, -20); mx.lineTo(14, 16); mx.lineTo(0, 8); mx.lineTo(-14, 16); mx.closePath(); mx.stroke(); mx.fill();
+  fz?.karte(mx, s, p); mx.setTransform(1, 0, 0, 1, 264, 230); mx.fillStyle = '#fff'; mx.strokeStyle = '#0a0d16'; mx.lineWidth = 4; mx.beginPath(); mx.moveTo(0, -20); mx.lineTo(14, 16); mx.lineTo(0, 8); mx.lineTo(-14, 16); mx.closePath(); mx.stroke(); mx.fill();
   const a = -Math.PI / 2 + ctl.yaw, nx = Math.max(24, Math.min(504, 264 + Math.cos(a) * 400)), ny = Math.max(24, Math.min(328, 230 + Math.sin(a) * 400)); mx.setTransform(1, 0, 0, 1, 0, 0); mx.font = '700 28px "Archivo Narrow",Arial'; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.strokeText('N', nx, ny); mx.fillText('N', nx, ny);
 }
 function big() { const g = $('gross'); g.classList.toggle('an'); if (!g.classList.contains('an')) return; document.exitPointerLock?.(); const c = g.firstChild; c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(mc, 0, 0); x.font = '700 30px "Archivo Narrow",Arial'; x.textAlign = 'center'; x.lineWidth = 7; x.strokeStyle = '#0a0f1e'; for (const o of ORTE) { if (o[5]) continue; const [a, b] = en(o[1], o[2]); x.fillStyle = '#ffd23c'; x.beginPath(); x.arc(a + W / 2, b + H / 2, 9, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeText(o[0], a + W / 2, b + H / 2 - 18); x.fillText(o[0], a + W / 2, b + H / 2 - 18); } x.fillStyle = '#ff4a3c'; x.beginPath(); x.arc((ctl.fly ? cam.position : pos).x + W / 2, (ctl.fly ? cam.position : pos).z + H / 2, 13, 0, 7); x.fill(); }
@@ -523,21 +546,27 @@ const grafik = regler({ renderer, mobil: mobile, anwenden: () => { size(); const
 function size() { const S = grafik.STUFE; renderer.setPixelRatio(Math.min(devicePixelRatio, Math.sqrt(S.px * 1e6 / (innerWidth * innerHeight))) * grafik.mass); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); } addEventListener('resize', size);
 $('modus').onclick = e => { toggle(); e.currentTarget.blur(); };
 let last = 0, T = 0, probe = null; const tempoanzeige = anzeige();
-function testen(fertig, stand) { probe = leistungstest({ orte: ORTE, reise: o => { menu.begonnen = true; ctl.menu = false; goto(...en(o[1], o[2]), 0, ...en(o[3], o[4])); }, ctl, grafik, renderer, ladezeit: bereitNach, info: () => ({ dreiecke: bild.info?.[0] ?? 0, aufrufe: bild.info?.[1] ?? 0 }) }, e => { probe = null; ctl.menu = true; fertig(e); }, stand); return probe; }
-let bereitNach = 0;
+function testen(fertig, stand) { probe = leistungstest({ orte: ORTE, reise: o => { menu.begonnen = true; ctl.menu = false; goto(...en(o[1], o[2]), 0, ...en(o[3], o[4])); }, ctl, grafik, renderer, ladezeit: bereitNach, menuzeit: menuNach, info: () => ({ dreiecke: bild.info?.[0] ?? 0, aufrufe: bild.info?.[1] ?? 0 }) }, e => { probe = null; ctl.menu = true; fertig(e); }, stand); return probe; }
+let bereitNach = 0, menuNach = 0;
+/** Übersetzt alle Shader im Hintergrund, bevor sie gebraucht werden. Sonst steht das Bild beim ersten Boot, Regen oder Auto kurz still */
+async function uebersetzen(hoechstens = 25000) { renderer.setRenderTarget(bild.A); const w = renderer.compileAsync(scene, cam).catch(() => { }); renderer.setRenderTarget(null); await Promise.race([w, new Promise(r => setTimeout(r, hoechstens))]); }
 function frame(now) {
-  requestAnimationFrame(frame); if (window.__hold || !probe && grafik.warten(now)) return; const ms = now - last; last = now; const dt = Math.min(.05, ms / 1000 || .016); T += dt; const a = performance.now(); if (probe) probe.vor(dt); step(dt); if (probe) probe.bild(ms, performance.now() - a); else if (!ctl.menu) grafik.bild(ms, now); tempoanzeige.bild(ms);
+  requestAnimationFrame(frame); if (window.__hold || !probe && grafik.warten(now)) return; const ms = now - last; last = now; const dt = Math.min(.05, ms / 1000 || .016); T += dt; const a = performance.now(); if (probe) probe.vor(dt); step(dt); if (probe) probe.bild(ms, performance.now() - a, now); else if (!ctl.menu) grafik.bild(ms, now); tempoanzeige.bild(ms);
 }
 // Stehendes braucht je Bild keine neue Lage
 function ruhen() { for (const o of scene.children) if (o.isMesh && !o.userData.regt && !o.material.isMeshBasicMaterial) { o.updateMatrix(); o.matrixAutoUpdate = false; } }
-function umsehen() { const p = cam.position, g = groundAt(p.x, p.z) ?? groundAt(pos.x, pos.z), neu = sicht.schritt(p.x, p.z, ctl.fly || g === null || p.y - g > 3.6 || !menu?.begonnen && ctl.menu); streuen(p, neu); return neu; }
+function umsehen() { const p = cam.position, g = groundAt(p.x, p.z) ?? groundAt(pos.x, pos.z), neu = sicht.schritt(p.x, p.z, ctl.fly || g === null || p.y - g > 3.6 || fz?.an?.art === 'boot' || !menu?.begonnen && ctl.menu); streuen(p, neu); return neu; }
 function step(dt) { U.uTime.value = T; U.uSicht.value.w = 0; if (!window.__hold) weltSchritt(dt); move(dt, T); moveTrams(T); tuer?.step(dt, pos, cam); const neu = umsehen(); volk?.step(dt, T, cam, neu); gruen?.step(cam.position, neu); shadow(); nass?.step(cam, hemi); if (!window.__hold) ton?.step(dt); if ((step.n = (step.n | 0) + 1) % 12 === 1) { stream(); where(); } if (step.n % 6 === 2) tuerHinweis(); if (step.n % 2) drawMini(); { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); bild.size(b.x, b.y); } bild.render(U.uNight.value); }
-window.__zh = { get got() { return got; }, get ganz() { return !!ganz?.da; }, grafik, schatten, sicht: () => sicht, streu,  tuer: () => tuer, fig: () => fig, pos, hand, anproben, tun: () => tun(), key, get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
+async function fahrzeugeLaden() { if (!kern) return; const [f, wh, us] = await Promise.all([gz('data/fahrzeuge.txt'), pixels('data/wasser.png'), pixels('data/ufersperre.png')]), hoehe = new Uint16Array(W * H), sperre = new Uint8Array(W * H * 4), teile = {}; await naechstesBild(); for (let i = 0; i < hoehe.length; i++) hoehe[i] = wh.data[i * 4] << 8 | wh.data[i * 4 + 1]; await naechstesBild(); for (let i = 0; i < sperre.length; i++) sperre[i] = us.data[i * 4];
+  (await lese(f.buffer)).scene.traverse(o => { if (o.isMesh) teile[o.name] = teile[o.parent?.name] = o.geometry; }); fz = fahren({ scene, U, volk, kern, teile, wasser: { hoehe, sperre }, W, H, groundAt, block, setzeBlock: (i, v) => kern.k.kern_setze_block(kern.karte, i, v), blocked, fig, ctl, cam, pos, trams: () => TA, ton: () => ton, mobil: mobile }); volk.ich.fz = fz; bahn = volk.ich.tram = mitfahren({ volk, teile, routes, TA, U, groundAt, blocked, fig, ctl, cam, pos, ton: () => ton }); for (const q of START) { const e = fz.stelle(...q); if (e && q[0] === 'auto') Object.assign(e, { typ: 'klein', farbe: volk.F.auto[5] }); } }
+/** Von Hand hingestellt, damit beim Start jede Art zu fahren in Sichtweite ist */
+const START = [['velo', 85.6, 217, 1.95, [3]], ['auto', 109.6, 242, 1.95, [0]], ['boot', 80.0, 211, 1.74, [0, 0]]];
+window.__zh = { bahn: () => bahn, moveTrams, tun2: tun, einsteigenTram, blockiert: blocked, fz: () => fz, steuern: (dt, e) => steuern(dt, e), einsteigen, routes: () => routes, get got() { return got; }, get ganz() { return !!ganz?.da; }, grafik, schatten, sicht: () => sicht, streu,  tuer: () => tuer, fig: () => fig, pos, hand, anproben, tun: () => tun(), key, get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
 build().then(async () => { try { await document.fonts.load('700 26px "Archivo Narrow"'); } catch { }
   const reise = o => { menu.begonnen = true; goto(...en(o[1], o[2]), o[5] || 0, ...en(o[3], o[4])); };
-  ctl.menu = true; ruhen(); grafik.stell(); cam.fov = 68; cam.updateProjectionMatrix(); cam.position.set(BLICK.x, BLICK.y, BLICK.z); face(BLICK.zx, BLICK.zz); ctl.pitch = BLICK.neigung; setTime(BLICK.zeit); { renderer.setRenderTarget(bild.A); await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 25000))]); renderer.setRenderTarget(null); } step(.01); ladung(1);
+  ctl.menu = true; ruhen(); grafik.stell(); cam.fov = 68; cam.updateProjectionMatrix(); cam.position.set(BLICK.x, BLICK.y, BLICK.z); face(BLICK.zx, BLICK.zz); ctl.pitch = BLICK.neigung; setTime(BLICK.zeit); ladung(1);
   ton = klang({ cam, U, welt, ctl, groundAt, blocked, wiese: C.wiese, trams: () => TA, volk: () => volk, brunnen: C.fountain, baeume: arr(Float32Array, C.trees) }); addEventListener('pointerdown', () => ton.start(), { once: true }); addEventListener('keydown', () => ton.start(), { once: true });
-  fig = figur({ volk, dicht: (x, z) => { const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i >= 0 && j >= 0 && i < W * 2 && j < H * 2 && (block[j * W * 2 + i] > 230 || !!tuer?.innen(x, z)); }, boden: (x, z) => tuer?.boden(x, z) ?? groundAt(x, z), eng: () => tuer?.eng(), U, scene, baeume: arr(Float32Array, C.trees) });
+  fig = figur({ volk, dicht: (x, z) => { const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i >= 0 && j >= 0 && i < W * 2 && j < H * 2 && (block[j * W * 2 + i] > 230 || !!tuer?.innen(x, z)); }, boden: (x, z) => tuer?.boden(x, z) ?? groundAt(x, z), eng: () => tuer?.eng(), fest: (x, z) => !fz?.istAuto(x, z), U, scene, baeume: arr(Float32Array, C.trees) });
   if (kern) tuer = flur({ scene, U, volk, groundAt, walk, block, W, Hh: H, setzeHoehe: (i, v) => kern.k.kern_setze_hoehe(kern.karte, i, v), setzeBlock: (i, v) => kern.k.kern_setze_block(kern.karte, i, v), ton: (n, q, spaet) => ton?.einmal(n, { x: q[0], y: q[1] + 1, z: q[2], ref: 3, g: .5, spaet, hall: .25 }) }); volk.ich.zeichne = fig.zeichne; try { fig.s.ego = !!localStorage.getItem('ego'); } catch { }
-  menu = { begonnen: false }; menu = Object.assign(menu, menue({ laut: ton.laut, ctl, welt, setTime: h => { welt.h = Math.floor(welt.h / 24) * 24 + h; setTime(h % 24); }, reise, beginn: () => reise(ORTE[7]), orte: ORTE, mobil: mobile, tempo, fig, grafik, warteAuf: o => ganz?.da || imStart(o) ? null : bodenRest(), testen, tempoanzeige, anproben, drehen: d => { if (anprobe) anprobe.dreh += d; } })); bereitNach = performance.now(); ready = window.__ready = true; requestAnimationFrame(frame); const nach = (n = 0) => bodenRest().then(schaerfen).catch(() => { if (n < 5) setTimeout(() => nach(n + 1), 3000 * (n + 1)); }); nach();
+  menu = { begonnen: false }; const warm = uebersetzen(); menu = Object.assign(menu, menue({ warm,  laut: ton.laut, ctl, welt, setTime: h => { welt.h = Math.floor(welt.h / 24) * 24 + h; setTime(h % 24); }, reise, beginn: () => reise(ORTE[7]), orte: ORTE, mobil: mobile, tempo, fig, grafik, warteAuf: o => ganz?.da || imStart(o) ? null : bodenRest(), testen, tempoanzeige, anproben, drehen: d => { if (anprobe) anprobe.dreh += d; } })); menuNach = performance.now(); await warm; step(.01); bereitNach = performance.now(); menu.bereit(); ready = window.__ready = true; requestAnimationFrame(frame); const nach = (n = 0) => bodenRest().then(schaerfen).catch(() => { if (n < 5) setTimeout(() => nach(n + 1), 3000 * (n + 1)); }); nach(); fahrzeugeLaden().catch(e => console.error('Fahrzeuge nicht verfügbar:', e.message)).then(async () => { await uebersetzen(); const v = U.uRegen.value; if (nass && v < .02) { U.uRegen.value = .02; nass.step(cam, hemi); U.uRegen.value = v; nass.step(cam, hemi); } });
 }).catch(e => { console.error(e); $('ltxt').textContent = 'Das Spiel konnte nicht geladen werden (' + e.message + '). Bitte lade die Seite neu.'; });

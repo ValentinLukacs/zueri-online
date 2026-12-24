@@ -20,8 +20,8 @@ export function regler({ renderer, mobil, anwenden }) {
   const gl = renderer.getContext(), ex = gl.getExtension('WEBGL_debug_renderer_info'), gpu = String(ex ? gl.getParameter(ex.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)); let wahl = lies('grafik'); if (!STUFEN[wahl]) wahl = 'auto';
   // Leiter von schön nach schnell. Die Automatik geht nur diese Sprossen, jede misslungene bleibt eine Weile gesperrt, damit das Bild nicht hin und her springt
   const LEITER = [...(mobil ? [] : [['hoch', 1], ['hoch', .85], ['hoch', .72]]), ['mittel', 1], ['mittel', .85], ['mittel', .72], ['sparsam', 1], ['sparsam', .85], ['sparsam', .72], ['sparsam', .6], ['sparsam', .5]], sucht = k => Math.max(0, LEITER.findIndex(l => l[0] === k));
-  let platz = sucht(STUFEN[lies('grafikAuto')] ? lies('grafikAuto') : schaetze(gpu, mobil)), sperre = -1, bis = 0, pause = 6e4, werte = [], boden = LEITER.length - 1;
-  const ziel = mobil ? 1000 / 33 : 1000 / 52; let grenze = Number(lies('bilder')) || (mobil ? 60 : 0), z = [], ruhe = 0, gut = 0, jetzt = 0;
+  let platz = LEITER[lies('grafikPlatz')] ? +lies('grafikPlatz') : schaetze(gpu, mobil) === 'hoch' && /radeon(\(tm\))? (graphics|\d{3}m)|iris|intel/i.test(gpu) ? 1 : sucht(schaetze(gpu, mobil)), sperre = -1, bis = 0, pause = 6e4, werte = [], boden = LEITER.length - 1;
+  const ziel = mobil ? 1000 / 33 : 1000 / 56; let grenze = Number(lies('bilder')) || (mobil ? 60 : 0), z = [], ruhe = 0, gut = 0, jetzt = 0;
   const s = {
     gpu, STUFEN, get wahl() { return wahl; }, get grenze() { return grenze; }, get stufe() { return wahl === 'auto' ? LEITER[platz][0] : wahl; }, get mass() { return wahl === 'auto' ? LEITER[platz][1] : 1; },
     setze(w) { wahl = w; merke('grafik', w); z = []; werte = []; ruhe = 90; gut = 0; stell(); }, setzeGrenze(n) { grenze = n; merke('bilder', n); z = []; ruhe = 60; }, halt: false,
@@ -36,6 +36,6 @@ export function regler({ renderer, mobil, anwenden }) {
     /** Auf Akku und bei hohen Bildschirmraten: höchstens so viele Bilder, wie man will */
     warten(t) { if (!grenze) return false; const p = 1000 / grenze; if (t - jetzt < p - 2) return true; jetzt = t - jetzt > p * 3 ? t : jetzt + p; return false; }
   };
-  const geh = n => { platz = n; merke('grafikAuto', LEITER[n][0]); ruhe = 40; z = []; stell(); };
+  const geh = n => { platz = n; merke('grafikPlatz', n); ruhe = 40; z = []; stell(); };
   const stell = () => { s.STUFE = STUFEN[s.stufe]; anwenden(s.STUFE, s.mass); }; s.stell = stell; return s;
 }

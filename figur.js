@@ -7,7 +7,7 @@ const PAUSEN = ['warten2', 'handy', 'warten', 'warten2', 'warten', 'foto', 'wart
 export const HAENDE = { hoch: 1.55, seite: .46, weit: 3.3, fov: 62 }; // Kamera: Höhe des Drehpunkts, Versatz zur Schulter, Abstand, Bildwinkel
 
 /** volk: Strassenleben mit den Figuren, dicht(x, z): steht dort ein Haus, boden(x, z), eng(): Höchstabstand im Innern oder null */
-export function figur({ volk, dicht, boden, U, scene, baeume = [], eng = () => null }) {
+export function figur({ volk, dicht, boden, U, scene, baeume = [], eng = () => null, fest = () => true }) {
   // Weicher Kontaktschatten: hält die Figur am Boden, auch im Schatten der Häuser und nachts
   const fleck = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 3; scene.add(m); return m; })(), oben = new THREE.Vector3(0, 1, 0), nn = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
@@ -47,9 +47,12 @@ export function figur({ volk, dicht, boden, U, scene, baeume = [], eng = () => n
   const dreh = new THREE.Vector3(), hin = new THREE.Vector3();
   // Ein Haus ist erst im Innern dicht: dünne Brüstungen und Geländer halten die Kamera nicht auf
   const voll = (x, z) => dicht(x, z) && dicht(x + .5, z) && dicht(x - .5, z) && dicht(x, z + .5) && dicht(x, z - .5);
+  const haus = (x, z) => voll(x, z) && voll(x + 1, z) + voll(x - 1, z) + voll(x, z + 1) + voll(x, z - 1) > 1 && fest(x, z);
   // Tief hängende Kronen halten die Kamera auf, sonst sieht man nur Blätter
   const kronen = new Map(); for (let i = 0; i < baeume.length; i += 6) { const h = baeume[i + 3], r = baeume[i + 4]; if (h > 13) continue; const q = [baeume[i], baeume[i + 1] + h * .64, baeume[i + 2], r * 1.02 + .15, h * .40 + .15]; for (let a = Math.floor((q[0] - q[3]) / 8); a <= Math.floor((q[0] + q[3]) / 8); a++) for (let b = Math.floor((q[2] - q[3]) / 8); b <= Math.floor((q[2] + q[3]) / 8); b++) { const k = a * 4096 + b; kronen.has(k) ? kronen.get(k).push(q) : kronen.set(k, [q]); } }
   const krone = (x, y, z) => (kronen.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)) || []).some(q => ((x - q[0]) / q[3]) ** 2 + ((y - q[1]) / q[4]) ** 2 + ((z - q[2]) / q[3]) ** 2 < 1);
+  /** Wie weit darf die Kamera von dreh aus in Richtung hin zurück, ohne in Boden, Haus oder Krone zu stecken */
+  function arm(dreh, hin, weit) { const laub = !krone(dreh.x, dreh.y, dreh.z); let d = 0; for (; d < weit; d += .18) { const x = dreh.x + hin.x * d, y = dreh.y + hin.y * d, z = dreh.z + hin.z * d, b = boden(x, z); if (b !== null && y < b + .28) break; if (b === null && y < 6.6) break; if (laub && krone(x, y, z)) { d -= .2; break; } if (haus(x, z)) { d -= .62; break; } } return klemm(.6, weit, d); }
   /** Kamera hinter die Figur setzen. auge: Augenhöhe der Figur. Gibt den Bildwinkel zurück */
   function kamera(dt, cam, auge, yaw, pitch) {
     const g = auge.y - 1.7; if (s.h === null || Math.abs(g - s.h) > 2.5) s.h = g; s.h = nah(s.h, g, 1 - Math.exp(-dt * (s.inLuft ? 7 : 13)));
@@ -60,6 +63,6 @@ export function figur({ volk, dicht, boden, U, scene, baeume = [], eng = () => n
     const laub = !innen && !krone(dreh.x, dreh.y, dreh.z); let d = 0; for (; d < weit; d += .14) { const x = dreh.x + hin.x * d, y = dreh.y + hin.y * d, z = dreh.z + hin.z * d, b = boden(x, z); if (b !== null && y < b + .28) break; if (b === null && !innen && y < 6.6) break; if (laub && krone(x, y, z)) { d -= .2; break; } if (zu(x, z, y)) { d -= innen ? .1 : .62; break; } } d = klemm(.25, weit, d);
     s.dist = nah(s.dist, d, 1 - Math.exp(-dt * (d < s.dist ? 26 : 3.2))); cam.position.copy(dreh).addScaledVector(hin, s.dist); cam.rotation.set(pitch, yaw, 0, 'YXZ'); s.sichtbar = s.dist > .75; return HAENDE.fov + klemm(0, 7, (s.v - 3.2) * 3); }
 
-  return { s, wahl, leute, FARBE, kleid, ablauf, zeichne, kamera, greifen() { s.greif = 0; }, setze(k, v) { wahl[k] = v; try { localStorage.setItem('figur', JSON.stringify(wahl)); } catch { } }, gross: () => FG[wahl.f].hoehe, hat: k => FG[wahl.f].teile.has({ ober: 1, hose: 2, haar: 4, tasche: 6 }[k]),
+  return { s, arm, wahl, leute, FARBE, kleid, ablauf, zeichne, kamera, greifen() { s.greif = 0; }, setze(k, v) { wahl[k] = v; try { localStorage.setItem('figur', JSON.stringify(wahl)); } catch { } }, gross: () => FG[wahl.f].hoehe, hat: k => FG[wahl.f].teile.has({ ober: 1, hose: 2, haar: 4, tasche: 6 }[k]),
     neu(a) { if (a !== undefined) s.a = a; s.h = null; s.v = 0; s.luft = 0; s.inLuft = false; s.dist = HAENDE.weit; s.phase = 0; s.q = undefined; } };
 }

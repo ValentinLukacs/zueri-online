@@ -6,11 +6,28 @@ import { FLUR_LICHT } from './flur.js';
 const STUFE = [11, 38];                 // bis hier volle, dann mittlere, danach grobe Figur (Meter)
 const FERN = [0, 1, 2, 4, 6, 14];       // grobe Stufe nur aus wenigen Grundfiguren, spart Zeichenaufrufe
 
+// Haltungen am Steuer: für jede Figur eigens gelöst, damit Hände und Füsse auch bei Gross und Klein am Fahrzeug sitzen.
+// Alle Masse ab Sitzfläche (Sattel, Sitz) in Metern: x voraus, y hoch, z rechts. Der Lenkeinschlag läuft von -1 (links) bis 1.
+const rund = (o, r, w, neig) => [o[0] - r * Math.cos(w) * neig, o[1] + r * Math.cos(w) * Math.sqrt(1 - neig * neig), o[2] + r * Math.sin(w)];
+const PEDAL = [.17, -.66], GRIFF = [.375, .055, .268], KOPF = [.605, -.255], amLenker = (s, l) => { const a = l * .42, x = GRIFF[0] - KOPF[0], z = s * GRIFF[2], c = Math.cos(a), n = Math.sin(a); return [KOPF[0] + x * c - z * n, GRIFF[1], x * n + z * c]; };
+const tritt = (s, w) => [PEDAL[0] + s * .17 * Math.cos(w) - .10, PEDAL[1] + s * .17 * Math.sin(w) + .105 + .02 * s * Math.cos(w), s * .135];
+const amRad = (s, l, o, r) => rund(o, r, s * 1.35 + l * 1.7 * (s * l > 0 ? .75 : 1), .42);
+const RITT = {
+  velo: { n: 16, fps: 16, ding: 0, neig: .20, hand: (s, u) => amLenker(s, 0), fuss: (s, u) => tritt(s, -u * 6.28319), elle: [-.45, -.6, .55], hd: [.86, -.42, -.06] },
+  velo_links: { n: 16, fps: 16, neig: .20, hand: (s, u) => amLenker(s, -1), fuss: (s, u) => tritt(s, -u * 6.28319), elle: [-.45, -.6, .55], hd: [.86, -.42, -.06] },
+  velo_rechts: { n: 16, fps: 16, neig: .20, hand: (s, u) => amLenker(s, 1), fuss: (s, u) => tritt(s, -u * 6.28319), elle: [-.45, -.6, .55], hd: [.86, -.42, -.06] },
+  velo_halt: { n: 1, fps: 1, neig: .14, hand: s => amLenker(s, 0), fuss: s => s > 0 ? tritt(1, .5) : [.10, -.80, -.36], elle: [-.45, -.6, .55], hd: [.86, -.42, -.06], seite: -.10 },
+  auto: { n: 8, fps: 8, neig: -.20, hand: (s, u) => amRad(s, u * 2 - 1, [.535, .34, 0], .17), fuss: s => [.82, -.24, s * .13], elle: [-.2, -.8, .5], hd: [.80, .30, -.28], fl: .35 },
+  boot: { n: 8, fps: 8, neig: .16, hand: (s, u) => amRad(s, u * 2 - 1, [.70, .22, 0], .17), fuss: s => [.55, -.22, s * .16], elle: [-.2, -.8, .5], hd: [.90, .05, -.22], fl: .1 } };
 function knochenbild(J, B) {
   // Vorwärtskinematik je Figur und Bild; Füsse werden auf den Boden gestellt
-  const nb = J.knochen.length, nz = J.zeilen, nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, q = new Int16Array(B, J.dreh, nz * nb * 4), hu = new Float32Array(B, J.huefte, nz * 3), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
+  const nb = J.knochen.length, n0 = J.zeilen, nz = n0 + Object.values(RITT).reduce((a, c) => a + c.n + 1, 0), nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, q = new Int16Array(B, J.dreh, n0 * nb * 4), hu = new Float32Array(B, J.huefte, n0 * 3), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
   const R = new Float32Array(nb * 9), P = new Float32Array(nb * 3), E = J.eltern, art = []; for (const k in J.clips) { const c = J.clips[k]; for (let i = 0; i <= c.n; i++) art[c.ab + i] = c; }
-  const hin = new Float32Array(nz * 3 * nf);
+  { let z = n0; for (const k in RITT) { const c = RITT[k]; J.clips[k] = { ab: z, n: c.n, fps: c.fps, schritt: 0, art: 'fahr', ding: 0 }; z += c.n + 1; } }
+  // Drehung, die Richtung a auf b legt, dazu ein Drall um b; zeilenweise 3x3
+  const ZW = new Float32Array(9), nn = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], pkt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  // Glied ausrichten: Richtung ra der Ruhehaltung nach d, Beugeachse der Ruhehaltung rb nach e
+  const rahmen = (m, ra, rb, d, e) => { const a = nn(ra), n = nn(kreuz(a, rb)), b = kreuz(n, a), D = nn(d), N = nn(kreuz(D, e)), E = kreuz(N, D); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R[m * 9 + i * 3 + j] = D[i] * a[j] + E[i] * b[j] + N[i] * n[j]; };
   J.figuren.forEach((f, n) => {
     const H = f.kopf, d = (a, b) => Math.hypot(H[a][0] - H[b][0], H[a][1] - H[b][1], H[a][2] - H[b][2]); f.bein = d(I.LeftUpLeg, I.LeftLeg) + d(I.LeftLeg, I.LeftFoot);
     // Bodenpunkte: Ferse, Ballen, Spitze je Fuss
@@ -19,10 +36,24 @@ function knochenbild(J, B) {
       for (let b = 0; b < nb; b++) { const o = (r * nb + b) * 4; let x = q[o] / 32767, y = q[o + 1] / 32767, z = q[o + 2] / 32767, w = q[o + 3] / 32767; const l = Math.hypot(x, y, z, w) || 1; x /= l; y /= l; z /= l; w /= l; const m = b * 9;
         R[m] = 1 - 2 * (y * y + z * z); R[m + 1] = 2 * (x * y - z * w); R[m + 2] = 2 * (x * z + y * w); R[m + 3] = 2 * (x * y + z * w); R[m + 4] = 1 - 2 * (x * x + z * z); R[m + 5] = 2 * (y * z - x * w); R[m + 6] = 2 * (x * z - y * w); R[m + 7] = 2 * (y * z + x * w); R[m + 8] = 1 - 2 * (x * x + y * y);
         const e = E[b], p = b * 3; if (e < 0) { P[0] = hu[r * 3] * f.bein; P[1] = H[0][1]; P[2] = hu[r * 3 + 2] * f.bein; } else { const g = e * 9, dx = H[b][0] - H[e][0], dy = H[b][1] - H[e][1], dz = H[b][2] - H[e][2]; for (let k = 0; k < 3; k++) P[p + k] = P[e * 3 + k] + R[g + k * 3] * dx + R[g + k * 3 + 1] * dy + R[g + k * 3 + 2] * dz; } } };
-    for (let r = 0; r < nz; r++) { lage(r); let m = 9; for (const [b, x, y, z] of FP) { const dx = x - H[b][0], dy = y - H[b][1], dz = z - H[b][2]; m = Math.min(m, P[b * 3 + 1] + R[b * 9 + 3] * dx + R[b * 9 + 4] * dy + R[b * 9 + 5] * dz); }
+    for (let r = 0; r < n0; r++) { lage(r); let m = 9; for (const [b, x, y, z] of FP) { const dx = x - H[b][0], dy = y - H[b][1], dz = z - H[b][2]; m = Math.min(m, P[b * 3 + 1] + R[b * 9 + 3] * dx + R[b * 9 + 4] * dy + R[b * 9 + 5] * dz); }
       tief[r] = m; if (art[r].art === 'lauf') tief[r] = m; }
     for (const k in J.clips) { const c = J.clips[k]; if (c.art !== 'lauf') continue; let m = 9, y0 = 9; for (let i = 0; i <= c.n; i++) y0 = Math.min(y0, hu[(c.ab + i) * 3 + 1]); for (let i = 0; i <= c.n; i++) m = Math.min(m, tief[c.ab + i] + (hu[(c.ab + i) * 3 + 1] - y0) * f.bein); for (let i = 0; i <= c.n; i++) tief[c.ab + i] = m - (hu[(c.ab + i) * 3 + 1] - y0) * f.bein; }
-    for (let r = 0; r < nz; r++) { lage(r); for (let b = 0; b < nb; b++) { const g = b * 9, h = H[b]; for (let k = 0; k < 3; k++) { const o = (r * W + (n * nb + b) * 3 + k) * 4, a = R[g + k * 3], c = R[g + k * 3 + 1], e = R[g + k * 3 + 2]; D[o] = half(a); D[o + 1] = half(c); D[o + 2] = half(e); D[o + 3] = half(P[b * 3 + k] - (a * h[0] + c * h[1] + e * h[2]) - (k === 1 ? tief[r] : 0)); } } }
+    const ort = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], ab = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], ruhe = (a, b) => ab(H[b], H[a]);
+    const folge = b => { const e = E[b], g = e * 9, d = ruhe(e, b); for (let k = 0; k < 3; k++) P[b * 3 + k] = P[e * 3 + k] + R[g + k * 3] * d[0] + R[g + k * 3 + 1] * d[1] + R[g + k * 3 + 2] * d[2]; };
+    const glied = (o, u, h, ziel, pol, rb) => { const a = ort(o), l1 = d(o, u), l2 = d(u, h); let v = ab(ziel, a), L = Math.hypot(...v), w = nn(v); L = Math.max(Math.abs(l1 - l2) + .02, Math.min(l1 + l2 - .004, L)); const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), q = pkt(pol, w), p = nn([pol[0] - w[0] * q, pol[1] - w[1] * q, pol[2] - w[2] * q]), K = [0, 1, 2].map(i => a[i] + w[i] * x + p[i] * y), Z = [0, 1, 2].map(i => a[i] + w[i] * L);
+      rahmen(o, ruhe(o, u), rb, ab(K, a), p); rahmen(u, ruhe(u, h), rb, ab(Z, K), p); folge(u); folge(h); };
+    /** Haltung am Steuer: Rumpf aus der sitzenden Aufnahme, Arme und Beine nach den Griffen und Pedalen gelöst */
+    const reite = (c, i) => { lage(J.clips.sitz_ruhig.ab); const u = i / c.n, w = -c.neig - Math.max(0, 1.7 - f.hoehe) * (c.neig > 0 ? .8 : .3), C = Math.cos(w), S = Math.sin(w), se = c.seite || 0;
+      for (let b = 0; b < nb; b++) { const kf = /Neck|Head/.test(J.knochen[b]) ? .25 : /Hip|Lower/.test(J.knochen[b]) ? .55 : 1, C = Math.cos(w * kf), S = Math.sin(w * kf), m = b * 9; for (let j = 0; j < 3; j++) { const x = R[m + j], y = R[m + 3 + j]; R[m + j] = C * x - S * y; R[m + 3 + j] = S * x + C * y; } }
+      const gr = f.hoehe / 1.72; P[0] = 0; P[1] = .095 * gr; P[2] = 0; for (let b = 1; b < nb; b++) folge(b);
+      for (const [sn, s] of [['Left', -1], ['Right', 1]]) { const A = I[sn + 'Arm'], F = I[sn + 'ForeArm'], G = I[sn + 'Hand'], O = I[sn + 'UpLeg'], K = I[sn + 'Leg'], X = I[sn + 'Foot'], Y = I[sn + 'ToeBase'], hd = nn([c.hd[0], c.hd[1], c.hd[2] * s]), g = c.hand(s, u), hl = .085 * gr;
+        glied(A, F, G, [g[0] - hd[0] * hl, g[1] - hd[1] * hl + .015, g[2] - hd[2] * hl], [c.elle[0], c.elle[1], c.elle[2] * s], [-.6, -.1, .8 * s]);
+        for (const k of [sn + 'Hand', sn + 'FingerBase', sn + 'HandFinger1', sn[0] + 'Thumb']) rahmen(I[k], ruhe(G, I[sn + 'HandFinger1']), [.75, .25, .1 * s], hd, [0, k.endsWith('Finger1') ? 1 : 1, 0]);
+        if (c.neig > -.5) { const q = I[sn + 'HandFinger1'], w = nn([hd[0] * .35, -.9, hd[2]]); folge(I[sn + 'FingerBase']); rahmen(q, ruhe(I[sn + 'FingerBase'], q), [.75, .25, .1 * s], w, [1, 0, 0]); } folge(I[sn + 'FingerBase']); folge(I[sn + 'HandFinger1']); folge(I[sn[0] + 'Thumb']);
+        const z = c.fuss(s, u); glied(O, K, X, z, [1, .5, .10 * s], [1, 0, 0]); const n = c.fl || (sn === 'Left' && se ? 0 : -.12), CC = Math.cos(n), SS = Math.sin(n); for (const k of [X, Y]) { R.set([CC, -SS, 0, SS, CC, 0, 0, 0, 1], k * 9); } folge(Y); } };
+    const zeileRitt = []; for (const k in RITT) for (let i = 0; i <= RITT[k].n; i++) zeileRitt.push([RITT[k], i]);
+    for (let r = 0; r < nz; r++) { r < n0 ? lage(r) : reite(...zeileRitt[r - n0]); for (let b = 0; b < nb; b++) { const g = b * 9, h = H[b]; for (let k = 0; k < 3; k++) { const o = (r * W + (n * nb + b) * 3 + k) * 4, a = R[g + k * 3], c = R[g + k * 3 + 1], e = R[g + k * 3 + 2]; D[o] = half(a); D[o + 1] = half(c); D[o + 2] = half(e); D[o + 3] = half(P[b * 3 + k] - (a * h[0] + c * h[1] + e * h[2]) - (k === 1 && r < n0 ? tief[r] : 0)); } } }
   });
   const t = new THREE.DataTexture(D, W, nz, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
@@ -63,9 +94,9 @@ export async function menschen({ scene, U, daten, bild, max = 60 }) {
   const M = new THREE.Matrix4(), C = J.clips, zeile = (c, t) => { const n = c.n, f = ((t * c.fps) % n + n) % n; return c.ab + f; };
   return { J, clips: C, figuren: J.figuren, schritt: (f, c) => C[c].schritt * J.figuren[f].bein,
     /** f Figur, Ort, Drehung a (+x voraus), g Grösse, clip und Zeit in Sekunden, k [Oberteil, Hose, Tasche, Haar], clip2/t2/mix zum Überblenden */
-    setze(cam, f, x, y, z, a, g, clip, t, k, clip2, t2, mix = 0) {
+    setze(cam, f, x, y, z, a, g, clip, t, k, clip2, t2, mix = 0, lage = null) {
       const e = Math.hypot(cam.x - x, cam.y - y - 1, cam.z - z); let st = e < STUFE[0] ? 0 : e < STUFE[1] ? 1 : 2, h = st === 2 ? fernzu[f] : f; const s = S[h][st]; if (s.n >= s.m) return; const i = s.n++, c = Math.cos(a) * g, q = Math.sin(a) * g, E = s.o.instanceMatrix.array, o = i * 16;
       E[o] = c; E[o + 1] = 0; E[o + 2] = -q; E[o + 3] = 0; E[o + 4] = 0; E[o + 5] = g; E[o + 6] = 0; E[o + 7] = 0; E[o + 8] = q; E[o + 9] = 0; E[o + 10] = c; E[o + 11] = 0; E[o + 12] = x; E[o + 13] = y; E[o + 14] = z; E[o + 15] = 1;
-      k[0].toArray(s.I.tA.array, i * 3); k[1].toArray(s.I.tB.array, i * 3); k[2].toArray(s.I.tC.array, i * 3); k[3].toArray(s.I.tD.array, i * 3); const b = s.I.bew.array; b[i * 4] = zeile(C[clip], t); b[i * 4 + 1] = clip2 ? zeile(C[clip2], t2) : 0; b[i * 4 + 2] = mix; b[i * 4 + 3] = h + 32 * (mix > .5 ? C[clip2].ding : C[clip].ding); },
+      if (lage) lage.toArray(E, o); k[0].toArray(s.I.tA.array, i * 3); k[1].toArray(s.I.tB.array, i * 3); k[2].toArray(s.I.tC.array, i * 3); k[3].toArray(s.I.tD.array, i * 3); const b = s.I.bew.array; b[i * 4] = zeile(C[clip], t); b[i * 4 + 1] = clip2 ? zeile(C[clip2], t2) : 0; b[i * 4 + 2] = mix; b[i * 4 + 3] = h + 32 * (mix > .5 ? C[clip2].ding : C[clip].ding); },
     fertig() { for (const l of S) for (const s of l) if (s) { s.o.count = s.n; s.o.visible = s.n > 0; if (s.n) for (const a of [s.o.instanceMatrix, ...Object.values(s.I)]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.n * a.itemSize); a.needsUpdate = true; } s.n = 0; } } };
 }

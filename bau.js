@@ -30,37 +30,39 @@ export function beleuchtet(s, U) {
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl,vNl;uniform float uNight;' + GLSL_LICHT).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 nl=normalize(vNl+1e-5); totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,nl*.4,1.)*uNight*(.55+.45*nl.y)*(1.-metalness*.6); }');
 }
 // Nässe: Fugen und Senken zuerst. Rasen und Kies versickern, Asphalt und Pflaster glänzen, in Senken stehen Pfützen
-const NASS = (stadt, k) => { const weich = stadt === 'rasen' || k === 1.5; return `film=uNass*smoothstep(.55,.95,normalize(vNW).y)*${weich ? '.25' : '1.'}; float se=bn(vW.xz*.23+11.)*.62+bn(vW.xz*.9)*.28+gr*.10; pfu=film*smoothstep(.60-.13*uNass,.68-.13*uNass,se)*${weich ? '0.' : '1.'}; diffuseColor.rgb*=1.-(.40+.12*pfu)*uNass; roughnessFactor=mix(roughnessFactor,.30,film*.85);roughnessFactor=mix(roughnessFactor,.045,pfu);`; };
+const NASS = `film=uNass*smoothstep(.55,.95,normalize(vNW).y)*(1.-.75*uArt.w); float se=bn(vW.xz*.23+11.)*.62+bn(vW.xz*.9)*.28+gr*.10; pfu=film*smoothstep(.60-.13*uNass,.68-.13*uNass,se)*(1.-uArt.w); diffuseColor.rgb*=1.-(.40+.12*pfu)*uNass; roughnessFactor=mix(roughnessFactor,.30,film*.85);roughnessFactor=mix(roughnessFactor,.045,pfu);`;
 export function materialien(U, tex, licht) {
   const M = {};
+  // Kachelgrösse, Reliefstärke und Eigenheiten eines Belags sind Zahlen (Uniforms), kein eigener Shader: so teilen
+  // sich 28 Werkstoffe 8 Programme. Unter Windows dauert das Übersetzen jedes Programms merklich lange.
   const patch = (m, art, kachel, st, stadt = '') => {
+    const uBau = { value: new THREE.Vector3(1 / kachel, st, stadt === 'mauer' ? 1 : 0) }, uArt = { value: new THREE.Vector4(+(stadt === 'asphalt'), +(stadt === 'rasen'), +(stadt === 'treppe'), +(stadt === 'rasen' || kachel === 1.5)) };
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, U);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;' + (stadt === 'mauer' ? 'vM=vec2(dot(vW.xz,normalize(vec2(normal.z,-normal.x)+1e-5)),vW.y);' : stadt ? 'float wi=winkel*.15707963;vec2 en=vec2(vW.x+768.,1024.-vW.z);vM=vec2(-sin(wi)*en.x+cos(wi)*en.y,cos(wi)*en.x+sin(wi)*en.y);' : 'vM=uv;') + 'vNW=normal;');
-      if (stadt) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float winkel;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS + TUER_GLSL : '') + (art === 'turm' ? STRAHLER : ''));
+      Object.assign(s.uniforms, U); s.uniforms.uBau = uBau; s.uniforms.uArt = uArt;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;' + (stadt ? 'if(uBau.z>.5)vM=vec2(dot(vW.xz,normalize(vec2(normal.z,-normal.x)+1e-5)),vW.y);else{float wi=winkel*.15707963;vec2 en=vec2(vW.x+768.,1024.-vW.z);vM=vec2(-sin(wi)*en.x+cos(wi)*en.y,cos(wi)*en.x+sin(wi)*en.y);}' : 'vM=uv;') + 'vNW=normal;');
+      if (stadt) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float winkel;uniform vec3 uBau;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;uniform vec3 uBau;uniform vec4 uArt;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS + TUER_GLSL : '') + (art === 'turm' ? STRAHLER : ''));
       if (!kachel) return;
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`
-        ${art === 'boden' ? 'offneTuere(vW);' : ''} vec2 kuv=vM/${kachel.toFixed(2)}; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
-        ${kachel < 2 ? '' : 'vec3 kc2=texture2D(map,kuv*.37+.31).rgb; kc.rgb=mix(kc.rgb,kc.rgb*kc2/max(dot(kc2,vec3(.3333)),.05),.0);'}
+        ${art === 'boden' ? 'offneTuere(vW);' : ''} vec2 kuv=vM*uBau.x; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
         diffuseColor.rgb*=kc.rgb;
         ${art === 'wand' || art === 'turm' ? `float hoch=vW.y-8.2; float lauf=bn(vec2(vM.x*2.3,vM.y*.16))*bn(vec2(vM.x*7.,vM.y*.3));
         diffuseColor.rgb*=mix(1.,.95+.09*gr,.9)*(1.-.13*smoothstep(.35,.75,lauf))*(1.-.26*exp(-max(hoch,0.)*2.2)*(.5+.5*gr)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.95,.96,.93),smoothstep(.5,.8,gr)*.3);` : ''}
         ${art === 'boden' ? (stadt ? 'diffuseColor.rgb*=.94+.12*gr;' : 'diffuseColor.rgb*=.86+.26*gr;') : ''}${stadt && art === 'boden' ? 'float fe=smoothstep(.004,.03,fwidth(vM.x)+fwidth(vM.y));vec2 gx=vW.xz;diffuseColor.rgb*=(.90+.20*bn(gx*.085+3.))*(.95+.10*bn(gx*.021));' : ''}
-        ${stadt === 'asphalt' ? 'float fl=smoothstep(.62,.66,bn(floor(gx/vec2(7.,3.))+.5)*.6+.4*bn(gx*.05));diffuseColor.rgb*=1.-.07*fl;' : ''}${stadt === 'rasen' ? 'diffuseColor.rgb*=mix(vec3(.92,.98,.88),vec3(1.12,1.04,.94),bn(gx*.16));' : ''}
-        ${stadt === 'treppe' ? 'float sh=fract(vW.y/.165),sp=fwidth(vW.y/.165);diffuseColor.rgb*=mix(.92,mix(1.05,.55,smoothstep(.70,.74,sh)),1.-smoothstep(.12,.45,sp));' : ''}
+        ${stadt && art === 'boden' ? 'if(uArt.x>.5){float fl=smoothstep(.62,.66,bn(floor(gx/vec2(7.,3.))+.5)*.6+.4*bn(gx*.05));diffuseColor.rgb*=1.-.07*fl;}if(uArt.y>.5)diffuseColor.rgb*=mix(vec3(.92,.98,.88),vec3(1.12,1.04,.94),bn(gx*.16));' : ''}
+        ${stadt && art === 'boden' ? 'float sh=fract(vW.y/.165),sp=fwidth(vW.y/.165);diffuseColor.rgb*=mix(1.,mix(.92,mix(1.05,.55,smoothstep(.70,.74,sh)),1.-smoothstep(.12,.45,sp)),uArt.z);' : ''}
         #ifdef USE_COLOR_ALPHA
         #endif`)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness*texture2D(normalMap,kuv).b;${art === 'boden' ? NASS(stadt, kachel) : art === 'wand' || art === 'turm' ? 'diffuseColor.rgb*=1.-.22*uNass;roughnessFactor*=1.-.2*uNass;' : ''}`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness*texture2D(normalMap,kuv).b;${art === 'boden' ? NASS : art === 'wand' || art === 'turm' ? 'diffuseColor.rgb*=1.-.22*uNass;roughnessFactor*=1.-.2*uNass;' : ''}`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', /* glsl */`
         { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vM),s1=dFdy(vM); vec3 S=normalize(normal),q1p=cross(q1,S),q0p=cross(S,q0); vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y; float dt=max(dot(T,T),dot(B,B)),sc=dt==0.?0.:inversesqrt(dt);
-          vec2 nt=(texture2D(normalMap,kuv).xy*2.-1.)*${st.toFixed(2)}; ${art === 'boden' ? 'nt*=1.-.55*film;nt=mix(nt,vec2(0.),pfu);' : ''} normal=normalize(T*sc*nt.x+B*sc*nt.y+S*sqrt(max(.05,1.-dot(nt,nt)))); ${art === 'boden' ? 'if(uRegen>.01&&film>.01){ float dn=length(vViewPosition); if(dn<18.){ vec2 rg=ringe(vW.xz,uTime)*uRegen*(.10+.16*pfu)*(1.-smoothstep(10.,18.,dn)); normal=normalize(normal+(viewMatrix*vec4(rg.x,0.,rg.y,0.)).xyz); } }' : ''} }`)
+          vec2 nt=(texture2D(normalMap,kuv).xy*2.-1.)*uBau.y; ${art === 'boden' ? 'nt*=1.-.55*film;nt=mix(nt,vec2(0.),pfu);' : ''} normal=normalize(T*sc*nt.x+B*sc*nt.y+S*sqrt(max(.05,1.-dot(nt,nt)))); ${art === 'boden' ? 'if(uRegen>.01&&film>.01){ float dn=length(vViewPosition); if(dn<18.){ vec2 rg=ringe(vW.xz,uTime)*uRegen*(.10+.16*pfu)*(1.-smoothstep(10.,18.,dn)); normal=normalize(normal+(viewMatrix*vec4(rg.x,0.,rg.y,0.)).xyz); } }' : ''} }`)
         .replace('#include <emissivemap_fragment>', art === 'turm' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uNight*anstrahlung(vW,normalize(vNW))+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : art === 'wand' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*uNight*.05+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : art === 'boden' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*uNight*' + '.018' + '+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : '#include <emissivemap_fragment>');
-      if (art === 'boden' && stadt !== 'rasen') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if(film>.02&&uSsr>.5){ float dn=length(vViewPosition); if(dn<95.){ vec3 V=normalize(vW-cameraPosition),wn=normalize((vec4(normal,0.)*viewMatrix).xyz); wn=normalize(mix(wn,vec3(0.,1.,0.),.35+.5*pfu)); vec3 R=reflect(V,wn); if(R.y>.004){ vec4 sp=spiegel(vW,R,dn,.8+.4*bh(gl_FragCoord.xy)); float F=.02+.98*pow(1.-clamp(-V.y,0.,1.),5.); float st=film*mix(.30,1.,pfu)*sp.a*(1.-smoothstep(60.,95.,dn)); outgoingLight+=(sp.rgb-reflectedLight.indirectSpecular/max(F,.02)*.6)*F*st; outgoingLight=max(outgoingLight,0.); } } }
+      if (art === 'boden') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if(film>.02&&uSsr>.5&&uArt.y<.5){ float dn=length(vViewPosition); if(dn<95.){ vec3 V=normalize(vW-cameraPosition),wn=normalize((vec4(normal,0.)*viewMatrix).xyz); wn=normalize(mix(wn,vec3(0.,1.,0.),.35+.5*pfu)); vec3 R=reflect(V,wn); if(R.y>.004){ vec4 sp=spiegel(vW,R,dn,.8+.4*bh(gl_FragCoord.xy)); float F=.02+.98*pow(1.-clamp(-V.y,0.,1.),5.); float st=film*mix(.30,1.,pfu)*sp.a*(1.-smoothstep(60.,95.,dn)); outgoingLight+=(sp.rgb-reflectedLight.indirectSpecular/max(F,.02)*.6)*F*st; outgoingLight=max(outgoingLight,0.); } } }
       #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'bau' + art + kachel + st + stadt;
+    m.customProgramCacheKey = () => 'bau' + art + (stadt ? 1 : 0);
   };
   for (const [n, [k, r, st, von]] of Object.entries(STEIN)) {
     const f = tex[(von || n) + '_f'], nn = tex[(von || n) + '_n'];
