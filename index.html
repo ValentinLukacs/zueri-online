@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Züri Online</title>
+<meta name="claude:search" content="Züri Online ist ein Open-World-Spiel in Zürich. Man läuft frei durch Altstadt, Gassen und Quais, fliegt mit der Drohne über Limmat und See, wählt Startort und Tageszeit. Früher Spielstand: freies Erkunden, allein. Browserspiel, offene Spielwelt, 3D.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1a2b">
+<link rel="preload" as="image" href="data/titel1.webp"><link rel="preload" as="font" type="font/woff2" href="schrift/archivo.woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+</head><body class="laedt">
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="top" class="h"><button id="menuauf">Menü</button><button id="modus">Drohne</button></div>
+  <div id="hilfe" class="h"></div>
+  <button id="map" class="h" aria-label="Karte öffnen"><canvas width="528" height="352"></canvas></button>
+  <div id="wo" class="h"><div id="str"></div></div>
+  <div id="stick"><i></i></div>
+</div>
+<div id="gross"><canvas></canvas><p>Klick auf die Karte bringt dich dorthin. M oder Esc schliesst.</p></div>
+<main id="start">
+  <div id="bilder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <section id="titel">
+    <h1>Züri<br>Online</h1>
+    <p id="unter">D Stadt ghört dir.</p>
+    <div id="laden" role="status"><p id="ltxt">Zürich erwacht</p><div id="bar"><i></i></div></div>
+    <nav id="menu" aria-label="Hauptmenü" hidden></nav>
+  </section>
+  <section id="blatt" hidden aria-live="polite"></section>
+  <footer id="fuss">Früher Spielstand</footer>
+</main>
+<script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>
+<script type="module" src="./main.js"></script>
+</body></html>

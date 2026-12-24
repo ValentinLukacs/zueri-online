@@ -1,0 +1,42 @@
+// Start- und Pausenmenü. Name und Spruch hier ändern, index.html zeigt dieselben nur bis zum Laden dieses Skripts.
+export const NAME = ['Züri', 'Online'], SPRUCH = 'D Stadt ghört dir.';
+export const BLICK = { x: 44, y: 9.6, z: 118, zx: 156, zz: 262, neigung: .06, zeit: 21.02 }; // dieselbe Kamera wie die Titelbilder data/titel1–4.webp
+const SAETZE = ['Zürich erwacht', 'Die Trams fahren aus', 'Die Limmat steigt', 'In den Gassen gehen die Lichter an', 'Die Türme läuten den Abend ein'];
+const ORTSTEXT = { 'Übersicht vom See': 'Die ganze Stadt aus der Luft', Bahnhofplatz: 'Ankommen, wo alle ankommen', Bahnhofstrasse: 'Linden, Trams und Schaufenster', Paradeplatz: 'Wo sich die Linien kreuzen', Lindenhof: 'Schach unter Bäumen, Blick auf die Dächer', Münsterhof: 'Weiter Platz am Fraumünster', Rathausbrücke: 'Mitten über der Limmat', Limmatquai: 'Zunfthäuser direkt am Wasser', Grossmünster: 'Am Fuss der beiden Türme', Niederdorf: 'Enge Gassen, volle Tische', Polyterrasse: 'Die Stadt liegt dir zu Füssen', Sechseläutenplatz: 'Offener Himmel bei der Oper', Bürkliplatz: 'Hier beginnt der See', 'Flug über die Altstadt': 'Mit der Drohne über Dächer und Türme' };
+const TASTEN = [['W A S D', 'Gehen'], ['Umschalt', 'Rennen'], ['Leertaste', 'Springen'], ['Maus', 'Umsehen. Ein Klick fängt den Mauszeiger, Esc gibt ihn frei'], ['F', 'Drohne starten und landen'], ['M', 'Karte'], ['Esc', 'Menü']];
+const FINGER = [['Links', 'Steuerkreis zum Gehen'], ['Rechts wischen', 'Umsehen'], ['Drohne', 'Abheben und landen'], ['Karte', 'Antippen und an einen Ort springen']];
+const $ = id => document.getElementById(id);
+const uhr = h => `${Math.floor(h % 24)}:${String(Math.round(h % 1 * 60) % 60).padStart(2, '0')}`;
+
+document.title = NAME.join(' '); { const h = $('titel').querySelector('h1'); h.textContent = NAME[0]; h.append(document.createElement('br'), NAME[1]); $('unter').textContent = SPRUCH; }
+
+/** Ladeanzeige: Mit dem Fortschritt wird es Abend. */
+export const ladung = (() => {
+  const b = [...$('bilder').children], bar = $('bar').firstChild; let hoch = 0; b[0].style.backgroundImage = 'url(data/titel1.webp)'; b[0].classList.add('an');
+  return a => { if (a <= hoch) return; hoch = a; bar.style.width = Math.min(100, a * 100) + '%'; $('ltxt').textContent = SAETZE[Math.min(SAETZE.length - 1, Math.floor(a * SAETZE.length))];
+    [.22, .5, .76].forEach((s, i) => { const e = b[i + 1]; if (a > s && !e.dataset.da) { e.dataset.da = 1; const m = new Image(); m.onload = () => { e.style.backgroundImage = `url(${m.src})`; e.classList.add('an'); }; m.src = `data/titel${i + 2}.webp`; } }); };
+})();
+
+/** Menü über der laufenden Spielwelt. s: { ctl, setTime, reise(ort), beginn(), orte, mobil, tempo } */
+export function menue(s) {
+  const nav = $('menu'), blatt = $('blatt'), body = document.body.classList; let laeuft = false, zeit = BLICK.zeit, tt, zuletzt = null;
+  const knopf = (t, f, k) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; if (k) b.className = k; return b; };
+  const zeigBlatt = (titel, bau) => { zuletzt = document.activeElement; blatt.textContent = ''; const h = document.createElement('h2'); h.textContent = titel; blatt.append(h); bau(blatt); blatt.append(knopf('Zurück', zuBlatt, 'zu')); blatt.hidden = false; blatt.scrollTop = 0; blatt.querySelector('button,input')?.focus({ preventScroll: true }); };
+  const zuBlatt = () => { if (blatt.hidden) return false; blatt.hidden = true; zuletzt?.focus?.(); return true; };
+  const spielen = ort => { zuBlatt(); if (ort) s.reise(ort); else if (!laeuft) s.beginn(); laeuft = true; s.ctl.menu = false; body.remove('menu'); $('start').style.opacity = 0; setTimeout(() => { if (!s.ctl.menu) $('start').hidden = true; }, 700); document.activeElement?.blur(); };
+  const liste = l => e => { const d = document.createElement('dl'); d.className = 'tasten'; for (const [a, b] of l) { const t = document.createElement('dt'), x = document.createElement('dd'); t.textContent = a; x.textContent = b; d.append(t, x); } e.append(d); };
+  const regler = (e, id, name, min, max, schritt, wert, text, f) => { const d = document.createElement('div'); d.className = 'regler'; d.innerHTML = `<label for="${id}">${name}</label><input id="${id}" type="range" min="${min}" max="${max}" step="${schritt}"><output></output>`; const i = d.children[1], o = d.children[2]; i.value = wert; o.value = text(wert); i.oninput = () => { o.value = text(+i.value); f(+i.value); }; e.append(d); };
+  const seiten = {
+    Orte: e => { const d = document.createElement('div'); d.className = 'orte'; for (const o of s.orte) { const b = knopf(o[0], () => spielen(o)), k = document.createElement('small'); k.textContent = ORTSTEXT[o[0]] || ''; b.append(k); d.append(b); } e.append(d); },
+    Steuerung: liste(s.mobil ? FINGER : TASTEN),
+    Einstellungen: e => { regler(e, 't', 'Tageszeit', 0, 24, .1, zeit, uhr, h => { zeit = h; clearTimeout(tt); tt = setTimeout(() => s.setTime(h), 30); }); regler(e, 'tempo', s.mobil ? 'Tempo beim Umsehen' : 'Maustempo', .4, 2.2, .1, s.tempo.wert, v => v.toFixed(1) + '×', v => { s.tempo.wert = v; try { localStorage.setItem('tempo', v); } catch { } });
+      if (document.fullscreenEnabled) e.append(knopf('Vollbild', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); })); },
+    Credits: async e => { const d = document.createElement('div'); e.append(d); try { d.innerHTML = await (await fetch('credits.html')).text(); } catch { d.textContent = 'Die Credits konnten nicht geladen werden.'; } }
+  };
+  const bau = () => { nav.textContent = ''; nav.append(knopf(laeuft ? 'Weiterspielen' : 'Spielen', () => spielen(), 'los')); for (const k in seiten) nav.append(knopf(k, () => zeigBlatt(k, seiten[k]))); };
+  const auf = () => { document.exitPointerLock?.(); bau(); s.ctl.menu = true; body.add('menu'); const e = $('start'); e.hidden = false; e.offsetWidth; e.style.opacity = 1; nav.firstChild.focus({ preventScroll: true }); };
+  addEventListener('keydown', e => { if (!s.ctl.menu) return; if (e.code === 'Escape') { if (!zuBlatt() && laeuft) spielen(); e.stopImmediatePropagation(); return; }
+    const d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d && !e.target.matches('input')) { const l = [...(blatt.hidden ? nav : blatt).querySelectorAll('button')], i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length].focus(); e.preventDefault(); } e.stopPropagation(); }, true);
+  $('menuauf').onclick = auf; $('laden').hidden = true; nav.hidden = false; body.remove('laedt'); auf(); setTimeout(() => { body.add('bereit'); setTimeout(() => $('bilder').remove(), 1700); }, 250);
+  return { auf, spielen };
+}
