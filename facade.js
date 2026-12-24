@@ -1,4 +1,5 @@
 import { GLSL_LADEN } from './stil.js';
+import { GLSL_LICHT } from './licht.js';
 // Prozedurale Fassaden: Lage, Breite, Traufhöhe, Stil und Farbe jeder Wand kommen aus den Daten,
 // Fenster, Läden, Gesimse und Schaufenster werden daraus im Shader berechnet.
 export const facadeVertexPars = /* glsl */`
@@ -13,11 +14,11 @@ vR0=texelFetch(tRuns,rc,0); vR1=texelFetch(tRuns,rc+ivec2(1,0),0);
 vF=fuv*.01;
 vec3 objectNormal=vec3(cos(vR1.z),0.,-sin(vR1.z));
 `;
-export const facadeFragPars = GLSL_LADEN + /* glsl */`
+export const facadeFragPars = GLSL_LADEN + GLSL_LICHT + /* glsl */`
 uniform sampler2D tAusl,tAuslT;
 varying vec2 vF; varying vec3 vW;
 flat varying vec4 vR0; flat varying vec4 vR1;
-uniform float uNight;
+uniform float uNight,uNass,uTime;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 vec3 unp(float p){return pow(vec3(floor(p/65536.),mod(floor(p/256.),256.),mod(p,256.))/255.,vec3(2.2));}
@@ -94,7 +95,7 @@ void facade(){
       float d2=bx(q2,wc,vec2(hw,hh)); if(arch){float ay=wc.y+hh-hw;if(q2.y>ay)d2=max(d2,length(q2-vec2(0.,ay))-hw);}
       float in1=1.-smoothstep(-px,0.,d);
       vec3 g=vec3(.018,.024,.028); float gr=.06; vec3 em=vec3(0.);
-      float lit=step(1.-(sf?.85:.34),r2)*uNight; vec3 warm=mix(vec3(1.,.62,.28),vec3(1.,.83,.62),rn);
+      float lit=step(1.-(sf?.85:.34),r2)*uNight; vec3 warm=mix(vec3(1.,.56,.22),vec3(1.,.74,.44),rn); if(fract(rn*29.)>.93)warm=vec3(.45,.62,1.)*(.8+.3*sin(uTime*2.3+rn*90.)*sin(uTime*3.7+rn*40.));
       if(door){g=mix(vec3(.10,.055,.03),vec3(.05,.09,.07),step(.5,rn))*(.8+.3*step(.06,abs(abs(q2.x)-.25)));gr=.5;lit=0.;}
       else if(tower){g=vec3(.05)*(.5+smoothstep(.2,.5,abs(fract(q2.y/.28)-.5)));gr=.8;lit=0.;}
       else{ float panes=9.;
@@ -109,7 +110,7 @@ void facade(){
         if(st<2.5&&!sf)m=min(m,abs(q2.y-wc.y-hh*.38));
         if(st>4.5)m=min(m,min(abs(fract(q2.x/.7)-.5)*.7,abs(fract(q2.y/.8)-.5)*.8)+.03);
         vec3 fc=sf?(ladenTon(lf)):(st<2.5?(seed>.2?vec3(.72,.70,.65):vec3(.2,.11,.06)):fr*(st<3.5?1.:.5));
-        float fm=1.-smoothstep(fw*.5,fw*.5+px,m);g=mix(g,fc,fm);gr=mix(gr,.6,fm);em*=1.-fm;em+=sf?vec3(0.):warm*lit*(1.-fm)*(.55+.6*rn);
+        float fm=1.-smoothstep(fw*.5,fw*.5+px,m);g=mix(g,fc,fm);gr=mix(gr,.6,fm);em*=1.-fm;em+=sf?vec3(0.):warm*lit*(1.-fm)*(.20+.42*rn)*(.55+.75*smoothstep(-hh,hh,q2.y-wc.y))*mix(1.,.62+.25*sin(q2.x*60.),clamp(cur,0.,1.))*(1.-.75*step(.80,r2)*step(.5,fract(rn*13.))*smoothstep(.03,.0,max(abs(q2.x-hw*.45)-.16-.10*step(q2.y,wc.y-hh*.15),q2.y-wc.y-hh*.25)));
       }
       vec3 rv=(sf?ladenTon(lf)*.8:mix(sur,c,.5))*(d2>0.&&q2.y>wc.y+hh?.35:.62);
       float in2=1.-smoothstep(-px,0.,d2);
@@ -121,6 +122,6 @@ void facade(){
     } else c=pat;
     c*=1.-.38*(1.-smoothstep(0.,.9,eave-v))*(st<3.5?1.:.3);   // Schatten unter der Traufe
   }
-  fC=c;
+  fC=c*(1.-.20*uNass);
 }
 `;

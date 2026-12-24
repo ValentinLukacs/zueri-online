@@ -1,12 +1,14 @@
 // Lädt handgestaltete Abschnitte (glTF mit Instanzen) und fügt sie je Material zu wenigen Netzen zusammen.
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { GLSL_LICHT } from './licht.js';
+import { GLSL_NASS } from './regen.js';
 
 const RAUSCH = /* glsl */`
 float bh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float bn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bh(i),bh(i+vec2(1,0)),f.x),mix(bh(i+vec2(0,1)),bh(i+vec2(1,1)),f.x),f.y);}
 `;
-const LAMPEN = 'vec3 lampen(vec3 p,vec3 n){float s=0.;for(int i=0;i<16;i++){vec3 d=uLampe[i]-p;float r=dot(d,d);s+=max(0.,dot(n,d)/sqrt(r))*32./(r+5.);}return vec3(1.,.62,.30)*s;}\n';
+const LAMPEN = GLSL_LICHT + 'vec3 lampen(vec3 p,vec3 n){return lichtBei(p,n,step(abs(n.y),.7));}\n';
 // Scheinwerfer am Fuss der Kirchen: hell unten, nach oben auslaufend, Fuss der Mauer bleibt dunkler
 const STRAHLER = 'float anstrahlung(vec3 p,vec3 n){float y=p.y-14.;return (.10+.62*smoothstep(-6.,6.,y)*exp(-max(y,0.)/42.))*(.55+.45*abs(n.x*.8+n.z*.6))*(.85+.3*bn(p.xz*.11+p.y*.05));}\n';
 // Kachelgrösse in Metern, Rauheit, Stärke der Normalen
@@ -15,6 +17,19 @@ const STEIN = { putz: [2.5, 1, 1], sandstein: [2, 1, 1], haustein: [2.4, 1, 1.2]
 export const BELAG = { asphalt: ['asphalt', 0xffeedd, 1.85], gehweg: ['asphalt', 0xffecd2, 2.7], reihen: ['pflaster', 0xffecd4, 1.25], bogen: ['bogen', 0xffefd8, 1.22], platten: ['platten', 0xfff0d6, 1.3], kies: ['kies', 0xffecc8, 1.2], rasen: ['rasen', 0xe6e6a6, 1.02], hof: ['asphalt', 0xffe8cc, 2.3], platzkies: ['kies', 0xe6dfd4, .98], schotter: ['kies', 0xcdbfb2, .62], treppe: ['platten', 0xfffaf0, 1.15], gelb: ['asphalt', 0xffc21a, 3.4], bord: ['bord', 0xb4b2a9], rand: ['bord', 0xa09e96], mauer: ['quader', 0xffffff], stab: ['asphalt', 0x4a5154] };
 const EINFACH = { patina: { roughness: .72, metalness: .12 }, gold: { color: 0xd9a441, metalness: .85, roughness: .34, emissive: 0xc98a30, emissiveIntensity: 0 }, messing: { color: 0xc79a4e, metalness: 1, roughness: .28 }, kupfer: { metalness: .75, roughness: .5 }, eisen: { metalness: .35, roughness: .48 }, lack: { roughness: .24, metalness: 0 }, stoff: { roughness: .95, side: THREE.DoubleSide }, blatt: { roughness: .7, side: THREE.DoubleSide }, gummi: { roughness: .85 }, stahl: { color: 0xb9b6b0, metalness: .7, roughness: .42 }, frontglas: { color: 0x0a0d11, roughness: .05, metalness: 0, vertexColors: false }, tramglas: { color: 0x0b0f13, roughness: .05, metalness: 0, vertexColors: false, emissive: 0xffd9a0, emissiveIntensity: 0 } };
 
+/** Hängt das Nachtlicht der Stadt an einen Werkstoff ohne eigenen Umbau. */
+export function beleuchtet(s, U) {
+  s.uniforms.tLicht = U.tLicht; s.uniforms.uNight = U.uNight;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl,vNl;').replace('#include <project_vertex>', `#include <project_vertex>
+    { vec4 w=vec4(transformed,1.); vec3 n=objectNormal;
+    #ifdef USE_INSTANCING
+    w=instanceMatrix*w; n=mat3(instanceMatrix)*n;
+    #endif
+    vWl=(modelMatrix*w).xyz; vNl=mat3(modelMatrix)*n; }`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl,vNl;uniform float uNight;' + GLSL_LICHT).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 nl=normalize(vNl+1e-5); totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,nl*.4,1.)*uNight*(.55+.45*nl.y)*(1.-metalness*.6); }');
+}
+// Nässe: Fugen und Senken zuerst. Rasen und Kies versickern, Asphalt und Pflaster glänzen, in Senken stehen Pfützen
+const NASS = (stadt, k) => { const weich = stadt === 'rasen' || k === 1.5; return `film=uNass*smoothstep(.55,.95,normalize(vNW).y)*${weich ? '.25' : '1.'}; float se=bn(vW.xz*.23+11.)*.62+bn(vW.xz*.9)*.28+gr*.10; pfu=film*smoothstep(.60-.13*uNass,.68-.13*uNass,se)*${weich ? '0.' : '1.'}; diffuseColor.rgb*=1.-(.40+.12*pfu)*uNass; roughnessFactor=mix(roughnessFactor,.30,film*.85);roughnessFactor=mix(roughnessFactor,.045,pfu);`; };
 export function materialien(U, tex, licht) {
   const M = {};
   const patch = (m, art, kachel, st, stadt = '') => {
@@ -22,7 +37,7 @@ export function materialien(U, tex, licht) {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;' + (stadt === 'mauer' ? 'vM=vec2(dot(vW.xz,normalize(vec2(normal.z,-normal.x)+1e-5)),vW.y);' : stadt ? 'float wi=winkel*.15707963;vec2 en=vec2(vW.x+768.,1024.-vW.z);vM=vec2(-sin(wi)*en.x+cos(wi)*en.y,cos(wi)*en.x+sin(wi)*en.y);' : 'vM=uv;') + 'vNW=normal;');
       if (stadt) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float winkel;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;uniform vec3 uLampe[16];' + LAMPEN + RAUSCH + (art === 'turm' ? STRAHLER : ''));
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS : '') + (art === 'turm' ? STRAHLER : ''));
       if (!kachel) return;
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`
         vec2 kuv=vM/${kachel.toFixed(2)}; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
@@ -35,12 +50,14 @@ export function materialien(U, tex, licht) {
         ${stadt === 'treppe' ? 'float sh=fract(vW.y/.165),sp=fwidth(vW.y/.165);diffuseColor.rgb*=mix(.92,mix(1.05,.55,smoothstep(.70,.74,sh)),1.-smoothstep(.12,.45,sp));' : ''}
         #ifdef USE_COLOR_ALPHA
         #endif`)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness*texture2D(normalMap,kuv).b;${art === 'boden' ? 'float nass=uNass*smoothstep(.35,.7,gr);roughnessFactor=mix(roughnessFactor,.07,nass);diffuseColor.rgb*=1.-.45*uNass;' : ''}`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness*texture2D(normalMap,kuv).b;${art === 'boden' ? NASS(stadt, kachel) : art === 'wand' || art === 'turm' ? 'diffuseColor.rgb*=1.-.22*uNass;roughnessFactor*=1.-.2*uNass;' : ''}`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', /* glsl */`
         { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vM),s1=dFdy(vM); vec3 S=normalize(normal),q1p=cross(q1,S),q0p=cross(S,q0); vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y; float dt=max(dot(T,T),dot(B,B)),sc=dt==0.?0.:inversesqrt(dt);
-          vec2 nt=(texture2D(normalMap,kuv).xy*2.-1.)*${st.toFixed(2)}; ${art === 'boden' ? 'nt*=1.-.8*nass;' : ''} normal=normalize(T*sc*nt.x+B*sc*nt.y+S*sqrt(max(.05,1.-dot(nt,nt)))); }`)
-        .replace('#include <emissivemap_fragment>', art === 'turm' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uNight*anstrahlung(vW,normalize(vNW))+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : art === 'wand' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*uNight*.42*exp(-max(vW.y-8.4,0.)/4.5)*.5+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : art === 'boden' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*uNight*' + (stadt ? 'mix(.035,.20,smoothstep(70.,150.,distance(vW.xz,vec2(85.,130.))))' : '.03') + '+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : '#include <emissivemap_fragment>');
+          vec2 nt=(texture2D(normalMap,kuv).xy*2.-1.)*${st.toFixed(2)}; ${art === 'boden' ? 'nt*=1.-.55*film;nt=mix(nt,vec2(0.),pfu);' : ''} normal=normalize(T*sc*nt.x+B*sc*nt.y+S*sqrt(max(.05,1.-dot(nt,nt)))); ${art === 'boden' ? 'if(uRegen>.01&&film>.01){ float dn=length(vViewPosition); if(dn<18.){ vec2 rg=ringe(vW.xz,uTime)*uRegen*(.10+.16*pfu)*(1.-smoothstep(10.,18.,dn)); normal=normalize(normal+(viewMatrix*vec4(rg.x,0.,rg.y,0.)).xyz); } }' : ''} }`)
+        .replace('#include <emissivemap_fragment>', art === 'turm' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.70,.40)*uNight*anstrahlung(vW,normalize(vNW))+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : art === 'wand' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*uNight*.05+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : art === 'boden' ? '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*uNight*' + '.018' + '+diffuseColor.rgb*lampen(vW,normalize(vNW))*uNight*.9;' : '#include <emissivemap_fragment>');
+      if (art === 'boden' && stadt !== 'rasen') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if(film>.02&&uSsr>.5){ float dn=length(vViewPosition); if(dn<95.){ vec3 V=normalize(vW-cameraPosition),wn=normalize((vec4(normal,0.)*viewMatrix).xyz); wn=normalize(mix(wn,vec3(0.,1.,0.),.35+.5*pfu)); vec3 R=reflect(V,wn); if(R.y>.004){ vec4 sp=spiegel(vW,R,dn,.8+.4*bh(gl_FragCoord.xy)); float F=.02+.98*pow(1.-clamp(-V.y,0.,1.),5.); float st=film*mix(.30,1.,pfu)*sp.a*(1.-smoothstep(60.,95.,dn)); outgoingLight+=(sp.rgb-reflectedLight.indirectSpecular/max(F,.02)*.6)*F*st; outgoingLight=max(outgoingLight,0.); } } }
+      #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'bau' + art + kachel + st + stadt;
   };
@@ -55,7 +72,7 @@ export function materialien(U, tex, licht) {
     patch(m, n === 'mauer' ? 'wand' : 'boden', k, st, n === 'rand' ? 'mauer' : ['asphalt', 'rasen', 'treppe', 'mauer'].includes(n) ? n : 'stadt');
   }
   M.kirchstein.color.setRGB(1.50, 1.47, 1.41); M.altziegel.color.setRGB(1.75, 3.3, 3.9);
-  for (const [n, o] of Object.entries(EINFACH)) M[n] = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
+  for (const [n, o] of Object.entries(EINFACH)) { const m = M[n] = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); if (['frontglas', 'tramglas'].includes(n)) continue; m.onBeforeCompile = s => beleuchtet(s, U); m.customProgramCacheKey = () => 'einfach'; }
   M.tramglas.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vM;varying vec3 vP;').replace('#include <project_vertex>', '#include <project_vertex>\nvM=uv;vP=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vM;varying vec3 vP;uniform float uNight;' + RAUSCH).replace('#include <emissivemap_fragment>', `float sx=vM.x*1.15,z=vM.y; float sitz=step(z,1.52)*step(abs(fract(sx)-.5),.30)*step(.2,bh(vec2(floor(sx),2.))); float stg=step(abs(fract(vM.x*.57+.2)-.5),.012); vec3 k=mix(vec3(.80,.74,.62),vec3(.52,.55,.58),smoothstep(1.2,2.0,z)); k=mix(k,vec3(.10,.20,.42),sitz); k=mix(k,vec3(.85,.62,.12),stg); k*=.55+.9*smoothstep(1.7,2.42,z)+.8*exp(-abs(z-2.3)*14.); float pers=step(length(vec2((fract(sx*.5+.1)-.5)*1.7,z-1.72)),.125)*step(.55,bh(vec2(floor(sx*.5+.1),7.))); pers=max(pers,step(abs(fract(sx*.5+.1)-.5)*1.7,.21-.35*max(0.,z-1.5))*step(z,1.62)*step(.55,bh(vec2(floor(sx*.5+.1),7.)))); k=mix(k,vec3(.10,.08,.08),pers*.9); totalEmissiveRadiance=k*(.055*(1.-uNight)+vec3(1.,.82,.58)*uNight*.62);`); };
   // Kirchenfenster: Bleiruten und farbige Gläser, nachts von innen beleuchtet. Farbe des Fensters steht in der Eckenfarbe.

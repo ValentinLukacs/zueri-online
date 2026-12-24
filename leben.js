@@ -3,31 +3,32 @@ import * as THREE from 'three';
 import * as STIL from './stil.js';
 import { lese } from './bau.js';
 import { menschen } from './menschen.js';
+import { GLSL_LICHT } from './licht.js';
 const lin = l => l.map(h => Array.isArray(h) ? lin(h) : new THREE.Color(h)), T = STIL.TOENE, F = Object.fromEntries(Object.entries(T).map(([k, v]) => [k, lin(v)]));
 const zufall = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 // uv.x Glied (0 Rumpf, 1/2 Beine, 3/4 Arme, 5/6 Flügel), uv.y Platz (siehe PLATZ in bau/leben_teile.py)
 function werkstoff(U) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }), patch = (s, tiefe) => {
-    s.uniforms.uTime = U.uTime; s.uniforms.uNight = U.uNight;
+    s.uniforms.uTime = U.uTime; s.uniforms.uNight = U.uNight; s.uniforms.tLicht = U.tLicht;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 tA,tB,tC,tD; attribute vec2 gang; uniform float uTime; varying vec3 vTon; varying float vPl; 
+      attribute vec3 tA,tB,tC,tD; attribute vec2 gang; uniform float uTime; varying vec3 vTon,vWl; varying float vPl,vErk;
       vec3 drehe(vec3 p,float h,float a){float c=cos(a),s=sin(a);p.y-=h;return vec3(c*p.x-s*p.y,s*p.x+c*p.y+h,p.z);}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float g=floor(uv.x+.5),pl=floor(uv.y+.5),t=gang.x*6.2832+gang.y; vPl=gang.y<-1.5&&(pl==3.||pl==4.)?12.:pl; vTon=pl==1.||pl==5.||pl==7.?tA:pl==8.||pl==11.?tB:pl==9.?tC:pl==10.?tD:vec3(1.);
+      { float g=floor(uv.x+.5),pl=floor(uv.y+.5),t=gang.x*6.2832+gang.y; vErk=smoothstep(0.,1.5,position.y)*(.7+.3*sin(position.z*5.));vPl=gang.y<-2.5&&pl==2.?13.:gang.y<-1.5&&(pl==3.||pl==4.)?12.:pl; vTon=pl==1.||pl==5.||pl==7.?tA:pl==8.||pl==11.?tB:pl==9.?tC:pl==10.?tD:vec3(1.);
         vec3 wo=instanceMatrix[3].xyz;
         if(gang.y>=0.&&g>.5&&g<4.5){ float s=(g==1.||g==4.)?1.:-1.,w=sin(t)*s; if(g<2.5){ float kn=max(0.,sin(t*1.+(s>0.?1.9:5.04)))*.85; if(transformed.y<.52)transformed=drehe(transformed,.50,-kn); transformed=drehe(transformed,.92,w*.46); } else { if(transformed.y<1.16)transformed=drehe(transformed,1.16,.30); transformed=drehe(transformed,1.42,w*.42); } }
         if(gang.y>=0.&&g<4.5&&pl>=7.)transformed.y+=abs(cos(t))*.022;
         if(g>4.5){ float s=g>5.5?1.:-1.,b=sin(uTime*7.+gang.y)*(.35+.35*sin(uTime*.45+gang.y)); float z=abs(transformed.z); transformed.y+=z*b*(z>.33?1.25:.8); }
         if(pl==6.){ float k=max(0.,transformed.y); transformed.xz+=vec2(sin(uTime*1.7+wo.x+transformed.y*3.),cos(uTime*1.3+wo.z+transformed.x*4.))*.012*k; }
-        if(pl==5.)transformed.y+=sin(uTime*2.1+wo.x*1.7+transformed.z*3.+transformed.x*2.)*.012; }`);
+        if(pl==5.)transformed.y+=sin(uTime*2.1+wo.x*1.7+transformed.z*3.+transformed.x*2.)*.012; }`).replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
   };
   m.onBeforeCompile = s => { patch(s);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vPl;uniform float uNight;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vPl,vErk;uniform float uNight;varying vec3 vWl;' + GLSL_LICHT)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat pl=floor(vPl+.5);diffuseColor.rgb*=vTon;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pl==1.?.26:pl==2.?.07:pl==3.||pl==4.||pl==12.?.2:roughness;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(pl==6.){normal=normalize(vNormal);}')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pl==3.?diffuseColor.rgb*(.15+7.*uNight):pl==4.?diffuseColor.rgb*(.1+3.*uNight):pl==6.||pl==5.?diffuseColor.rgb*.10*(1.-uNight):vec3(0.);'); };
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pl==3.?diffuseColor.rgb*(.15+7.*uNight):pl==4.?diffuseColor.rgb*(.1+3.*uNight):pl==6.||pl==5.?diffuseColor.rgb*.10*(1.-uNight):pl==13.?vec3(1.,.60,.27)*uNight*(.20+.30*vErk):vec3(0.);totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;'); };
   m.customProgramCacheKey = () => 'leben';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = s => patch(s, true); d.customProgramCacheKey = () => 'lebenT';
   return [m, d];
@@ -80,19 +81,26 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
   gruppe(Ga.pfeiler, 85, 0, 2, p => { const f = F.laden[p[5]]; S.pfeilerfuss.setze(lage(p[0], p[1], p[2], p[3]), f); S.pfeiler.setze(lage(p[0], p[1] + .42, p[2], p[3], 1, p[4] - .5, 1), f); S.pfeilerkopf.setze(lage(p[0], p[1] + p[4], p[2], p[3]), f); });
   gruppe(Ga.sims, 110, 0, 2, p => S.sims.setze(lage(p[0], p[1], p[2], p[3], 1, 1, p[4]), F.laden[p[5]]));
   gruppe(Ga.sockel, 85, 0, 2, p => S.sockel.setze(lage(p[0], p[1], p[2], p[3], 1, 1, p[4]), F.laden[p[5]]));
-  gruppe(Ga.erker, 210, 0, 2, p => S['erker_' + p[4]].setze(lage(p[0], p[1], p[2], p[3]), F.erker[p[5]]));
+  gruppe(Ga.erker, 210, 0, 2, p => S['erker_' + p[4]].setze(lage(p[0], p[1], p[2], p[3]), F.erker[p[5]], null, null, null, 0, zufall(p[0] * 3.1) < .62 ? -3 : -1));
   gruppe(Ga.stufe, 60, 0, 2, p => S.stufe.setze(lage(p[0], p[1], p[2], p[3])));
   gruppe(Ga.laterne, 170, 0, 2, p => S.laterne.setze(lage(p[0], p[1], p[2], p[3])));
   gruppe(Ga.zeichen, 100, 0, 2, p => S['zeichen_' + p[4]].setze(lage(p[0], p[1], p[2], p[3])));
   for (const n of ['tafel', 'buchkiste', 'blumenstand', 'postkarten']) gruppe(Ga[n], 90, 0, 2, p => S[n].setze(lage(p[0], p[1], p[2], p[3])));
   // Feste Figuren: Cafégäste, Leute auf Bänken, Gruppen, Marktstände, Strassenmusik. Je Eintrag [f, x, y, z, Drehung, Bewegung, Zeitversatz, Kleid, Grösse]
-  const fest = [], stell = (f, x, y, z, a, c, i, g = 1) => fest.push([f, x, y, z, a, c, zufall(i * 1.7) * 60, kleid(i, f), g]);
-  D.cafe.forEach(([x, y, z, a, , , sd]) => { const n = 2 + (sd % 3 > 0 ? 1 : 0), da = []; for (let j = 0; j < n; j++) if (zufall(sd * 3 + j) < .46) da.push(j); da.forEach((j, u) => { const w = a + (j - (n - 1) / 2) * (n === 2 ? Math.PI : 2.09) + (zufall(sd + j) - .5) * .4, q = sd * 11 + j; stell(nim(SITZER, q + 77), x + Math.cos(w) * .74, y, z - Math.sin(w) * .74, w + Math.PI, da.length > 1 ? (u === 0 ? 'sitz_red' : nim(['sitz_trinken', 'sitz_ruhig', 'sitz_red'], q)) : nim(['sitz_handy', 'sitz_trinken'], q), q, .97); }); });
+  const fest = [], stell = (f, x, y, z, a, c, i, g = 1, dach = false) => fest.push([f, x, y, z, a, c, zufall(i * 1.7) * 60, kleid(i, f), g, dach]);
+  D.cafe.forEach(([x, y, z, a, , sch, sd]) => { const n = 2 + (sd % 3 > 0 ? 1 : 0), da = []; for (let j = 0; j < n; j++) if (zufall(sd * 3 + j) < .46) da.push(j); da.forEach((j, u) => { const w = a + (j - (n - 1) / 2) * (n === 2 ? Math.PI : 2.09) + (zufall(sd + j) - .5) * .4, q = sd * 11 + j; stell(nim(SITZER, q + 77), x + Math.cos(w) * .74, y, z - Math.sin(w) * .74, w + Math.PI, da.length > 1 ? (u === 0 ? 'sitz_red' : nim(['sitz_trinken', 'sitz_ruhig', 'sitz_red'], q)) : nim(['sitz_handy', 'sitz_trinken'], q), q, .97, !!sch); }); });
   D.sitz.forEach((p, i) => stell(nim(SITZER, i + 9100), p[0], p[1], p[2], p[3], nim(['sitz_ruhig', 'sitz_handy', 'sitz_red', 'sitz_trinken', 'sitz_ruhig'], i + 9000), i + 9000, .97));
   { const St = D.steht, zu = St.map(() => -1); let g = 0; St.forEach((p, i) => { if (zu[i] < 0) { zu[i] = g++; } for (let j = i + 1; j < St.length; j++) if (Math.hypot(St[j][0] - p[0], St[j][2] - p[2]) < 1.15) zu[j] = zu[i]; });
     St.forEach((p, i) => { const allein = zu.filter(q => q === zu[i]).length === 1, q = i + 7000, m = zu.indexOf(zu[i]) === i; let a = p[3], c, f = nim(LEUTE, q + 3);
       if (allein) { c = nim(['handy', 'foto', 'warten2', 'handy', 'foto'], q); if (c === 'foto') { f = nim(GAST, q); let b = 420; for (const [zx, zz] of ziele) { const e = Math.hypot(zx - p[0], zz - p[2]); if (e < b) { b = e; a = Math.atan2(-(zz - p[2]), zx - p[0]); } } } } else c = m ? 'red1' : nim(['red2', 'lachen', 'warten2', 'trinken', 'red2'], q); stell(f, p[0], p[1], p[2], a, c, q); }); }
   D.stand.forEach((p, i) => { const c = Math.cos(p[3]), s = Math.sin(p[3]), o = (u, v) => [p[0] + c * u + s * v, p[1], p[2] - s * u + c * v]; stell(nim(nr('nils', 'esther', 'nils', 'beat'), i + 31), ...o(-.72, (zufall(i) - .5) * 1.4), p[3], nim(['red1', 'warten', 'red2'], i), i + 6000); const n = 1 + Math.floor(zufall(i + 9) * 2.6); for (let j = 0; j < n; j++) { const q = o(1.62 + zufall(i * 5 + j) * .35, (j - (n - 1) / 2) * .95), h = groundAt(q[0], q[2]); if (h !== null && Math.abs(h - p[1]) < .5) stell(nim(LEUTE, i * 7 + j + 50), q[0], h, q[2], p[3] + Math.PI + (zufall(i + j * 3) - .5) * .7, nim(['warten2', 'red2', 'warten'], i + j), i * 5 + j + 6100); } });
+  // Lindenhof: Schachspieler und Zuschauer an den beiden grossen Brettern (site/lindenhof.js), von Hand gesetzt
+  [[-55, -61, 2.5, .3, 'warten2', 'gabriel'], [-55, -61, 2.6, 3.4, 'red1', 'fredy'], [-55, -61, 3.0, 1.7, 'warten', 'anna'], [-55, -61, 3.1, 1.35, 'trinken', 'ivo'], [-91, -73, 2.5, 6.1, 'red2', 'esther'], [-91, -73, 2.6, 3.0, 'warten2', 'kofi'], [-91, -73, 3.2, 4.9, 'handy', 'jin']].forEach(([x, z, r, w, c, f], i) => { const X = x + Math.cos(w) * r, Z = z - Math.sin(w) * r, h = groundAt(X, Z); if (h !== null) stell(NR[f], X, h, Z, w + Math.PI, c, 8900 + i); });
+  // Schirm: acht Bahnen über Speichen, Stock mit Griff. Ursprung am Griff
+  { const P = [], N = [], C = [], UV = [], tri = (a, b, c, pl, h) => { const u = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize(); for (const q of [a, b, c]) { P.push(...q); N.push(u.x, u.y, u.z); C.push(h, h, h); UV.push(0, pl); } };
+    const RI = [[0, 1.02], [.20, .985], [.40, .90], [.54, .77]], at = (r, i) => { const w = i * Math.PI / 4; return [Math.cos(w) * RI[r][0], RI[r][1], Math.sin(w) * RI[r][0]]; }; for (let i = 0; i < 8; i++) for (let r = 0; r < 3; r++) { const a = at(r, i), b = at(r, i + 1), c = at(r + 1, i + 1), d = at(r + 1, i), m = [(c[0] + d[0]) / 2 * .97, c[1] + .035, (c[2] + d[2]) / 2 * .97], h = i % 2 ? .92 : 1; if (r) tri(a, b, c, 1, h); if (r < 2) tri(a, c, d, 1, h); else { tri(a, m, d, 1, h); tri(a, c, m, 1, h * .96); } }
+    for (let i = 0; i < 5; i++) { const w = i * 1.2566, v = w + 1.2566, r = .008, q = (a, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; tri(q(w, -.12), q(v, -.12), q(v, 1.08), 0, .06); tri(q(w, -.12), q(v, 1.08), q(w, 1.08), 0, .06); }
+    const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', UV, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); G.schirm = g; schwarm('schirm', 260); }
   const alt = new THREE.Vector3(1e9, 0, 0);
   const RN = new Set(['markise', 'kasten_rot', 'kasten_rosa', 'kuebel_0', 'kuebel_1', 'kuebel_2', 'beet', 'velo2', 'stand_0', 'stand_1', 'boot_0', 'boot_1', 'boot_2', 'stuhl2', 'tisch2', 'schirm2', ...GN]);
 
@@ -102,12 +110,14 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
   const punkt = (w, s, o) => { s = Math.max(0, Math.min(w.L, s)); let a = 0, b = w.d.length - 1; while (b - a > 1) { const m = a + b >> 1; w.d[m] <= s ? a = m : b = m; } const f = (s - w.d[a]) / (w.d[b] - w.d[a] || 1); for (let i = 0; i < 3; i++) o[i] = w.l[a * 3 + i] * (1 - f) + w.l[b * 3 + i] * f; return o; }, A = [0, 0, 0], B = [0, 0, 0];
   function fahre(dt) {
     const hind = []; for (const m of trams()) { const e = m.elements; if (e[15] && (e[0] || e[2])) hind.push([e[12], e[14], e[0], e[2], 3.6]); } for (const c of wagen) hind.push([c.x, c.z, c.dx, c.dz, 1.6, c.id]);
-    for (const c of wagen) { let frei = 40; for (const h of hind) { if (h[5] === c.id) continue; const dx = h[0] - c.x, dz = h[1] - c.z, l = dx * c.dx + dz * c.dz; if (l < .5 || l > 26) continue; const q = Math.abs(dx * c.dz - dz * c.dx), quer = Math.abs(h[2] * c.dz - h[3] * c.dx); if (h[5] !== undefined && h[2] * c.dx + h[3] * c.dz < -.3) continue; if (quer > .6 && h[5] > c.id) continue; if (q < 1.7 + quer * h[4]) frei = Math.min(frei, l - 2.4 - h[4]); }
-      const soll = Math.min(8.6, Math.max(0, (frei - 2.2) * .8)); c.steht = c.v < .2 ? (c.steht || 0) + dt : 0; c.v += (c.steht > 14 ? 2 : soll > c.v ? Math.min(soll - c.v, 2.2 * dt) : Math.max(soll - c.v, -6 * dt)); if (c.v < 0) c.v = 0; if (c.steht > 14) c.steht = 0; c.s += c.v * dt; if (c.s > c.w.L) { c.s = 0; }
+    // Autos halten auch vor der Spielfigur
+    const ich = kam && kam.y - (groundAt(kam.x, kam.z) ?? -1e3) < 3; if (ich) hind.push([kam.x, kam.z, 0, 0, .8, 'ich']);
+    for (const c of wagen) { let warte = false; let frei = 40; for (const h of hind) { if (h[5] === c.id) continue; const dx = h[0] - c.x, dz = h[1] - c.z, l = dx * c.dx + dz * c.dz; if (l < .5 || l > 26) continue; if (h[5] === 'ich') { if (Math.abs(dx * c.dz - dz * c.dx) < 1.7) { frei = Math.min(frei, l - 2.4 - h[4]); warte = l < 9; } continue; } const q = Math.abs(dx * c.dz - dz * c.dx), quer = Math.abs(h[2] * c.dz - h[3] * c.dx); if (h[5] !== undefined && h[2] * c.dx + h[3] * c.dz < -.3) continue; if (quer > .6 && h[5] > c.id) continue; if (q < 1.7 + quer * h[4]) frei = Math.min(frei, l - 2.4 - h[4]); }
+      const soll = Math.min(8.6, Math.max(0, (frei - 2.2) * .8)); c.steht = c.v < .2 && !warte ? (c.steht || 0) + dt : 0; c.v += (c.steht > 14 ? 2 : soll > c.v ? Math.min(soll - c.v, 2.2 * dt) : Math.max(soll - c.v, -6 * dt)); if (c.v < 0) c.v = 0; if (c.steht > 14) c.steht = 0; c.s += c.v * dt; if (c.s > c.w.L) { c.s = 0; }
       punkt(c.w, c.s - 1.3, A); punkt(c.w, c.s + 1.3, B); const l = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1; c.dx = (B[0] - A[0]) / l; c.dz = (B[2] - A[2]) / l; c.nick = Math.atan2(B[1] - A[1], l); c.x = (A[0] + B[0]) / 2; c.y = (A[1] + B[1]) / 2; c.z = (A[2] + B[2]) / 2; }
   }
   // --- Passanten: Lage folgt allein aus der Zeit, damit später alle Mitspielenden dasselbe sehen. An den Enden bleiben sie stehen, dann kehren sie um
-  const C = V_.clips, tempo = (f, c, g) => V_.schritt(f, c) * g / (C[c].n / C[c].fps);
+  const C = V_.clips; C.geh_schirm = { ...C.geh_handy, ding: 0 }; C.steh_schirm = { ...C.handy, ding: 0 }; const tempo = (f, c, g) => V_.schritt(f, c) * g / (C[c].n / C[c].fps);
   const gehn = D.gang.map((l, i) => { const n = l.length / 2, d = [0]; let mx = 0, mz = 0; for (let j = 0; j < n; j++) { mx += l[j * 2] / n; mz += l[j * 2 + 1] / n; if (j) d.push(d[j - 1] + Math.hypot(l[j * 2] - l[j * 2 - 2], l[j * 2 + 1] - l[j * 2 - 1])); } let r = 0; for (let j = 0; j < n; j++) r = Math.max(r, Math.hypot(l[j * 2] - mx, l[j * 2 + 1] - mz));
     const w = zufall(i + 8); let f = nim(LEUTE, i + 11), c = nim(['geh1', 'geh2', 'geh3', 'geh4', 'geh1'], i + 5), f2 = -1, c2 = nim(['geh3', 'geh4', 'geh1'], i + 6), wagen = false; const L = d[n - 1];
     if (w < .06 && L > 90) { f = w < .035 ? NR.lea : NR.dario; c = 'renn'; } else if (w < .13) { f = nim(EIL, i); c = 'flott'; } else if (w < .20) { c = 'geh_handy'; } else if (w < .25) { f = nim(nr('anna', 'sofie', 'beat', 'carla'), i); c = 'schieben'; wagen = true; if (zufall(i + 2) < .5) f2 = nim(nr('beat', 'dario', 'kofi'), i); } else if (w < .33) { f = nim(nr('anna', 'sofie', 'beat', 'mira', 'esther'), i); f2 = nim(KIND, i); c = 'geh3'; c2 = 'geh2'; } else if (w < .52) f2 = nim(LEUTE, i + 18);
@@ -118,15 +128,16 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
   function musik() { // Strassenmusik auf dem Münsterhof, von Hand gesetzt: Rücken zum Fraumünster, Blick auf den Platz
     const bx = -44, bz = 268, bh = groundAt(bx, bz), frei = bh === null ? null : [bx, bh, bz, Math.PI / 2];
     if (!frei) return null; const [x, y, z, a] = frei; stell(NR.ravi, x, y, z, a, 'spielen', 8800); fest[fest.length - 1][6] = 0; for (let j = 0; j < 6; j++) { const w = a + (j - 2.5) * .42, r = 2.5 + zufall(j + 3) * .5, px = x + Math.cos(w) * r, pz = z - Math.sin(w) * r, h = groundAt(px, pz); if (h !== null && Math.abs(h - y) < .35) stell(j === 2 ? NR.olivia : nim(LEUTE, j + 210), px, h, pz, w + Math.PI, nim(['warten', 'foto', 'warten2', 'trinken', 'handy'], j + 41), 8810 + j); } return frei; }
-  function gehen(t, dt, cam) { const R = 125 * k; kam = cam;
+  function gehen(t, dt, cam) { const R = 115 * k; kam = cam;
     gehn.forEach((g, i) => { if (Math.hypot(cam.x - g.mx, cam.z - g.mz) > g.r + R) { g.w = null; return; }
       const T1 = g.L / g.v, T = T1 + g.halt, u = (t + g.o) % (2 * T), hin = u < T, e_ = hin ? u : u - T, s_ = Math.min(e_, T1) * g.v, s = hin ? s_ : g.L - s_, steh = Math.max(0, e_ - T1), rest = g.halt - steh; let a = 0, b = g.d.length - 1; while (b - a > 1) { const m = a + b >> 1; g.d[m] <= s ? a = m : b = m; } const f = (s - g.d[a]) / (g.d[b] - g.d[a] || 1), l = g.l, x = l[a * 2] * (1 - f) + l[b * 2] * f, z = l[a * 2 + 1] * (1 - f) + l[b * 2 + 1] * f, e = Math.hypot(cam.x - x, cam.z - z); if (e > R || e < .55) return;
       const y = groundAt(x, z); if (y === null) return; const w = Math.atan2(-(l[b * 2 + 1] - l[a * 2 + 1]), l[b * 2] - l[a * 2]) + ((hin !== (steh > 0 && rest < 1.6)) ? 0 : Math.PI); if (g.w === null || dt <= 0 || dt > .2) g.w = w; g.w += Math.atan2(Math.sin(w - g.w), Math.cos(w - g.w)) * Math.min(1, dt * 4);
       const weg = (hin ? 0 : g.L) + s_, mix = g.wagen ? 0 : steh > 0 ? Math.min(1, steh / .5, rest / .5) : 0, si = Math.sin(g.w), co = Math.cos(g.w);
-      mensch(g.f, x, y, z, g.w, g.c, zyklus(g.f, g.c, g.g, weg), g.k, g.g, g.hc, t + g.o, mix); if (g.wagen && e < 90) S.wagen.setze(lage(x + co * .52, groundAt(x + co * 1.1, z - si * 1.1) ?? y, z - si * .52, g.w), null, null, null, null), S.wagen.toene(g.wf);
+      const sr = U.uRegen.value > .12 + .5 * zufall(i + 300) && !g.wagen && g.c !== 'renn' && zufall(i + 70) < .8, gc = sr ? 'geh_schirm' : g.c; if (sr && e < 90) { const hh = FG[g.f].hoehe / 1.7 * g.g; S.schirm.setze(lage(x + co * .24 * hh + si * .10, y + 1.13 * hh, z - si * .24 * hh + co * .10, g.w, 1, 1, 1, .10, 0), nim(F.schirm, i + 900)); }
+      mensch(g.f, x, y, z, g.w, gc, zyklus(g.f, gc, g.g, weg), g.k, g.g, sr ? 'steh_schirm' : g.hc, t + g.o, mix); if (g.wagen && e < 90) S.wagen.setze(lage(x + co * .52, groundAt(x + co * 1.1, z - si * 1.1) ?? y, z - si * .52, g.w), null, null, null, null), S.wagen.toene(g.wf);
       if (g.f2 >= 0) { const q = FG[g.f2].hoehe < 1.45 ? .52 : .66, px = x + si * q, pz = z + co * q, py = groundAt(px, pz); if (py !== null && Math.abs(py - y) < .3) mensch(g.f2, px, py, pz, g.w, g.c2, zyklus(g.f2, g.c2, g.g, weg) + .3, g.k2, g.g, 'warten2', t + g.o * 2, steh > 0 ? Math.min(1, steh / .5, rest / .5) : 0); } });
-    for (const p of fest) if (Math.abs(cam.x - p[1]) < R && Math.abs(cam.z - p[3]) < R && Math.hypot(cam.x - p[1], cam.z - p[3]) < R) mensch(p[0], p[1], p[2], p[3], p[4], p[5], t + p[6], p[7], p[8]);
-    if (spiel) S.gitarre.setze(lage(spiel[0], spiel[1], spiel[2], spiel[3])); V_.fertig(); }
+    const trocken = U.uRegen.value < .35; for (const p of fest) if ((trocken || p[9]) && Math.abs(cam.x - p[1]) < R && Math.abs(cam.z - p[3]) < R && Math.hypot(cam.x - p[1], cam.z - p[3]) < R) mensch(p[0], p[1], p[2], p[3], p[4], p[5], t + p[6], p[7], p[8]);
+    if (spiel && trocken) S.gitarre.setze(lage(spiel[0], spiel[1], spiel[2], spiel[3])); V_.fertig(); }
   // --- Fahnenketten, Lichter darunter: ein festes Netz
   { const P = [], N = [], C = [], UV = [], tri = (a, b, c, f, pl) => { P.push(...a, ...b, ...c); const u = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize(); for (let i = 0; i < 3; i++) { N.push(u.x, u.y, u.z); C.push(f.r, f.g, f.b); UV.push(0, pl); } }, grau = new THREE.Color(.05, .05, .05), licht = new THREE.Color(1, .72, .38);
     for (const [x0, y0, z0, x1, y1, z1, art] of D.kette) { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(6, Math.round(L / .42)), pt = u => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(Math.PI * u) * L * .07, z0 + (z1 - z0) * u], ux = (x1 - x0) / L, uz = (z1 - z0) / L;
@@ -142,7 +153,7 @@ export async function leben({ scene, U, daten, teile, groundAt, trams, mobil, fi
   return { D, S, V_, fest, gehn, spiel, wagen, fahr: fahre, step(dt, t, cam) {
     const p = cam.position; { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; blick = { x: -e[8] / l, z: -e[10] / l }; } fahre(Math.min(dt, .1));
     if (erst || p.distanceTo(alt) > 7) { erst = false; alt.copy(p); for (const { liste, R, xi, zi, f } of ruhend) { if (liste === D.auto) continue; for (let i = 0; i < liste.length; i++) { const q = liste[i], dx = q[xi] - p.x, dz = q[zi] - p.z; if (dx * dx + dz * dz < R * R && p.y - 8 < R) f(q, i); } } for (const n of RN) S[n].fertig(); }
-    const RA = 260 * k; D.auto.forEach((q, i) => { const dx = q[0] - p.x, dz = q[2] - p.z; if (dx * dx + dz * dz < RA * RA) ruhend[0].f(q, i); });
+    const RA = 225 * k; D.auto.forEach((q, i) => { const dx = q[0] - p.x, dz = q[2] - p.z; if (dx * dx + dz * dz < RA * RA) ruhend[0].f(q, i); });
     for (const c of wagen) if (Math.hypot(c.x - p.x, c.z - p.z) < 420) S[AUTOS[Math.floor(zufall(c.id + 40) * 6)]].setze(lage(c.x, c.y, c.z, Math.atan2(-c.dz, c.dx), 1, 1, 1, c.nick), nim(F.auto, c.id + 500));
     gehen(t, dt, p);
     D.segel.forEach((q, i) => { const s = Math.sin(t * 1.4 / q[3] + i), r = s * q[3], a = q[2] + (Math.cos(t * 1.4 / q[3] + i) < 0 ? Math.PI : 0); S.boot_3.setze(lage(q[0] + Math.cos(q[2]) * r, 5.75 + Math.sin(t * .9 + i) * .04, q[1] - Math.sin(q[2]) * r, a, 1, 1, 1, Math.sin(t * .7 + i) * .012, .10), F.boot[q[4]]); });

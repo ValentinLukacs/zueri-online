@@ -6,6 +6,9 @@ import { Bild } from './bild.js';
 import { leben } from './leben.js';
 import { lindenhof, platzAbtrennen } from './lindenhof.js';
 import { natur } from './natur.js';
+import { lichtkarte, seilleuchten, quailampen, lichtpunkte } from './licht.js';
+import { klang } from './klang.js';
+import { regen, GLSL_RINGE } from './regen.js';
 import { menue, ladung, BLICK } from './start.js';
 import { facadeVertexPars, facadeNormal, facadeFragPars } from './facade.js';
 
@@ -51,14 +54,15 @@ scene.fog = new THREE.FogExp2(0xb8c8d8, .00016);
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .25;
 const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x6b6255, 1); scene.add(sun, sun.target, hemi);
 const sky = new Sky(); sky.scale.setScalar(15000); sky.material.uniforms.turbidity.value = 3.2; sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient.value = .004; sky.material.uniforms.mieDirectionalG.value = .8; scene.add(sky);
-const U = { uNight: { value: 0 }, uTime: { value: 0 }, uNass: { value: 0 }, uLampe: { value: Array.from({ length: 16 }, () => new V3(0, -999, 0)) } };
+const U = { uNight: { value: 0 }, uTime: { value: 0 }, uNass: { value: 0 }, uRegen: { value: 0 }, uMorgen: { value: 0 }, tLicht: { value: null } };
 sky.material.uniforms.uNight = U.uNight;
-sky.material.uniforms.uTime = U.uTime;
-sky.material.fragmentShader = 'uniform float uNight,uTime;\n' + `float sh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+for (const k of ['uTime', 'uRegen', 'uMorgen']) sky.material.uniforms[k] = U[k];
+sky.material.fragmentShader = 'uniform float uNight,uTime,uRegen,uMorgen;\n' + `float sh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float sn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*sn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}\n` + sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', `
 ${STIL.GLSL_HIMMEL}
-  gl_FragColor=vec4(mix(retColor,mix(vec3(.10,.085,.10),vec3(.010,.020,.055),smoothstep(-.02,.35,direction.y))+vec3(.75,.85,1.)*smoothstep(.9972,1.,sh(floor(direction.xz/(direction.y+.35)*260.)))*step(.05,direction.y)*.8*smoothstep(.85,1.,uNight),uNight*.94),1.);`);
+  vec3 nh=mix(vec3(.10,.085,.10),vec3(.010,.020,.055),smoothstep(-.02,.35,direction.y)); { vec3 md=normalize(vec3(.4,.50,.5)); float mz=dot(direction,md); vec2 mq=(direction-md*mz).xz*52.; float sch=smoothstep(.999800,.999835,mz); nh+=sch*vec3(2.6,2.7,2.9)*(.62+.38*sn(mq*2.2+3.))+vec3(.10,.13,.22)*pow(max(mz,0.),260.)*.9+vec3(.03,.04,.07)*pow(max(mz,0.),18.); if(direction.y>.004){ vec2 q=direction.xz/(direction.y+.21)*1.02+uTime*.0030; float d=smoothstep(.50,.66,fb(q*.92+fb(q*1.2)*.62)); nh=mix(nh,vec3(.034,.038,.062)+vec3(.05,.06,.09)*pow(max(mz,0.),9.),d*.75*(1.-sch*.4)); } } nh=mix(nh,mix(vec3(.085,.072,.075),vec3(.034,.036,.050),smoothstep(-.02,.5,direction.y)),uRegen);
+  gl_FragColor=vec4(mix(retColor,nh+vec3(.75,.85,1.)*smoothstep(.9972,1.,sh(floor(direction.xz/(direction.y+.35)*260.)))*step(.05,direction.y)*.8*smoothstep(.85,1.,uNight)*(1.-uRegen),uNight*.94),1.);`);
 const GL_N = /* glsl */`
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -85,7 +89,7 @@ function tileMaterial(shared, base, xf) {
     Object.assign(s.uniforms, m.userData.u, shared, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float flag;varying float vFl;varying vec3 vW;varying vec3 vWN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFl=flag;vW=(modelMatrix*vec4(position,1.)).xyz;vWN=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFl;varying vec3 vW;varying vec3 vWN;uniform sampler2D tMap,tSurf,tGround,tZieg;uniform vec3 uXf;uniform float uNight;uniform vec4 uKapp[3];uniform vec2 uKappL[3];' + GL_N + STIL.GLSL_DACH)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFl;varying vec3 vW;varying vec3 vWN;uniform sampler2D tMap,tSurf,tGround,tZieg;uniform vec3 uXf;uniform float uNight,uNass;uniform vec4 uKapp[3];uniform vec2 uKappL[3];' + GL_N + STIL.GLSL_DACH)
       .replace('#include <map_fragment>', /* glsl */`
       for(int i=0;i<3;i++){vec2 r=vW.xz-uKapp[i].xy,n=uKapp[i].zw;float w=dot(r,n),u=dot(r,vec2(n.y,-n.x));if(w>-.45&&w<3.&&abs(u-uKappL[i].x*.5)<uKappL[i].x*.5+.05&&vW.y<uKappL[i].y)discard;}
       // Farbe aus dem Farbplan, aus dem Luftbild kommen nur Helligkeitsunterschiede (Kamine, Fenster, Flecken)
@@ -99,7 +103,8 @@ function tileMaterial(shared, base, xf) {
       vec3 f=flachTon(h2)*(.88+.24*vn(en*.5))*mix(1.,.75+.5*vn(en*9.),1.-smoothstep(.03,.12,px)); f*=mix(1.,fl,.55);
       vec3 s=mix(a,vec3(la)*vec3(1.05,.98,.92),.5)*1.15;
       a=mix(mix(f,z,smoothstep(.14,.22,steep)),s,smoothstep(2.0,2.5,steep));
-      diffuseColor.rgb=a;`)
+      diffuseColor.rgb=a*(1.-.35*uNass);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.42,uNass);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.62,.30)*uNight*.05;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(dot(vWN,cameraPosition-vW)<0.)diffuseColor.rgb=vec3(.115,.070,.045)*(.75+.5*vn(vec2(dot(vW.xz,vec2(.7,.71))*9.,vW.y*1.3)));');
   };
@@ -114,7 +119,7 @@ function wallMaterial(tRuns) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + facadeFragPars)
       .replace('#include <map_fragment>', 'facade();diffuseColor.rgb=fC;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=fR;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=fE*1.0+fC*vec3(1.,.64,.32)*uNight*.55*exp(-max(vF.y,0.)/6.);');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=fE*1.0+fC*uNight*(vec3(1.,.66,.38)*.095+1.1*lichtBei(vW,vec3(cos(vR1.z),0.,-sin(vR1.z)),1.));');
   };
   return m;
 }
@@ -186,16 +191,26 @@ function gehe(dt, w, tasten) { // feste Schritte von 1/60 s, dazwischen wird das
   const x = Math.round(w.x * 127), z = Math.round(w.z * 127); kern.rest += dt; while (kern.rest >= 1 / 60) { kern.vor.set(f.subarray(0, 3)); k.kern_schritt(kern.karte, kern.figur, x, z, tasten); kern.rest -= 1 / 60; }
   const a = kern.rest * 60, v = kern.vor; p.set(v[0] + (f[0] - v[0]) * a, v[1] + (f[1] - v[1]) * a + 1.7, v[2] + (f[2] - v[2]) * a); kern.letzt.copy(p); ctl.v.set(f[3], 0, f[5]);
 }
-let gassenNr = [], gruen;
+let gassenNr = [], gruen, nass, ton;
 async function build() {
   const [vo_, nd_, nb_, nf_, nn_, wi_, uf_, ga_, gt_, au_, aut_, mn_, mb_, ld_, lt_, bo_, abs, bj, j, p0, p1, p2, wp, bp, surf, gmap, farT, ...base] = await Promise.all([gz('data/vogel.txt'), gz('data/natur.txt'), gz('data/baeume.txt'), tex('data/laub.webp', { flip: false }), tex('data/laub_n.webp', { flip: false, raw: true }), pixels('data/wiese.png'), tex('data/ufer.png', { raw: true, flip: false }), gz('data/gassen.txt'), gz('data/gassen_teile.txt'), new THREE.TextureLoader().loadAsync('data/auslagen.webp'), new THREE.TextureLoader().loadAsync('data/auslagen_t.webp'), gz('data/menschen.txt'), new THREE.TextureLoader().loadAsync('data/menschen.webp'), gz('data/leben.txt'), gz('data/leben_teile.txt'), gz('data/boden.txt'), abschnittLaden(), load('data/bau/bau.json', 'json'), load('data/city.json', 'json'), gz('data/city0.txt'), gz('data/city1.txt'), gz('data/city2.txt'), pixels('data/walk.png'), pixels('data/block.png'),
     tex('data/surf.webp', { raw: 1, flip: false }), tex('data/ground.webp', { flip: false }), tex('data/far.webp'), ...Array.from({ length: 12 }, (_, i) => tex(`data/base_${i % 3}_${i / 3 | 0}.webp`, { big: 1 }))]);
   const gassen = JSON.parse(new TextDecoder().decode(ga_)); au_.colorSpace = THREE.SRGBColorSpace; au_.anisotropy = mobile ? 2 : 6; aut_.generateMipmaps = false; aut_.minFilter = aut_.magFilter = THREE.NearestFilter; Object.assign(U, { tAusl: { value: au_ }, tAuslT: { value: aut_ } }); j.signs.forEach((q, i) => { q[2] += gassen.schild[i] - 3.02; q[0] = gassen.name[i] ?? q[0]; });
-  gassenNr = gassen.nummer; C = j; bau = bj; bau.set = new Set(bj.weg); C.signs = C.signs.filter(q => !inHaus(q[1], q[3])); for (const k of ['bench', 'street_lamp', 'fountain', 'waste_basket', 'traffic_signals']) C[k] = C[k].filter(q => !inPoly(bau.weg_moebel, q[0], q[2])); U.uLampe.value = Array.from({ length: 16 }, (_, i) => new V3(...(bau.lampen[i] || [0, -999, 0]))); const all = new Uint8Array(p0.length + p1.length + p2.length); all.set(p0); all.set(p1, p0.length); all.set(p2, p0.length + p1.length); buf = all.buffer;
+  gassenNr = gassen.nummer; C = j; bau = bj; bau.set = new Set(bj.weg); C.signs = C.signs.filter(q => !inHaus(q[1], q[3])); for (const k of ['bench', 'street_lamp', 'fountain', 'waste_basket', 'traffic_signals']) C[k] = C[k].filter(q => !inPoly(bau.weg_moebel, q[0], q[2])); const all = new Uint8Array(p0.length + p1.length + p2.length); all.set(p0); all.set(p1, p0.length); all.set(p2, p0.length + p1.length); buf = all.buffer;
   walk = new Uint16Array(W * H); for (let i = 0; i < W * H; i++) walk[i] = wp.data[i * 4] << 8 | wp.data[i * 4 + 1];
   block = new Uint8Array(W * H * 4); for (let i = 0; i < block.length; i++) block[i] = bp.data[i * 4];
-  await kernLaden(); uhrenBauen(bau.uhren || []);
   const shared = { tSurf: { value: surf }, tGround: { value: gmap }, tZieg: { value: bauM.ziegel.map }, uKapp: { value: [0, 1, 2].map(i => new THREE.Vector4(...(bau.kapp[i] || [0, -999, 1, 0]).slice(0, 4))) }, uKappL: { value: [0, 1, 2].map(i => new THREE.Vector2(bau.kapp[i]?.[4] || 0, bau.kapp[i]?.[5] ?? 999)) } };
+  { const K = C.street_lamp.map(q => [q[0] + Math.cos(q[3]) * .65, q[1] + 5.9, q[2] - Math.sin(q[3]) * .65, 1.05]); for (const q of gassen.laterne) K.push([q[0] + Math.cos(q[3]) * .55, q[1] - .3, q[2] - Math.sin(q[3]) * .55, .95]); for (const q of bau.lampen) K.push([...q, 1.15]);
+    const Lj = JSON.parse(new TextDecoder().decode(ld_)), kt = Lj.kette; for (const [a, b, c, d, e, f] of kt) for (const u of [.2, .5, .8]) K.push([a + (d - a) * u, b + (e - b) * u - .5, c + (f - c) * u, .30]);
+    const seil = seilleuchten({ strassen: [...C.roads.filter(r => r.length > 5), ...Lj.gang.map(l => [0, 0, ...l])], lampen: K.filter(q => q[3] > .5), block, groundAt }); C.seil = seil; for (const q of seil) K.push([q[0], q[1], q[2], 1.1]);
+    // Quais: Kandelaber an der Uferkante, abseits von Fahrbahn und Gleis
+    const spur = [...Lj.fahrt.map(l => [l, 3]), ...C.tram.map(l => [l.pts || l, (l.pts || l).length % 3 ? 2 : 3])], fern = (x, z) => !spur.some(([l, st]) => { for (let i = 0; i + 2 * st - 1 < l.length; i += st) { const ax = l[i], az = l[i + st - 1], ux = l[i + st] - ax, uz = l[i + 2 * st - 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1))); if (Math.hypot(ax + ux * t - x, az + uz * t - z) < 2.4) return true; } });
+    const leer = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (block[Math.floor((1024 - z) * 2 + b) * W * 2 + Math.floor((x + 768) * 2 + a)] > 200) return false; return true; };
+    const quai = quailampen({ ufer: C.waterpoly.flat(), lampen: K.filter(q => q[3] > .5), groundAt, frei: (x, z) => leer(x, z) && fern(x, z) });
+    for (const q of quai) { C.street_lamp.push(q); K.push([q[0] + Math.cos(q[3]) * .65, q[1] + 5.9, q[2] - Math.sin(q[3]) * .65, 1.1]); block[Math.floor((1024 - q[2]) * 2) * W * 2 + Math.floor((q[0] + 768) * 2)] = 220; } C.quai = quai.length;
+    scene.add(lichtpunkte(K.filter(q => q[3] > .5), U));
+    U.tLicht.value = lichtkarte({ lampen: K, fenster: gassen.sims.map(q => [q[0], q[1] - 1.6, q[2], q[3], q[4]]), block, groundAt }); }
+  await kernLaden(); uhrenBauen(bau.uhren || []);
   bodenBauen(bo_);
   // Dächer, Kacheln à 128 m
   for (const t of C.tiles) {
@@ -227,19 +242,23 @@ async function build() {
   Object.assign(U, { tVor: { value: bild.vor.texture }, uVP: { value: bild.vp }, uSsr: { value: bild.stufe ? 1 : 0 } }); uf_.anisotropy = 4;
   wmat.onBeforeCompile = s => { Object.assign(s.uniforms, U, { tG: { value: gmap }, tUfer: { value: uf_ } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uTime,uSsr;uniform sampler2D tG,tUfer,tVor;uniform mat4 uVP;vec3 wN;' + GL_N + STIL.GLSL_WASSER)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uTime,uSsr,uRegen,uNight;uniform sampler2D tG,tUfer,tVor,tLicht;uniform mat4 uVP;vec3 wN;' + GLSL_RINGE + GL_N + STIL.GLSL_WASSER)
       .replace('#include <map_fragment>', `float dn=distance(cameraPosition,vW); vec2 en=vec2(vW.x+768.,1024.-vW.z); float ufer=texture2D(tUfer,en/vec2(1536.,2048.)).r*51.,fluss=smoothstep(650.,540.,vW.z);
         diffuseColor.rgb=wasser(vW.xz,ufer,fluss,normalize(cameraPosition-vW),dn,uTime);`)
       .replace('#include <normal_fragment_maps>', `vec2 st=vec2(0.,1.)*uTime*fluss*.85,w=vW.xz*mix(1.,.9,fluss)+st; float e=.10,fd=1./(1.+dn*.018),am=mix(.17,.105,fluss)*mix(.45,1.,smoothstep(.3,5.,ufer));
       #define WV(p) (vn((p)*.38+uTime*vec2(.30,.17))*.75+vn((p)*1.3-uTime*vec2(.42,-.35))*.26+vn((p)*vec2(3.9,3.1)+uTime*vec2(.8,.6))*.085)
-      float a0=WV(w),ax=WV(w+vec2(e,0.)),ay=WV(w+vec2(0.,e)); wN=normalize(vec3(-(ax-a0)/e*am*fd,1.,-(ay-a0)/e*am*fd)); normal=normalize((viewMatrix*vec4(wN,0.)).xyz);`)
+      float a0=WV(w),ax=WV(w+vec2(e,0.)),ay=WV(w+vec2(0.,e)); wN=normalize(vec3(-(ax-a0)/e*am*fd,1.,-(ay-a0)/e*am*fd)); if(uRegen>.01&&dn<45.){ vec2 rg=ringe(vW.xz*.8,uTime)*uRegen*.30*(1.-smoothstep(14.,45.,dn)); wN=normalize(wN+vec3(rg.x,0.,rg.y)); } normal=normalize((viewMatrix*vec4(wN,0.)).xyz);`)
       .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vW-cameraPosition),sn=normalize(vec3(wN.x*.8,1.,wN.z*.8)),R=reflect(V,sn); R.y=abs(R.y)+.004; R=normalize(R); float F=.02+.98*pow(1.-clamp(dot(-V,sn),0.,1.),5.); F=min(F,mix(.84,.50,smoothstep(120.,620.,dn)));
         vec3 c=vec3(0.); float g=0.; if(uSsr>.5){ float t=.35,ta=0.,z=0.; vec2 q=vec2(0.); bool da=false; float j=.85+.3*h21(gl_FragCoord.xy);
           for(int i=0;i<26;i++){ vec3 P=vW+R*t; vec4 k=uVP*vec4(P,1.); if(k.w<.3)break; q=k.xy/k.w*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)break; z=texture2D(tVor,q).a; if(z>.3&&k.w>z&&k.w-z<min(t*.32+1.2,16.)){da=true;break;} ta=t; t=t*1.27+.12*j; }
           if(da){ float a=ta,b=t; for(int i=0;i<5;i++){ float m=(a+b)*.5; vec4 k=uVP*vec4(vW+R*m,1.); vec2 u=k.xy/k.w*.5+.5; if(k.w>texture2D(tVor,u).a){b=m;q=u;}else a=m; } vec3 Q=vW+R*b; if(Q.y-vW.y<dn*.006-.12)da=false; }
           { vec2 e=q; vec4 k=uVP*vec4(vW+R*6000.,1.); q=k.xy/k.w*.5+.5; vec2 h=clamp(q,vec2(.01),vec2(.99)); if(k.w>0.&&texture2D(tVor,h).a>300.){ float w=smoothstep(50.,160.,dn)*.05; c=(texture2D(tVor,h).rgb*2.+texture2D(tVor,min(h+vec2(0.,w),.99)).rgb+texture2D(tVor,min(h+vec2(w*.3,w*2.),.99)).rgb)*.25; g=smoothstep(1.5,1.,q.y); } q=e; }
           vec2 r=smoothstep(vec2(0.),vec2(.07),q)*smoothstep(vec2(0.),vec2(.07),1.-q); if(da){ float a=r.x*r.y; vec3 hc=texture2D(tVor,q).rgb; c=g>0.?mix(c,hc,a):hc; g=max(g,a); } }
-        outgoingLight=totalDiffuse*(1.-F*.6)+reflectedLight.directSpecular*.8+mix(reflectedLight.indirectSpecular,c*F,g); }
+        outgoingLight=totalDiffuse*(1.-F*.6)+reflectedLight.directSpecular*.8+mix(reflectedLight.indirectSpecular,c*F,g);
+        // Lichtsäulen: das bewegte Wasser zieht den Schein der Uferleuchten in die Länge
+        if(uNight>.05){ vec2 w=vW.xz-cameraPosition.xz; float dl=length(w); w/=max(dl,.01); float s0=clamp(7.5*dl/max(cameraPosition.y-vW.y,1.2),4.,150.),jl=h21(gl_FragCoord.xy+fract(uTime)*7.),ls=0.; vec2 qu=vec2(-w.y,w.x)*(dot(wN.xz,vec2(-w.y,w.x))*3.);
+          for(int i=0;i<9;i++){ float f=(float(i)+jl)/9.,s=s0*exp(mix(-1.9,.55,f)); if(s>150.)break; vec2 p=vW.xz+(w+qu*.35)*s; vec2 r=texture2D(tLicht,vec2((p.x+768.)/1536.,(1024.-p.y)/2048.)).rg; ls+=(pow(r.x,3.6)+pow(r.y,3.)*.8)*exp(-pow(f*2.-1.35,2.)*1.6-s*.012); }
+          outgoingLight+=vec3(1.,.60,.26)*ls*uNight*(.55+.45*smoothstep(-.05,.10,wN.x+wN.z))*pow(1.-clamp(dot(-V,vec3(0.,1.,0.)),0.,1.),2.)*2.4; } }
       #include <opaque_fragment>`); };
   add(soup(C.water), wmat);
   // Umland
@@ -258,8 +277,9 @@ async function build() {
       float hz=h21(floor(vW.xz/24.));vec3 wl=mix(vec3(.58,.45,.29),vec3(.70,.61,.47),hz);wl=mix(wl,vec3(.56,.30,.20),step(.86,hz));wl=mix(wl,vec3(.36,.44,.36),step(hz,.10));wl=mix(wl*.85,vec3(.07,.08,.09),wi);diffuseColor.rgb=mix(wl,ziegelTon(hz)*(.75+1.1*dot(rf,vec3(.333))),step(.3,up));float lt=wi*step(.7,h21(floor(q)))*uNight*step(up,.3)*1.6;`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.72,.4)*lt;'); };
   sektoren(bg, bm, .2);
-  { const w = new Uint8Array(wi_.width * wi_.height); for (let i = 0; i < w.length; i++) w[i] = wi_.data[i * 4]; gruen = await natur({ scene, U, buf: arr(Float32Array, C.trees), daten: nd_, baeume: nb_, farbe: nf_, normale: nn_, wiese: w, groundAt, mobil: mobile }); }
+  { const w = new Uint8Array(wi_.width * wi_.height); C.wiese = (x, z) => w[Math.floor((1024 - z) * 2) * 3072 + Math.floor((x + 768) * 2)] > 0; for (let i = 0; i < w.length; i++) w[i] = wi_.data[i * 4]; gruen = await natur({ scene, U, buf: arr(Float32Array, C.trees), daten: nd_, baeume: nb_, farbe: nf_, normale: nn_, wiese: w, groundAt, mobil: mobile }); }
   lindenhof({ scene, groundAt });
+  nass = regen({ scene, renderer, U, mobil: mobile });
   rails(); furniture(); signs(); tramCars(); mapBase();
   volk = await leben({ scene, U, daten: ld_, teile: lt_, groundAt, trams: () => TA, mobil: mobile, gassen: { daten: gassen, teile: gt_ }, vogel: vo_, enten: gruen.D.ente, figuren: mn_, bild: mb_, ziele: [[167, 222], [-34, 288], [-70, 141]] });
 }
@@ -296,6 +316,7 @@ function furniture() {
   // Vierter Wert je Punkt: Richtung zur Fahrbahn bzw. Blickrichtung der Bank (Ost = 0, gegen den Uhrzeigersinn)
   const zu = p => p[3], vor = p => p[3] + Math.PI / 2, sb = (w, h, d, x, y, z, rx) => new THREE.BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z), lat = (y, z, rx = 0) => sb(1.9, .035, .085, 0, y, z, rx);
   inst(merge(cyl(.05, .09, 6, 3, 8), cyl(.12, .13, .9, .45, 8), box(.9, .06, .1, .4, 6, 0)), iron, C.street_lamp, zu); inst(box(.55, .1, .26, .65, 5.93, 0), lampMat, C.street_lamp, zu);
+  { inst(merge(cyl(.05, .05, .5, .34, 6), new THREE.CylinderGeometry(.06, .27, .20, 14, 1, true).translate(0, .06, 0)), iron, C.seil); inst(new THREE.SphereGeometry(.17, 12, 8).scale(1, .72, 1).translate(0, -.03, 0), lampMat, C.seil); const P = []; for (const [x, y, z, ax, ay, az, bx, by, bz] of C.seil) P.push(x, y + .58, z, ax, ay, az, x, y + .58, z, bx, by, bz); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x15171a, transparent: true, opacity: .8 }))); }
   inst(merge(lat(.45, .19), lat(.46, .085), lat(.455, -.02), lat(.445, -.125), lat(.6, -.215, 1.35), lat(.71, -.24, 1.35), lat(.82, -.265, 1.35)), wood, C.bench, vor);
   inst(merge(...[-.72, .72].flatMap(x => [box(.05, .42, .05, x, .21, .17), box(.05, .42, .05, x, .21, -.14), box(.05, .04, .42, x, .42, .01), sb(.05, .46, .035, x, .64, -.245, -.22)])), iron, C.bench, vor);
   inst(merge(cyl(.23, .21, .86, .47, 18), cyl(.12, .12, .06, .03, 12)), steel, C.waste_basket); inst(new THREE.SphereGeometry(.235, 18, 7, 0, 6.2832, 0, Math.PI / 2).scale(1, .8, 1).translate(0, .93, 0), iron, C.waste_basket); inst(new THREE.CylinderGeometry(.236, .236, .13, 10, 1, true, -.75, 1.5).translate(0, .8, 0), new THREE.MeshStandardMaterial({ color: 0x0c0e10, roughness: 1, side: THREE.DoubleSide }), C.waste_basket, vor);
@@ -341,14 +362,22 @@ function moveTrams(t) {
 const pm = new THREE.PMREMGenerator(renderer), envS = new THREE.Scene(); let env;
 const smooth = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 function setTime(h) { // Sonnenstand Zürich, 1. Juni, Sommerzeit
-  uhrzeit(h);
+  uhrzeit(h); setTime.h = h;
   const lat = .8268, dec = .3846, ha = (h - 13.43) * Math.PI / 12, sa = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha), el = Math.asin(sa);
   const e = -Math.cos(dec) * Math.sin(ha), n = Math.cos(lat) * Math.sin(dec) - Math.sin(lat) * Math.cos(dec) * Math.cos(ha), dir = new V3(e, sa, -n).normalize();
-  const { day, night } = STIL.stimmung(sa, { smooth, sun, hemi, fog: scene.fog, renderer, scene });
-  setTime.dir = sa > -.03 ? dir : new V3(.4, .75, .5).normalize(); U.uNight.value = night;
+  const { night, morgen } = STIL.stimmung(sa, h, U.uRegen.value, { smooth, sun, hemi, fog: scene.fog, renderer, scene });
+  setTime.dir = sa > -.03 ? dir : new V3(.4, .5, .5).normalize(); U.uNight.value = night; U.uMorgen.value = morgen;
   sky.material.uniforms.sunPosition.value.copy(dir); sky.material.uniforms.rayleigh.value = 1.3;
   if (lampMat) { lampMat.emissiveIntensity = 6 * night; if (bauM) { bauM.lampe.emissiveIntensity = 7 * night; bauM.gold.emissiveIntensity = .55 * night; bauM.patina.emissive.set(0x3f8a76); bauM.patina.emissiveIntensity = .16 * night; } signs.m.emissiveIntensity = .55 * night; bauM.tramglas.emissiveIntensity = .55 * night; }
   envS.add(sky); const o = env; env = pm.fromScene(envS, 0, 1, 20000); scene.add(sky); scene.environment = env.texture; o?.dispose(); renderer.shadowMap.needsUpdate = true; shKey = '';
+}
+// Uhr und Wetter der Spielwelt. Das Wetter folgt allein aus der Weltzeit, damit später alle Mitspielenden denselben Regen sehen.
+const welt = { h: BLICK.zeit, lauf: true, wetter: 'auto', soll: 0, regen: 0, nass: 0, t: 0, env: 9 }, GUSS = h => { const k = Math.floor(h / 1.5), x = Math.sin(k * 91.7 + 4.1) * 43758.5453; return k === 15 || (k > 17 && x - Math.floor(x) < .24); };
+try { welt.lauf = localStorage.getItem('uhr') !== 'steht'; welt.wetter = localStorage.getItem('wetter') || 'auto'; } catch { }
+function weltSchritt(dt) {
+  if (welt.lauf && !ctl.menu) { const h = welt.h % 24; welt.h += dt / 180 * (h > 22.5 || h < 4.5 ? 1.6 : 1); }
+  welt.soll = welt.wetter === 'regen' || (welt.wetter === 'auto' && GUSS(welt.h)) ? 1 : 0; const r0 = welt.regen, d = dt / (ctl.menu ? 1.5 : 14); welt.regen += Math.max(-d, Math.min(d, welt.soll - welt.regen)); welt.nass += Math.max(-dt / 80, Math.min(dt / (ctl.menu ? 2 : 16), (welt.regen > .05 ? 1 : 0) - welt.nass)); if (ctl.menu && !welt.soll) welt.nass = Math.min(welt.nass, welt.regen);
+  U.uRegen.value = welt.regen; U.uNass.value = welt.nass; if ((welt.t += dt) > (welt.regen !== r0 ? .5 : 2.5)) { welt.t = 0; if (welt.lauf || welt.regen !== r0 || welt.alt !== welt.h) { welt.alt = welt.h; setTime(welt.h % 24); } }
 }
 let shKey = '';
 function shadow() {
@@ -377,7 +406,7 @@ const key = {}, ctl = { yaw: 0, pitch: 0, fly: true, vy: 0, v: new V3(), jx: 0, 
 const ORTE = [['Übersicht vom See', 2683395, 1246560, 2683400, 1247300, 95], ['Bahnhofplatz', 2683222, 1247928, 2683185, 1248010], ['Bahnhofstrasse', 2683140, 1247560, 2683080, 1247250], ['Paradeplatz', 2683105, 1247085, 2683160, 1247180], ['Lindenhof', 2683268, 1247505, 2683480, 1247420], ['Münsterhof', 2683225, 1247150, 2683290, 1247140], ['Rathausbrücke', 2683370, 1247362, 2683440, 1247190], ['Limmatquai', 2683415, 1247214, 2683413, 1247262], ['Grossmünster', 2683398, 1247128, 2683476, 1247184], ['Niederdorf', 2683478, 1247620, 2683500, 1247500], ['Polyterrasse', 2683712, 1247700, 2683300, 1247400], ['Sechseläutenplatz', 2683640, 1246780, 2683720, 1246640], ['Bürkliplatz', 2683310, 1246795, 2683500, 1246300], ['Flug über die Altstadt', 2683180, 1247750, 2683450, 1247150, 110]];
 function face(x, z) { ctl.yaw = Math.atan2(-(x - cam.position.x), -(z - cam.position.z)); }
 function goto(x, z, alt, tx, tz) {
-  if (!alt) { let b = null; for (let r = 0; r < 60 && !b; r += 1) for (let a = 0; a < 6.28; a += .4) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (free(X, Z)) { b = [X, Z]; break; } } if (!b) return; cam.position.set(b[0], groundAt(...b) + 1.7, b[1]); mode(false); ctl.pitch = .05; }
+  if (!alt) { let b = null; for (let r = 0; r < 60 && !b; r += 1) for (let a = 0; a < 6.28; a += .4) { const X = x + Math.cos(a) * r, Z = z + Math.sin(a) * r; if (free(X, Z) && !(volk?.D.auto || []).some(q => Math.abs(q[0] - X) < 7 && Math.abs(q[2] - Z) < 7) && !(volk?.D.fahrt || []).some(l => { for (let i = 0; i + 5 < l.length; i += 3) { const ux = l[i + 3] - l[i], uz = l[i + 5] - l[i + 2], t = Math.max(0, Math.min(1, ((X - l[i]) * ux + (Z - l[i + 2]) * uz) / (ux * ux + uz * uz || 1))); if (Math.hypot(l[i] + ux * t - X, l[i + 2] + uz * t - Z) < 2.6) return true; } })) { b = [X, Z]; break; } } if (!b) return; cam.position.set(b[0], groundAt(...b) + 1.7, b[1]); mode(false); ctl.pitch = .05; }
   else { cam.position.set(x, alt + 8, z); mode(true); ctl.pitch = -.22; }
   if (tx !== undefined) face(tx, tz);
   if (!alt && tx !== undefined) { const p = cam.position, y0 = ctl.yaw; let best = -1e9; for (let a = -1.4; a <= 1.4; a += .1) { const s = -Math.sin(y0 + a), c = -Math.cos(y0 + a); let d = 1; while (d < 90 && !blocked(p.x + s * d, p.z + c * d)) d += 1; const q = Math.min(d, 60) - Math.abs(a) * 26; if (q > best) { best = q; ctl.yaw = y0 + a; } } } ctl.v.set(0, 0, 0); ctl.vy = 0; ctl.idle = false; shKey = '';
@@ -443,10 +472,11 @@ function frame(now) {
   requestAnimationFrame(frame); if (window.__hold) return; const raw = (now - last) / 1000; last = now; const dt = Math.min(.05, raw || .016); T += dt; step(dt);
   if (++fr > 60 && raw < .5) { slow = slow * .95 + raw * .05; if (slow > .030 && (pr > .7 || bild.stufe)) { if (pr < 1.05 && bild.stufe) bild.stufe--; else pr *= .88; renderer.setPixelRatio(pr); size(); slow = .018; fr = 0; } }
 }
-function step(dt) { U.uTime.value = T; move(dt, T); moveTrams(T); volk?.step(dt, T, cam); gruen?.step(cam.position); shadow(); if ((step.n = (step.n | 0) + 1) % 12 === 1) { stream(); where(); } if (step.n % 2) drawMini(); { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); bild.size(b.x, b.y); } bild.render(U.uNight.value); }
-window.__zh = { volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
+function step(dt) { U.uTime.value = T; if (!window.__hold) weltSchritt(dt); move(dt, T); moveTrams(T); volk?.step(dt, T, cam); gruen?.step(cam.position); shadow(); nass?.step(cam, hemi); if (!window.__hold) ton?.step(dt); if ((step.n = (step.n | 0) + 1) % 12 === 1) { stream(); where(); } if (step.n % 2) drawMini(); { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); bild.size(b.x, b.y); } bild.render(U.uNight.value); }
+window.__zh = { get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
 build().then(async () => { try { await document.fonts.load('700 26px "Archivo Narrow"'); } catch { }
   const reise = o => { menu.begonnen = true; goto(...en(o[1], o[2]), o[5] || 0, ...en(o[3], o[4])); };
   ctl.menu = true; cam.fov = 68; cam.updateProjectionMatrix(); cam.position.set(BLICK.x, BLICK.y, BLICK.z); face(BLICK.zx, BLICK.zz); ctl.pitch = BLICK.neigung; setTime(BLICK.zeit); step(.01); ladung(1);
-  menu = { begonnen: false }; menu = Object.assign(menu, menue({ ctl, setTime, reise, beginn: () => reise(ORTE[7]), orte: ORTE, mobil: mobile, tempo })); ready = window.__ready = true; requestAnimationFrame(frame);
+  ton = klang({ cam, U, welt, ctl, groundAt, blocked, wiese: C.wiese, trams: () => TA, volk: () => volk, brunnen: C.fountain, baeume: arr(Float32Array, C.trees) }); addEventListener('pointerdown', () => ton.start(), { once: true }); addEventListener('keydown', () => ton.start(), { once: true });
+  menu = { begonnen: false }; menu = Object.assign(menu, menue({ laut: ton.laut, ctl, welt, setTime: h => { welt.h = Math.floor(welt.h / 24) * 24 + h; setTime(h % 24); }, reise, beginn: () => reise(ORTE[7]), orte: ORTE, mobil: mobile, tempo })); ready = window.__ready = true; requestAnimationFrame(frame);
 }).catch(e => { console.error(e); $('ltxt').textContent = 'Das Spiel konnte nicht geladen werden (' + e.message + '). Bitte lade die Seite neu.'; });

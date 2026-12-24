@@ -34,6 +34,7 @@ button:hover{background:#1d3550}button:focus-visible,input:focus-visible,a:focus
 .orte button{background:none;text-align:left;padding:11px 0;border-radius:0;border-top:1px solid #ffffff30;font-size:20px;line-height:1.2}.orte button:hover,.orte button:focus{color:var(--licht)}.orte small{display:block;font-weight:500;font-size:15px;color:#ffffffb8;margin-top:3px}
 .tasten{display:grid;grid-template-columns:auto 1fr;gap:10px 26px;margin:0;align-items:baseline}.tasten dt{font-weight:700;color:var(--licht)}.tasten dd{margin:0}
 .regler{display:grid;grid-template-columns:minmax(0,1fr) 62px;gap:0 16px;align-items:center;margin-bottom:20px;max-width:520px}.regler label{grid-column:1/-1;font-weight:700}.regler input{width:100%;height:44px;accent-color:var(--rot);margin:0}.regler output{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.wahl{border:0;margin:0 0 22px;padding:0;display:flex;flex-wrap:wrap;gap:8px;max-width:520px}.wahl legend{font-weight:700;padding:0;margin-bottom:8px}.wahl button{flex:1 1 auto;background:#ffffff1f}.wahl button[aria-pressed=true]{background:var(--licht);color:#0b1a2b}
 /* Im Spiel */
 #hud{transition:opacity .5s}.laedt #hud,.menu #hud{opacity:0;visibility:hidden}
 .h{position:fixed;text-shadow:0 1px 3px #000a;pointer-events:none}

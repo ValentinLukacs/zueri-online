@@ -1,6 +1,7 @@
 // Figuren: 18 Personen in drei Genauigkeitsstufen, ein gemeinsamer Werkstoff, Bewegung aus einer Textur mit Knochenmatrizen.
 // Daten: data/menschen.txt und data/menschen.webp aus bau/menschen.py und bau/bewegung.py
 import * as THREE from 'three';
+import { GLSL_LICHT } from './licht.js';
 const STUFE = [11, 38];                 // bis hier volle, dann mittlere, danach grobe Figur (Meter)
 const FERN = [0, 1, 2, 4, 6, 14];       // grobe Stufe nur aus wenigen Grundfiguren, spart Zeichenaufrufe
 
@@ -36,13 +37,14 @@ function werkstoff(U, bild, kn, nb) {
     s.vertexShader = s.vertexShader.replace('#include <common>', kopf).replace('#include <begin_vertex>', `${tiefe ? 'stelle();' : ''} vec3 transformed=(skM*vec4(position,1.)).xyz; vTl=teil; vTon=teil==1.?tA:teil==2.?tB:teil==3.?tC:teil==4.?tD:teil==6.?tC:vec3(1.);`);
     if (!tiefe) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'stelle(); vec3 objectNormal=mat3(skM)*normal;'); };
   const m = new THREE.MeshStandardMaterial({ map: bild, roughness: .85, alphaTest: .42, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { patch(s, false); s.uniforms.uNight = U.uNight;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vTl;uniform float uNight;')
+  m.onBeforeCompile = s => { patch(s, false); s.uniforms.uNight = U.uNight; s.uniforms.tLicht = U.tLicht;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl;').replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vTl;uniform float uNight;varying vec3 vWl;' + GLSL_LICHT)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float tl=floor(vTl+.5); vec3 haut_=vec3(0.);
         if(tl==1.||tl==2.||tl==4.||tl==6.)diffuseColor.rgb*=vTon*1.5; else if(tl==3.){diffuseColor.rgb*=vec3(.94,.90,.88);} else if(tl==7.)diffuseColor.rgb=vec3(.012,.014,.018); else if(tl==8.||tl==9.)diffuseColor.rgb*=.035; else if(tl==10.)diffuseColor.rgb*=1.1;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=tl==3.?.58:tl==4.?.52:tl==5.?.08:tl==7.?.10:tl==9.?.15:tl==8.?.45:roughness;')
-      .replace('#include <emissivemap_fragment>', `float rand_=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); if(tl==3.)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,.55,.40)*(.05+.10*rand_)*(1.-.8*uNight); if(tl==9.&&!gl_FrontFacing)totalEmissiveRadiance+=vec3(0.);`); };
+      .replace('#include <emissivemap_fragment>', `float rand_=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); if(tl==3.)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,.55,.40)*(.05+.10*rand_)*(1.-.8*uNight); totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;`); };
   m.customProgramCacheKey = () => 'mensch';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = s => patch(s, true); d.customProgramCacheKey = () => 'menschT'; return [m, d];
 }

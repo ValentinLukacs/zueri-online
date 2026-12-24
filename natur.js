@@ -1,6 +1,7 @@
 // Bäume, Hecken, Büsche, Wiesen, Schilf und Enten. Daten: bau/baeume.py, bau/blaetter.py, scripts/natur.py
 import * as THREE from 'three';
 import { BAUM, WIESE } from './stil.js';
+import { GLSL_LICHT } from './licht.js';
 const RA = `float hn(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vnn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hn(i),hn(i+vec2(1,0)),f.x),mix(hn(i+vec2(0,1)),hn(i+vec2(1,1)),f.x),f.y);}`;
 // Licht, das durch Blätter scheint: gegen die Sonne leuchten sie, im Schatten bleiben sie dunkel
 const DURCH = `varying vec3 vViewPosition;
@@ -20,19 +21,19 @@ export async function natur({ scene, U, buf, daten, baeume, farbe, normale, wies
   const geo = K.teile.map(t => { const g = new THREE.BufferGeometry(), s = roh(Int16Array, t.p, t.v * 4), p = new Float32Array(t.v * 3); for (let i = 0; i < t.v; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = s[i * 4 + k] / 12000; const n4 = roh(Int8Array, t.N, t.v * 4), n = new Int8Array(t.v * 3); for (let i = 0; i < t.v; i++) for (let k = 0; k < 3; k++) n[i * 3 + k] = n4[i * 4 + k];
     g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(roh(Uint16Array, t.u, t.v * 2), 2, true)); g.setAttribute('aC', new THREE.BufferAttribute(roh(Uint8Array, t.c, t.v * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(roh(Uint16Array, t.x, t.i)), 1)); return g; });
   const nA = K.arten.length, T = buf, nT = T.length / 6, N = nT + D.hecke.length + D.busch.length;
-  const pars = '#include <common>\nattribute vec4 aC;uniform float uTime;varying vec4 vA;varying vec3 vO;';
+  const pars = '#include <common>\nattribute vec4 aC;uniform float uTime;varying vec4 vA;varying vec3 vO,vWl;';
   const mat = new THREE.MeshLambertMaterial({ map: farbe, alphaTest: .38, side: THREE.DoubleSide }); mat.alphaToCoverage = !mobil;
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, U, { tNo: { value: normale } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', pars).replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=aC;vO=position*vec3(9.,30.,9.);' + WIND);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNo;varying vec3 vO;uniform float uNight;' + RA).replace('#include <lights_lambert_pars_fragment>', DURCH)
+    s.vertexShader = s.vertexShader.replace('#include <common>', pars).replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=aC;vO=position*vec3(9.,30.,9.);' + WIND).replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*batchingMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNo;varying vec3 vO,vWl;uniform float uNight,uNass;' + GLSL_LICHT + RA).replace('#include <lights_lambert_pars_fragment>', DURCH)
       .replace('#include <map_fragment>', `float holz=step(.5,vA.y);
         if(holz<.5){ vec4 s=texture2D(map,vMapUv); float lo=log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*2048.+.001); s.a*=1.+clamp(lo,0.,5.)*.22; diffuseColor=vec4(s.rgb*diffuseColor.rgb,s.a); }
         else{ float art=floor(vA.w*12.75+.5),r=vnn(vec2(atan(vO.x,vO.z)*5.,vO.y*.8))*.6+vnn(vec2(atan(vO.x,vO.z)*17.,vO.y*2.6))*.4; vec3 b=mix(vec3(.105,.082,.064),vec3(.27,.225,.18),r);
           if(art>1.5&&art<2.5){ float f=vnn(vO.xy*vec2(.9,1.4)+vO.z*.9+3.),g=vnn(vO.zy*vec2(1.7,2.1)+vO.x); b=mix(vec3(.20,.19,.125),vec3(.36,.345,.25),smoothstep(.42,.55,f)); b=mix(b,vec3(.12,.115,.08),smoothstep(.60,.72,g)); }
           if(art>5.5&&art<6.5)b*=vec3(1.25,.95,.88); diffuseColor=vec4(b,1.); }`)
-      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.rgb*=mix(.30+.70*vA.x,.55+.45*vA.x,holz);')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.rgb*=mix(.30+.70*vA.x,.55+.45*vA.x,holz)*(1.-.18*uNass);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.35,.5,.15)))*vec3(.80,.90,1.15),uNight*.62);')
       .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);if(vA.y<.5){vec3 q=texture2D(tNo,vMapUv).xyz*2.-1.;normal=normalize(normal+vec3(q.xy*.75,0.));}vec3 nonPerturbedNormal=normal;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(.9,.55,.25)*uNight*.05*(1.-smoothstep(4.,16.,vO.y));'); };
+      .replace('#include <emissivemap_fragment>', '{ vec3 k=lichtBei(vWl,vec3(0.),0.); float bo=texture2D(tLicht,vec2((vWl.x+768.)/1536.,(1024.-vWl.z)/2048.)).b*63.75; totalEmissiveRadiance+=diffuseColor.rgb*k*uNight*.75*(1.-smoothstep(4.,15.,vWl.y-bo)); }'); };
   const tief = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: farbe, alphaTest: .38, side: THREE.DoubleSide }); 
   let nv = 0, ni = 0; for (const g of geo) { nv += g.attributes.position.count; ni += g.index.count; }
   const B = new THREE.BatchedMesh(N, nv, ni, mat); B.customDepthMaterial = tief; B.castShadow = B.receiveShadow = true; B.sortObjects = false; B.frustumCulled = false; const gid = geo.map(g => B.addGeometry(g));
@@ -63,7 +64,7 @@ export async function natur({ scene, U, buf, daten, baeume, farbe, normale, wies
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return g; })();
   const sm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); sm.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 o=instanceMatrix[3].xyz;transformed.xz+=vec2(sin(uTime*1.2+o.x*.5+position.x*2.),cos(uTime*1.05+o.z*.4))*.035*position.y*position.y;}'); };
   const SCH = new THREE.InstancedMesh(rohr, sm, 420); SCH.count = 0; SCH.frustumCulled = false; SCH.castShadow = SCH.receiveShadow = true; scene.add(SCH);
-  const alt = new THREE.Vector3(1e9, 0, 0), altG = new THREE.Vector3(1e9, 0, 0), R0 = mobil ? 13 : 18, R1 = mobil ? 46 : 54; let stand = [0, 0];
+  const alt = new THREE.Vector3(1e9, 0, 0), altG = new THREE.Vector3(1e9, 0, 0), R0 = mobil ? 13 : 16, R1 = mobil ? 46 : 50; let stand = [0, 0];
   return { D, step(p) {
     if (alt.distanceTo(p) > 2.5) { alt.copy(p); stand = [0, 0]; for (let i = 0; i < N; i++) { const d = Math.hypot(pos[i * 3] - p.x, pos[i * 3 + 1] + 3 - p.y, pos[i * 3 + 2] - p.z), f = typ[i] < nA ? 1 : .5, l = d < R0 * f ? 0 : d < R1 * f ? 1 : 2; if (l < 2) stand[l]++; if (l !== lod[i]) { lod[i] = l; B.setGeometryIdAt(i, gid[typ[i] * 3 + l]); } if (typ[i] >= nA) B.setVisibleAt(i, d < (mobil ? 70 : 160)); }
       let n = 0; for (const q of D.schilf) if (n < 420 && Math.hypot(q[0] - p.x, q[2] - p.z) < 150) SCH.setMatrixAt(n++, M.compose(P.set(q[0], q[1], q[2]), Q.setFromAxisAngle(Y, q[3]), S.set(q[4], q[4], q[4]))); SCH.count = n; SCH.visible = n > 0; SCH.instanceMatrix.needsUpdate = true; }
