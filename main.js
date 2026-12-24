@@ -10,6 +10,9 @@ import { lichtkarte, seilleuchten, quailampen, lichtpunkte } from './licht.js';
 import { klang } from './klang.js';
 import { regen, GLSL_RINGE } from './regen.js';
 import { menue, ladung, BLICK } from './start.js';
+import { figur } from './figur.js';
+import { flur, TUER_GLSL } from './flur.js';
+import { eingaben } from './eingaben.js';
 import { facadeVertexPars, facadeNormal, facadeFragPars } from './facade.js';
 
 const $ = id => document.getElementById(id);
@@ -54,7 +57,7 @@ scene.fog = new THREE.FogExp2(0xb8c8d8, .00016);
 const sun = new THREE.DirectionalLight(0xffffff, 3); sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .25;
 const hemi = new THREE.HemisphereLight(0xcfe0ff, 0x6b6255, 1); scene.add(sun, sun.target, hemi);
 const sky = new Sky(); sky.scale.setScalar(15000); sky.material.uniforms.turbidity.value = 3.2; sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient.value = .004; sky.material.uniforms.mieDirectionalG.value = .8; scene.add(sky);
-const U = { uNight: { value: 0 }, uTime: { value: 0 }, uNass: { value: 0 }, uRegen: { value: 0 }, uMorgen: { value: 0 }, tLicht: { value: null } };
+const U = { uNight: { value: 0 }, uTime: { value: 0 }, uNass: { value: 0 }, uRegen: { value: 0 }, uMorgen: { value: 0 }, tLicht: { value: null }, uTor: { value: new THREE.Vector4() }, uTorB: { value: new THREE.Vector4() }, uSicht: { value: new THREE.Vector4() } };
 sky.material.uniforms.uNight = U.uNight;
 for (const k of ['uTime', 'uRegen', 'uMorgen']) sky.material.uniforms[k] = U[k];
 sky.material.fragmentShader = 'uniform float uNight,uTime,uRegen,uMorgen;\n' + `float sh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -116,8 +119,8 @@ function wallMaterial(tRuns) {
     Object.assign(s.uniforms, U, { tRuns: { value: tRuns } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + facadeVertexPars).replace('#include <beginnormal_vertex>', facadeNormal)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + facadeFragPars)
-      .replace('#include <map_fragment>', 'facade();diffuseColor.rgb=fC;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + facadeFragPars + TUER_GLSL)
+      .replace('#include <map_fragment>', 'offneTuere(vW);facade();diffuseColor.rgb=fC;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=fR;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=fE*1.0+fC*uNight*(vec3(1.,.66,.38)*.095+1.1*lichtBei(vW,vec3(cos(vR1.z),0.,-sin(vR1.z)),1.));');
   };
@@ -187,9 +190,9 @@ async function kernLaden() {
   } catch (e) { console.error('Spielkern nicht verfügbar, einfache Bewegung aktiv:', e.message); }
 }
 function gehe(dt, w, tasten) { // feste Schritte von 1/60 s, dazwischen wird das Bild interpoliert
-  const { k } = kern, f = new Float32Array(k.memory.buffer, kern.figur, 6), p = cam.position; if (!p.equals(kern.letzt)) { f.set([p.x, p.y - 1.7, p.z, 0, 0, 0]); kern.vor.set(f.subarray(0, 3)); kern.rest = 0; }
-  const x = Math.round(w.x * 127), z = Math.round(w.z * 127); kern.rest += dt; while (kern.rest >= 1 / 60) { kern.vor.set(f.subarray(0, 3)); k.kern_schritt(kern.karte, kern.figur, x, z, tasten); kern.rest -= 1 / 60; }
-  const a = kern.rest * 60, v = kern.vor; p.set(v[0] + (f[0] - v[0]) * a, v[1] + (f[1] - v[1]) * a + 1.7, v[2] + (f[2] - v[2]) * a); kern.letzt.copy(p); ctl.v.set(f[3], 0, f[5]);
+  const { k } = kern, f = new Float32Array(k.memory.buffer, kern.figur, 6), p = pos; if (!p.equals(kern.letzt)) { f.set([p.x, p.y - 1.7, p.z, 0, 0, 0]); kern.vor.set(f.subarray(0, 3)); kern.rest = 0; }
+  const x = Math.round(w.x * 127), z = Math.round(w.z * 127); kern.rest += dt; while (kern.rest >= 1 / 60) { kern.vor.set(f.subarray(0, 3)); k.kern_schritt(kern.karte, kern.figur, x, z, tasten); tuer?.halte(f); kern.rest -= 1 / 60; }
+  const a = kern.rest * 60, v = kern.vor; p.set(v[0] + (f[0] - v[0]) * a, v[1] + (f[1] - v[1]) * a + 1.7, v[2] + (f[2] - v[2]) * a); kern.letzt.copy(p); ctl.v.set(f[3], 0, f[5]); ctl.vy = f[4] > .5 || f[1] - (tuer?.boden(f[0], f[2]) ?? groundAt(f[0], f[2]) ?? f[1]) > .12 ? f[4] : 0;
 }
 let gassenNr = [], gruen, nass, ton;
 async function build() {
@@ -383,7 +386,7 @@ let shKey = '';
 function shadow() {
   const alt = Math.max(0, cam.position.y - (groundAt(cam.position.x, cam.position.z) ?? 6)), R = alt < 12 ? 95 : Math.min(620, 110 + alt * 2.2), f = new V3(); cam.getWorldDirection(f); f.y = 0; f.normalize().multiplyScalar(R * .62);
   const tx = R * 2 / sun.shadow.mapSize.x * 40, x = Math.round((cam.position.x + f.x) / tx) * tx, z = Math.round((cam.position.z + f.z) / tx) * tx, k = [x, z, Math.round(R / 25)] + '';
-  const moving = trams && ++shadow.n % 6 === 0 && alt < 60; if (k === shKey && !moving) return; shKey = k; sun.target.position.set(x, 8, z); sun.position.copy(sun.target.position).addScaledVector(setTime.dir, 900);
+  const moving = trams && alt < 60 && ++shadow.n % (mobile ? 5 : bild.stufe && lauf.lengthSq() > 1 ? 2 : 4) === 0; if (k === shKey && !moving) return; shKey = k; sun.target.position.set(x, 8, z); sun.position.copy(sun.target.position).addScaledVector(setTime.dir, 900);
   const c = sun.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.near = 200; c.far = 1500; c.updateProjectionMatrix(); sun.shadow.normalBias = R / 1500; renderer.shadowMap.needsUpdate = true;
 }
 shadow.n = 0;
@@ -402,6 +405,25 @@ stream.busy = 0;
 const nah = (x, y) => tex(`data/nah/${x}_${y}.webp`);
 
 // ---------- Steuerung ----------
+// pos: Augen der eigenen Figur. Die Kamera folgt ihr (figur.js); wird cam.position von aussen gesetzt, springt die Figur dorthin.
+const pos = new V3(), camAlt = new V3(1e9, 0, 0), fuesse = new V3(), vorher = new V3(), lauf = new V3(); let fig = null, tuer = null, vorTuer = null, anprobe = null, druck = 1;
+function folgen(dt, ziel) {
+  lauf.copy(pos).sub(vorher).divideScalar(Math.max(dt, .001)); if (lauf.length() > 12) lauf.set(0, 0, 0); vorher.copy(pos); fuesse.copy(pos); fuesse.y -= 1.7; { const h = tuer?.boden(pos.x, pos.z); if (h != null && fuesse.y < h + .12) fuesse.y = h; } if (!fig) { cam.position.copy(pos); cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); camAlt.copy(pos); return; }
+  fig.ablauf(dt, fuesse, lauf, ctl.vy, ziel); ctl.schritte = fig.s.tritte; fig.s.sichtbar = true; const fov = fig.kamera(dt, cam, pos, ctl.yaw, ctl.pitch); if (Math.abs(fov - cam.fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse; U.uSicht.value.set(fuesse.x, fuesse.y + 1.05, fuesse.z, fig.s.ego ? 0 : 1);
+}
+const inHaltung = () => ctl.yaw + Math.PI / 2;
+/** Vorschau im Menü: Kamera steht vor der Figur, daneben liegt das Blatt mit der Auswahl */
+function anproben(an) {
+  if (!an) { if (anprobe) { anprobe = null; cam.fov = menu.begonnen ? 62 : 68; cam.updateProjectionMatrix(); shKey = ''; } return; }
+  if (!menu.begonnen || ctl.fly) { const o = ORTE[7], y = ctl.yaw; goto(...en(o[1], o[2]), 0, ...en(o[3], o[4])); pos.copy(cam.position); camAlt.copy(cam.position); fig.neu(inHaltung()); if (menu.begonnen) ctl.yaw = y; }
+  let b = -1, a0 = fig.s.a; for (let i = 0; i < 16; i++) { const a = fig.s.a + i * .3927, c = Math.cos(a), s = -Math.sin(a); let d = .6; while (d < 11 && !blocked(pos.x + c * d, pos.z + s * d) && groundAt(pos.x + c * d, pos.z + s * d) !== null) d += .3; const q = Math.min(d, innerHeight > innerWidth ? 9.5 : 6) * 3 - Math.min(i, 16 - i) * .2; if (q > b) { b = q; a0 = a; } }
+  anprobe = { a: a0, dreh: 0 };
+}
+function anprobeBild(dt) {
+  const hoch = innerWidth < 760 && innerHeight > innerWidth, h = fig.gross(), d = h * (hoch ? 5.3 : 3.05), c = Math.cos(anprobe.a), s = -Math.sin(anprobe.a), fov = 26, th = Math.tan(fov * Math.PI / 360); fuesse.copy(pos); fuesse.y = groundAt(pos.x, pos.z) ?? pos.y - 1.7; vorher.copy(pos);
+  fig.ablauf(dt, fuesse, lauf.set(0, 0, 0), 0, anprobe.a + anprobe.dreh); fig.s.sichtbar = true; cam.position.set(pos.x + c * d, fuesse.y + 1.25, pos.z + s * d); const blatt = Math.min(560, innerWidth) / innerWidth;
+  cam.rotation.set(-Math.atan((1.25 - h * .5) / d) - (hoch ? Math.atan(th * .52) : 0), Math.atan2(c, s) + (hoch ? 0 : Math.atan(blatt * th * cam.aspect)), 0, 'YXZ'); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse;
+}
 const key = {}, ctl = { yaw: 0, pitch: 0, fly: true, vy: 0, v: new V3(), jx: 0, jy: 0, idle: true, bob: 0 };
 const ORTE = [['Übersicht vom See', 2683395, 1246560, 2683400, 1247300, 95], ['Bahnhofplatz', 2683222, 1247928, 2683185, 1248010], ['Bahnhofstrasse', 2683140, 1247560, 2683080, 1247250], ['Paradeplatz', 2683105, 1247085, 2683160, 1247180], ['Lindenhof', 2683268, 1247505, 2683480, 1247420], ['Münsterhof', 2683225, 1247150, 2683290, 1247140], ['Rathausbrücke', 2683370, 1247362, 2683440, 1247190], ['Limmatquai', 2683415, 1247214, 2683413, 1247262], ['Grossmünster', 2683398, 1247128, 2683476, 1247184], ['Niederdorf', 2683478, 1247620, 2683500, 1247500], ['Polyterrasse', 2683712, 1247700, 2683300, 1247400], ['Sechseläutenplatz', 2683640, 1246780, 2683720, 1246640], ['Bürkliplatz', 2683310, 1246795, 2683500, 1246300], ['Flug über die Altstadt', 2683180, 1247750, 2683450, 1247150, 110]];
 function face(x, z) { ctl.yaw = Math.atan2(-(x - cam.position.x), -(z - cam.position.z)); }
@@ -411,11 +433,22 @@ function goto(x, z, alt, tx, tz) {
   if (tx !== undefined) face(tx, tz);
   if (!alt && tx !== undefined) { const p = cam.position, y0 = ctl.yaw; let best = -1e9; for (let a = -1.4; a <= 1.4; a += .1) { const s = -Math.sin(y0 + a), c = -Math.cos(y0 + a); let d = 1; while (d < 90 && !blocked(p.x + s * d, p.z + c * d)) d += 1; const q = Math.min(d, 60) - Math.abs(a) * 26; if (q > best) { best = q; ctl.yaw = y0 + a; } } } ctl.v.set(0, 0, 0); ctl.vy = 0; ctl.idle = false; shKey = '';
 }
-function mode(fly) { ctl.fly = fly; $('modus').textContent = fly ? 'Landen' : 'Drohne'; cam.fov = fly ? 58 : 70; cam.updateProjectionMatrix(); hint(fly ? '<b>W A S D</b> fliegen, <b>Leertaste / C</b> hoch und runter, <b>Umschalt</b> schneller, <b>Maus ziehen</b> umsehen, <b>F</b> landen, <b>M</b> Karte' : '<b>W A S D</b> gehen, <b>Umschalt</b> rennen, <b>Leertaste</b> springen, <b>Klick</b> fängt die Maus, <b>F</b> Drohne, <b>M</b> Karte'); }
-let menu = null, ht; function hint(s) { const h = $('hilfe'); if (mobile) s = 'Links lenken, rechts wischen zum Umsehen'; h.innerHTML = s; h.style.opacity = 1; clearTimeout(ht); ht = setTimeout(() => h.style.opacity = 0, 9000); }
+function mode(fly) { ctl.fly = fly; $('modus').textContent = fly ? 'Landen' : 'Drohne'; cam.fov = fly ? 58 : fig && !fig.s.ego ? 62 : 70; cam.updateProjectionMatrix(); if (fly) camAlt.set(1e9, 0, 0); hint(fly ? '<b>W A S D</b> fliegen, <b>Leertaste / C</b> hoch und runter, <b>Umschalt</b> schneller, <b>Maus ziehen</b> umsehen, <b>F</b> landen, <b>M</b> Karte' : '<b>W A S D</b> gehen, <b>Umschalt</b> rennen, <b>Leertaste</b> springen, <b>E</b> Türe öffnen, <b>V</b> Ansicht, <b>Klick</b> fängt die Maus, <b>F</b> Drohne, <b>M</b> Karte'); }
+let menu = null, ht; function hint(s) { const h = $('hilfe'); if (mobile) s = 'Links lenken, ganz nach aussen rennt. Rechts wischen zum Umsehen'; h.innerHTML = s; h.style.opacity = 1; clearTimeout(ht); ht = setTimeout(() => h.style.opacity = 0, 9000); }
 function toggle() { if (ctl.fly) { const p = cam.position, y = ctl.yaw; goto(p.x, p.z, 0); ctl.yaw = y; } else { cam.position.y += 22; mode(true); } ctl.idle = false; }
-addEventListener('keydown', e => { if (e.target.matches('input,select') && e.code !== 'Escape') return; if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } key[e.code] = 1; ctl.idle = false; if (e.code === 'Space' && !e.target.matches('button')) e.preventDefault(); if (e.code === 'KeyF') toggle(); if (e.code === 'KeyM') big(); if (e.code === 'Escape') { if ($('gross').classList.contains('an')) $('gross').classList.remove('an'); else menu?.auf(); } });
+addEventListener('keydown', e => { if (e.target.matches('input,select') && e.code !== 'Escape') return; if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } key[e.code] = 1; ctl.idle = false; if (e.code === 'Space' && !e.target.matches('button')) e.preventDefault(); if (e.code === 'KeyF') toggle(); if (e.code === 'KeyM') big(); if (e.code === 'KeyV') ansicht(); if (e.code === 'KeyE' && !ctl.fly) tun(); if (e.code === 'Escape') { if ($('gross').classList.contains('an')) $('gross').classList.remove('an'); else menu?.auf(); } });
+function ansicht() { if (!fig || ctl.fly) return; fig.s.ego = !fig.s.ego; try { localStorage.setItem('ego', fig.s.ego ? 1 : ''); } catch { } }
+function tun() {
+  if (!vorTuer) return; const q = vorTuer.q, a = tuer.tun(q), n = Math.hypot(q[0] - pos.x, q[2] - pos.z) || 1; fig.greifen(); if (n > .2) fig.s.dahin = Math.atan2(-(q[2] - pos.z), q[0] - pos.x); if (a === 'zu') { q.abgeschlossen = 1; } tuerHinweis();
+}
+/** Hinweis vor einer Haustüre. Er liegt nur dann auf dem Bild, wenn man dort etwas tun kann */
+function tuerHinweis() {
+  const b = $('tun'), v = !ctl.fly && !ctl.menu && tuer ? tuer.nah(pos, { x: -Math.sin(ctl.yaw), z: -Math.cos(ctl.yaw) }) : null; vorTuer = v; if (!v) { b.hidden = true; return; }
+  const t = v.q.abgeschlossen ? 'Abgeschlossen' : v.was, k = hand.da ? 'X' : 'E'; if (b.dataset.t !== t + k) { b.dataset.t = t + k; b.innerHTML = `<kbd>${k}</kbd><span>${t}</span>`; } b.hidden = false;
+}
+$('tun').onclick = e => { tun(); e.currentTarget.blur(); };
 addEventListener('keyup', e => key[e.code] = 0); addEventListener('blur', () => { for (const k in key) key[k] = 0; });
+const hand = eingaben({ menue: () => menu, ctl, karte: () => big(), drohne: () => toggle() });
 const cv = $('c'); let drag = null, moved = 0;
 cv.addEventListener('pointerdown', e => { drag = [e.pointerId, e.clientX, e.clientY]; moved = 0; cv.setPointerCapture(e.pointerId); document.activeElement?.blur(); ctl.idle = false; });
 const tempo = { wert: 1 }; try { tempo.wert = +localStorage.getItem('tempo') || 1; } catch { }
@@ -423,22 +456,28 @@ const look = (dx, dy, k) => { k *= tempo.wert; ctl.yaw -= dx * k; ctl.pitch = Ma
 cv.addEventListener('pointermove', e => { if (document.pointerLockElement === cv) return look(e.movementX, e.movementY, .0022); if (!drag || drag[0] !== e.pointerId) return; const dx = e.clientX - drag[1], dy = e.clientY - drag[2]; moved += Math.abs(dx) + Math.abs(dy); look(dx, dy, mobile ? .0055 : .0038); drag[1] = e.clientX; drag[2] = e.clientY; });
 cv.addEventListener('pointerup', () => { if (drag && moved < 4 && !ctl.fly && !mobile) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch { } } drag = null; });
 cv.addEventListener('wheel', e => { e.preventDefault(); if (!ctl.fly) return; const d = new V3(); cam.getWorldDirection(d); cam.position.addScaledVector(d, -e.deltaY * .12); ctl.idle = false; }, { passive: false });
-{ const s = $('stick'), k = s.firstChild; let id = null; const mv = e => { const r = s.getBoundingClientRect(); let x = (e.clientX - r.left - 60) / 50, y = (e.clientY - r.top - 60) / 50; const l = Math.max(1, Math.hypot(x, y)); ctl.jx = x / l; ctl.jy = y / l; k.style.transform = `translate(${ctl.jx * 38}px,${ctl.jy * 38}px)`; }; s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); ctl.idle = false; mv(e); }; s.onpointermove = e => { if (id === e.pointerId) mv(e); }; s.onpointerup = s.onpointercancel = () => { id = null; ctl.jx = ctl.jy = 0; k.style.transform = ''; }; }
+{ const s = $('stick'), k = s.firstChild; let id = null; const mv = e => { const r = s.getBoundingClientRect(); let x = (e.clientX - r.left - 60) / 50, y = (e.clientY - r.top - 60) / 50; const l = Math.max(1, Math.hypot(x, y)); ctl.jx = x / l; ctl.jy = y / l; hand.rand = Math.hypot(x, y) > 1.12; k.style.transform = `translate(${ctl.jx * 38}px,${ctl.jy * 38}px)`; }; s.onpointerdown = e => { id = e.pointerId; s.setPointerCapture(id); ctl.idle = false; mv(e); }; s.onpointermove = e => { if (id === e.pointerId) mv(e); }; s.onpointerup = s.onpointercancel = () => { id = null; ctl.jx = ctl.jy = 0; hand.rand = false; k.style.transform = ''; }; }
 function move(dt, t) {
-  if (ctl.menu) { if (!menu?.begonnen) { const a = t * .05; cam.position.set(BLICK.x + Math.sin(a) * 1.6, BLICK.y + Math.sin(a * .7) * .35, BLICK.z + Math.sin(a) * 1.2); face(BLICK.zx, BLICK.zz); ctl.yaw += Math.sin(a * .8) * .018; ctl.pitch = BLICK.neigung; } cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); return; }
-  const f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) - ctl.jy, r = (key.KeyD ? 1 : 0) - (key.KeyA ? 1 : 0) + ctl.jx; ctl.yaw += ((key.ArrowLeft ? 1 : 0) - (key.ArrowRight ? 1 : 0)) * dt * 1.6;
-  const sh = key.ShiftLeft || key.ShiftRight, sn = Math.sin(ctl.yaw), cs = Math.cos(ctl.yaw), p = cam.position, w = new V3(-sn * f + cs * r, 0, -cs * f - sn * r); if (w.lengthSq() > 1) w.normalize();
+  if (!cam.position.equals(camAlt) && !ctl.fly) { pos.copy(cam.position); vorher.copy(pos); fig?.neu(inHaltung()); }
+  if (ctl.menu) { if (anprobe) return anprobeBild(dt); if (menu?.begonnen && !ctl.fly) { folgen(dt, null); return; } if (volk) { volk.ich.ort = null; if (fig) fig.s.sichtbar = false; } if (!menu?.begonnen) { const a = t * .05; cam.position.set(BLICK.x + Math.sin(a) * 1.6, BLICK.y + Math.sin(a * .7) * .35, BLICK.z + Math.sin(a) * 1.2); face(BLICK.zx, BLICK.zz); ctl.yaw += Math.sin(a * .8) * .018; ctl.pitch = BLICK.neigung; } cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); return; }
+  const pad = hand.lies(dt, look); if (pad.sicht) ansicht(); if (pad.tun && !ctl.fly) tun();
+  const f = (key.KeyW || key.ArrowUp ? 1 : 0) - (key.KeyS || key.ArrowDown ? 1 : 0) - ctl.jy - pad.y, r = (key.KeyD ? 1 : 0) - (key.KeyA ? 1 : 0) + ctl.jx + pad.x; ctl.yaw += ((key.ArrowLeft ? 1 : 0) - (key.ArrowRight ? 1 : 0)) * dt * 1.6;
+  const sh = key.ShiftLeft || key.ShiftRight || pad.renn || hand.rand, hops = key.Space || pad.hoch || hand.hops, sn = Math.sin(ctl.yaw), cs = Math.cos(ctl.yaw), p = ctl.fly ? cam.position : pos, w = new V3(-sn * f + cs * r, 0, -cs * f - sn * r); if (w.lengthSq() > 1) w.normalize();
   if (ctl.fly) {
-    const g = groundAt(p.x, p.z) ?? 6, sp = Math.max(14, Math.min(130, (p.y - g) * .75)) * (sh ? 3 : 1); w.y = (key.Space || key.KeyE ? 1 : 0) - (key.KeyC || key.KeyQ ? 1 : 0) + f * Math.sin(ctl.pitch); ctl.v.lerp(w.multiplyScalar(sp), 1 - Math.exp(-dt * 5)); p.addScaledVector(ctl.v, dt);
+    volk.ich.ort = null; if (fig) fig.s.sichtbar = false; const g = groundAt(p.x, p.z) ?? 6, sp = Math.max(14, Math.min(130, (p.y - g) * .75)) * (sh ? 3 : 1); w.y = (hops || key.KeyE ? 1 : 0) - (key.KeyC || key.KeyQ ? 1 : 0) + f * Math.sin(ctl.pitch); ctl.v.lerp(w.multiplyScalar(sp), 1 - Math.exp(-dt * 5)); p.addScaledVector(ctl.v, dt);
     p.y = Math.max(g + 1.8, Math.min(1500, p.y)); p.x = Math.max(-3500, Math.min(3500, p.x)); p.z = Math.max(-3800, Math.min(3800, p.z));
-  } else if (kern) gehe(dt, w, (sh ? 1 : 0) | (key.Space ? 2 : 0));
+  } else if (kern) {
+    // Wer herumsteht, wird nicht durchlaufen: sanft zur Seite
+    for (const q of volk?.fest || []) { const dx = p.x - q[1], dz = p.z - q[3], d = Math.hypot(dx, dz); if (d < .62 && d > .01 && Math.abs(p.y - 1.7 - q[2]) < 1) { const k = (.62 - d) * 3.2 / d; w.x += dx * k; w.z += dz * k; } } if (w.lengthSq() > 1) w.normalize();
+    gehe(dt, w, (sh ? 1 : 0) | (hops ? 2 : 0));
+  }
   else {
-    ctl.v.lerp(w.multiplyScalar(sh ? 7.5 : 2.6), 1 - Math.exp(-dt * 10)); const n = Math.max(1, Math.ceil(ctl.v.length() * dt / .2)), g0 = groundAt(p.x, p.z), R = .35;
+    ctl.v.lerp(w.multiplyScalar(sh ? 5.6 : 2.2), 1 - Math.exp(-dt * 10)); const n = Math.max(1, Math.ceil(ctl.v.length() * dt / .2)), g0 = groundAt(p.x, p.z), R = .35;
     const ok = (x, z) => { const g = groundAt(x, z); return g !== null && g - (p.y - 1.7) < .75 && !blocked(x + R, z) && !blocked(x - R, z) && !blocked(x, z + R) && !blocked(x, z - R); };
     for (let i = 0; i < n; i++) { const X = p.x + ctl.v.x * dt / n, Z = p.z + ctl.v.z * dt / n; if (ok(X, p.z)) p.x = X; if (ok(p.x, Z)) p.z = Z; }
-    const g = (groundAt(p.x, p.z) ?? g0 ?? 8) + 1.7; if (key.Space && p.y <= g + .02) ctl.vy = 4.6; ctl.vy -= 12 * dt; p.y += ctl.vy * dt; if (p.y <= g) { p.y += (g - p.y) * Math.min(1, dt * 14 + (g - p.y > .5 ? 1 : 0)); ctl.vy = Math.max(0, ctl.vy); } else if (ctl.vy < 0 && p.y - g < .35) { p.y = g; ctl.vy = 0; }
+    const g = (groundAt(p.x, p.z) ?? g0 ?? 8) + 1.7; if (hops && p.y <= g + .02) ctl.vy = 4.6; ctl.vy -= 12 * dt; p.y += ctl.vy * dt; if (p.y <= g) { p.y += (g - p.y) * Math.min(1, dt * 14 + (g - p.y > .5 ? 1 : 0)); ctl.vy = Math.max(0, ctl.vy); } else if (ctl.vy < 0 && p.y - g < .35) { p.y = g; ctl.vy = 0; }
   }
-  cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ');
+  if (ctl.fly) cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); else folgen(dt, fig?.s.ego ? inHaltung() : w.lengthSq() > .02 ? Math.atan2(-w.z, w.x) : null);
 }
 
 // ---------- Karte ----------
@@ -452,15 +491,15 @@ function mapBase() {
 }
 const mini = $('map').firstChild, mx = mini.getContext('2d');
 function drawMini() {
-  const p = cam.position, s = ctl.fly ? Math.max(.5, 1.6 - (p.y - 10) / 260) : 2.6; mx.setTransform(1, 0, 0, 1, 0, 0); mx.fillStyle = '#23272e'; mx.fillRect(0, 0, 528, 352); mx.translate(264, 230); mx.rotate(ctl.yaw); mx.scale(s, s); mx.translate(-p.x, -p.z); mx.drawImage(mc, -W / 2, -H / 2);
+  const p = ctl.fly ? cam.position : pos, s = ctl.fly ? Math.max(.5, 1.6 - (p.y - 10) / 260) : 2.6; mx.setTransform(1, 0, 0, 1, 0, 0); mx.fillStyle = '#23272e'; mx.fillRect(0, 0, 528, 352); mx.translate(264, 230); mx.rotate(ctl.yaw); mx.scale(s, s); mx.translate(-p.x, -p.z); mx.drawImage(mc, -W / 2, -H / 2);
   mx.fillStyle = '#ffd23c'; for (const o of ORTE) { if (o[5]) continue; const [x, z] = en(o[1], o[2]); mx.beginPath(); mx.arc(x, z, 7 / s, 0, 7); mx.fill(); }
   mx.setTransform(1, 0, 0, 1, 264, 230); mx.fillStyle = '#fff'; mx.strokeStyle = '#0a0d16'; mx.lineWidth = 4; mx.beginPath(); mx.moveTo(0, -20); mx.lineTo(14, 16); mx.lineTo(0, 8); mx.lineTo(-14, 16); mx.closePath(); mx.stroke(); mx.fill();
   const a = -Math.PI / 2 + ctl.yaw, nx = Math.max(24, Math.min(504, 264 + Math.cos(a) * 400)), ny = Math.max(24, Math.min(328, 230 + Math.sin(a) * 400)); mx.setTransform(1, 0, 0, 1, 0, 0); mx.font = '700 28px "Archivo Narrow",Arial'; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.strokeText('N', nx, ny); mx.fillText('N', nx, ny);
 }
-function big() { const g = $('gross'); g.classList.toggle('an'); if (!g.classList.contains('an')) return; document.exitPointerLock?.(); const c = g.firstChild; c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(mc, 0, 0); x.font = '700 30px "Archivo Narrow",Arial'; x.textAlign = 'center'; x.lineWidth = 7; x.strokeStyle = '#0a0f1e'; for (const o of ORTE) { if (o[5]) continue; const [a, b] = en(o[1], o[2]); x.fillStyle = '#ffd23c'; x.beginPath(); x.arc(a + W / 2, b + H / 2, 9, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeText(o[0], a + W / 2, b + H / 2 - 18); x.fillText(o[0], a + W / 2, b + H / 2 - 18); } x.fillStyle = '#ff4a3c'; x.beginPath(); x.arc(cam.position.x + W / 2, cam.position.z + H / 2, 13, 0, 7); x.fill(); }
+function big() { const g = $('gross'); g.classList.toggle('an'); if (!g.classList.contains('an')) return; document.exitPointerLock?.(); const c = g.firstChild; c.width = W; c.height = H; const x = c.getContext('2d'); x.drawImage(mc, 0, 0); x.font = '700 30px "Archivo Narrow",Arial'; x.textAlign = 'center'; x.lineWidth = 7; x.strokeStyle = '#0a0f1e'; for (const o of ORTE) { if (o[5]) continue; const [a, b] = en(o[1], o[2]); x.fillStyle = '#ffd23c'; x.beginPath(); x.arc(a + W / 2, b + H / 2, 9, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeText(o[0], a + W / 2, b + H / 2 - 18); x.fillText(o[0], a + W / 2, b + H / 2 - 18); } x.fillStyle = '#ff4a3c'; x.beginPath(); x.arc((ctl.fly ? cam.position : pos).x + W / 2, (ctl.fly ? cam.position : pos).z + H / 2, 13, 0, 7); x.fill(); }
 $('map').onclick = big; $('gross').onclick = e => { const c = $('gross').firstChild; if (e.target === c) { const r = c.getBoundingClientRect(); goto((e.clientX - r.left) / r.width * W - W / 2, (e.clientY - r.top) / r.height * H - H / 2, 0); } $('gross').classList.remove('an'); };
 function where() {
-  const p = cam.position; let b = 26 * 26, n = ''; for (const r of C.roads) { if (!r[0] || /^Hilfsbrücke/.test(r[0])) continue; for (let i = 2; i + 3 < r.length; i += 2) { const dx = r[i + 2] - r[i], dz = r[i + 3] - r[i + 1], k = Math.max(0, Math.min(1, ((p.x - r[i]) * dx + (p.z - r[i + 1]) * dz) / (dx * dx + dz * dz || 1))), d = (r[i] + dx * k - p.x) ** 2 + (r[i + 1] + dz * k - p.z) ** 2; if (d < b) { b = d; n = r[0]; } } }
+  const p = ctl.fly ? cam.position : pos; let b = 26 * 26, n = ''; for (const r of C.roads) { if (!r[0] || /^Hilfsbrücke/.test(r[0])) continue; for (let i = 2; i + 3 < r.length; i += 2) { const dx = r[i + 2] - r[i], dz = r[i + 3] - r[i + 1], k = Math.max(0, Math.min(1, ((p.x - r[i]) * dx + (p.z - r[i + 1]) * dz) / (dx * dx + dz * dz || 1))), d = (r[i] + dx * k - p.x) ** 2 + (r[i + 1] + dz * k - p.z) ** 2; if (d < b) { b = d; n = r[0]; } } }
   $('str').textContent = p.y < 90 ? n : '';
 }
 
@@ -472,11 +511,13 @@ function frame(now) {
   requestAnimationFrame(frame); if (window.__hold) return; const raw = (now - last) / 1000; last = now; const dt = Math.min(.05, raw || .016); T += dt; step(dt);
   if (++fr > 60 && raw < .5) { slow = slow * .95 + raw * .05; if (slow > .030 && (pr > .7 || bild.stufe)) { if (pr < 1.05 && bild.stufe) bild.stufe--; else pr *= .88; renderer.setPixelRatio(pr); size(); slow = .018; fr = 0; } }
 }
-function step(dt) { U.uTime.value = T; if (!window.__hold) weltSchritt(dt); move(dt, T); moveTrams(T); volk?.step(dt, T, cam); gruen?.step(cam.position); shadow(); nass?.step(cam, hemi); if (!window.__hold) ton?.step(dt); if ((step.n = (step.n | 0) + 1) % 12 === 1) { stream(); where(); } if (step.n % 2) drawMini(); { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); bild.size(b.x, b.y); } bild.render(U.uNight.value); }
-window.__zh = { get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
+function step(dt) { U.uTime.value = T; U.uSicht.value.w = 0; if (!window.__hold) weltSchritt(dt); move(dt, T); moveTrams(T); tuer?.step(dt, pos, cam); volk?.step(dt, T, cam); gruen?.step(cam.position); shadow(); nass?.step(cam, hemi); if (!window.__hold) ton?.step(dt); if ((step.n = (step.n | 0) + 1) % 12 === 1) { stream(); where(); } if (step.n % 6 === 2) tuerHinweis(); if (step.n % 2) drawMini(); { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); bild.size(b.x, b.y); } bild.render(U.uNight.value); }
+window.__zh = { tuer: () => tuer, fig: () => fig, pos, hand, anproben, tun: () => tun(), key, get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
 build().then(async () => { try { await document.fonts.load('700 26px "Archivo Narrow"'); } catch { }
   const reise = o => { menu.begonnen = true; goto(...en(o[1], o[2]), o[5] || 0, ...en(o[3], o[4])); };
   ctl.menu = true; cam.fov = 68; cam.updateProjectionMatrix(); cam.position.set(BLICK.x, BLICK.y, BLICK.z); face(BLICK.zx, BLICK.zz); ctl.pitch = BLICK.neigung; setTime(BLICK.zeit); step(.01); ladung(1);
   ton = klang({ cam, U, welt, ctl, groundAt, blocked, wiese: C.wiese, trams: () => TA, volk: () => volk, brunnen: C.fountain, baeume: arr(Float32Array, C.trees) }); addEventListener('pointerdown', () => ton.start(), { once: true }); addEventListener('keydown', () => ton.start(), { once: true });
-  menu = { begonnen: false }; menu = Object.assign(menu, menue({ laut: ton.laut, ctl, welt, setTime: h => { welt.h = Math.floor(welt.h / 24) * 24 + h; setTime(h % 24); }, reise, beginn: () => reise(ORTE[7]), orte: ORTE, mobil: mobile, tempo })); ready = window.__ready = true; requestAnimationFrame(frame);
+  fig = figur({ volk, dicht: (x, z) => { const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i >= 0 && j >= 0 && i < W * 2 && j < H * 2 && (block[j * W * 2 + i] > 230 || !!tuer?.innen(x, z)); }, boden: (x, z) => tuer?.boden(x, z) ?? groundAt(x, z), eng: () => tuer?.eng(), U, scene, baeume: arr(Float32Array, C.trees) });
+  if (kern) tuer = flur({ scene, U, volk, groundAt, walk, block, W, Hh: H, setzeHoehe: (i, v) => kern.k.kern_setze_hoehe(kern.karte, i, v), setzeBlock: (i, v) => kern.k.kern_setze_block(kern.karte, i, v), ton: (n, q, spaet) => ton?.einmal(n, { x: q[0], y: q[1] + 1, z: q[2], ref: 3, g: .5, spaet, hall: .25 }) }); volk.ich.zeichne = fig.zeichne; try { fig.s.ego = !!localStorage.getItem('ego'); } catch { }
+  menu = { begonnen: false }; menu = Object.assign(menu, menue({ laut: ton.laut, ctl, welt, setTime: h => { welt.h = Math.floor(welt.h / 24) * 24 + h; setTime(h % 24); }, reise, beginn: () => reise(ORTE[7]), orte: ORTE, mobil: mobile, tempo, fig, anproben, drehen: d => { if (anprobe) anprobe.dreh += d; } })); ready = window.__ready = true; requestAnimationFrame(frame);
 }).catch(e => { console.error(e); $('ltxt').textContent = 'Das Spiel konnte nicht geladen werden (' + e.message + '). Bitte lade die Seite neu.'; });

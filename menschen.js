@@ -2,6 +2,7 @@
 // Daten: data/menschen.txt und data/menschen.webp aus bau/menschen.py und bau/bewegung.py
 import * as THREE from 'three';
 import { GLSL_LICHT } from './licht.js';
+import { FLUR_LICHT } from './flur.js';
 const STUFE = [11, 38];                 // bis hier volle, dann mittlere, danach grobe Figur (Meter)
 const FERN = [0, 1, 2, 4, 6, 14];       // grobe Stufe nur aus wenigen Grundfiguren, spart Zeichenaufrufe
 
@@ -37,14 +38,14 @@ function werkstoff(U, bild, kn, nb) {
     s.vertexShader = s.vertexShader.replace('#include <common>', kopf).replace('#include <begin_vertex>', `${tiefe ? 'stelle();' : ''} vec3 transformed=(skM*vec4(position,1.)).xyz; vTl=teil; vTon=teil==1.?tA:teil==2.?tB:teil==3.?tC:teil==4.?tD:teil==6.?tC:vec3(1.);`);
     if (!tiefe) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'stelle(); vec3 objectNormal=mat3(skM)*normal;'); };
   const m = new THREE.MeshStandardMaterial({ map: bild, roughness: .85, alphaTest: .42, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { patch(s, false); s.uniforms.uNight = U.uNight; s.uniforms.tLicht = U.tLicht;
+  m.onBeforeCompile = s => { patch(s, false); s.uniforms.uNight = U.uNight; s.uniforms.tLicht = U.tLicht; s.uniforms.uTor = U.uTor; s.uniforms.uTorB = U.uTorB;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl;').replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vTl;uniform float uNight;varying vec3 vWl;' + GLSL_LICHT)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vTl;uniform float uNight;varying vec3 vWl;uniform vec4 uTor,uTorB;' + GLSL_LICHT + FLUR_LICHT)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float tl=floor(vTl+.5); vec3 haut_=vec3(0.);
         if(tl==1.||tl==2.||tl==4.||tl==6.)diffuseColor.rgb*=vTon*1.5; else if(tl==3.){diffuseColor.rgb*=vec3(.94,.90,.88);} else if(tl==7.)diffuseColor.rgb=vec3(.012,.014,.018); else if(tl==8.||tl==9.)diffuseColor.rgb*=.035; else if(tl==10.)diffuseColor.rgb*=1.1;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=tl==3.?.58:tl==4.?.52:tl==5.?.08:tl==7.?.10:tl==9.?.15:tl==8.?.45:roughness;')
-      .replace('#include <emissivemap_fragment>', `float rand_=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); if(tl==3.)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,.55,.40)*(.05+.10*rand_)*(1.-.8*uNight); totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;`); };
+      .replace('#include <emissivemap_fragment>', `float rand_=pow(1.-saturate(dot(normalize(vViewPosition),normal)),3.); if(tl==3.)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,.55,.40)*(.05+.10*rand_)*(1.-.8*uNight); totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42+diffuseColor.rgb*flurLicht(vWl,normalize((vec4(normal,0.)*viewMatrix).xyz))*1.5;`); };
   m.customProgramCacheKey = () => 'mensch';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = s => patch(s, true); d.customProgramCacheKey = () => 'menschT'; return [m, d];
 }
@@ -55,7 +56,7 @@ export async function menschen({ scene, U, daten, bild, max = 60 }) {
   const mat = werkstoff(U, bild, kn, J.knochen.length), S = J.figuren.map((f, fi) => f.stufen.map((s, st) => { if (st === 2 && !FERN.includes(fi)) return null;
     const g = new THREE.InstancedBufferGeometry(), a = (T, o, k) => new T(A, o, s.n * k), p = a(Int16Array, s.v[0], 3), P = new Float32Array(p.length); for (let i = 0; i < p.length; i++) P[i] = p[i] * J.pos;
     const no = a(Int8Array, s.v[1], 3); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); const N4 = new Int8Array(s.n * 4); for (let i = 0; i < s.n; i++) for (let k = 0; k < 3; k++) N4[i * 4 + k] = no[i * 3 + k]; const ib = new THREE.InterleavedBuffer(N4, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true));
-    g.setAttribute('uv', new THREE.BufferAttribute(a(Uint16Array, s.v[2], 2), 2, true)); g.setAttribute('teil', new THREE.BufferAttribute(Float32Array.from(a(Uint8Array, s.v[3], 1)), 1)); g.setAttribute('knIx', new THREE.BufferAttribute(a(Uint8Array, s.v[4], 4), 4)); g.setAttribute('knGw', new THREE.BufferAttribute(a(Uint8Array, s.v[5], 4), 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(A, s.i, s.d), 1));
+    if (st === 0) f.teile = new Set(a(Uint8Array, s.v[3], 1)); g.setAttribute('uv', new THREE.BufferAttribute(a(Uint16Array, s.v[2], 2), 2, true)); g.setAttribute('teil', new THREE.BufferAttribute(Float32Array.from(a(Uint8Array, s.v[3], 1)), 1)); g.setAttribute('knIx', new THREE.BufferAttribute(a(Uint8Array, s.v[4], 4), 4)); g.setAttribute('knGw', new THREE.BufferAttribute(a(Uint8Array, s.v[5], 4), 4, true)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(A, s.i, s.d), 1));
     const m = st === 2 ? max * 6 : max, I = Object.fromEntries([['tA', 3], ['tB', 3], ['tC', 3], ['tD', 3], ['bew', 4]].map(([k, c]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(m * c), c); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); return [k, b]; }));
     const o = new THREE.InstancedMesh(g, mat[0], m); o.customDepthMaterial = mat[1]; o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = st < 2; o.receiveShadow = true; scene.add(o); return { o, I, n: 0, m }; }));
   const fernzu = J.figuren.map((f, i) => FERN.includes(i) ? i : FERN.reduce((b, k) => { const g = J.figuren[k], w = h => Math.abs(h.g - f.g) * 3 + Math.abs(h.hoehe - f.hoehe) * 4 + (h.kl.slice(0, 5) === f.kl.slice(0, 5) ? 0 : .5); return w(g) < w(J.figuren[b]) ? k : b; }, FERN[0]));

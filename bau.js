@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { GLSL_LICHT } from './licht.js';
+import { TUER_GLSL } from './flur.js';
 import { GLSL_NASS } from './regen.js';
 
 const RAUSCH = /* glsl */`
@@ -37,10 +38,10 @@ export function materialien(U, tex, licht) {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;' + (stadt === 'mauer' ? 'vM=vec2(dot(vW.xz,normalize(vec2(normal.z,-normal.x)+1e-5)),vW.y);' : stadt ? 'float wi=winkel*.15707963;vec2 en=vec2(vW.x+768.,1024.-vW.z);vM=vec2(-sin(wi)*en.x+cos(wi)*en.y,cos(wi)*en.x+sin(wi)*en.y);' : 'vM=uv;') + 'vNW=normal;');
       if (stadt) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float winkel;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS : '') + (art === 'turm' ? STRAHLER : ''));
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS + TUER_GLSL : '') + (art === 'turm' ? STRAHLER : ''));
       if (!kachel) return;
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`
-        vec2 kuv=vM/${kachel.toFixed(2)}; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
+        ${art === 'boden' ? 'offneTuere(vW);' : ''} vec2 kuv=vM/${kachel.toFixed(2)}; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
         ${kachel < 2 ? '' : 'vec3 kc2=texture2D(map,kuv*.37+.31).rgb; kc.rgb=mix(kc.rgb,kc.rgb*kc2/max(dot(kc2,vec3(.3333)),.05),.0);'}
         diffuseColor.rgb*=kc.rgb;
         ${art === 'wand' || art === 'turm' ? `float hoch=vW.y-8.2; float lauf=bn(vec2(vM.x*2.3,vM.y*.16))*bn(vec2(vM.x*7.,vM.y*.3));

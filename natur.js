@@ -25,8 +25,10 @@ export async function natur({ scene, U, buf, daten, baeume, farbe, normale, wies
   const mat = new THREE.MeshLambertMaterial({ map: farbe, alphaTest: .38, side: THREE.DoubleSide }); mat.alphaToCoverage = !mobil;
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, U, { tNo: { value: normale } });
     s.vertexShader = s.vertexShader.replace('#include <common>', pars).replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=aC;vO=position*vec3(9.,30.,9.);' + WIND).replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*batchingMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNo;varying vec3 vO,vWl;uniform float uNight,uNass;' + GLSL_LICHT + RA).replace('#include <lights_lambert_pars_fragment>', DURCH)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNo;varying vec3 vO,vWl;uniform vec4 uSicht;uniform float uNight,uNass;' + GLSL_LICHT + RA).replace('#include <lights_lambert_pars_fragment>', DURCH)
       .replace('#include <map_fragment>', `float holz=step(.5,vA.y);
+        // Laub zwischen Kamera und eigener Figur löst sich auf
+        if(uSicht.w>.5&&holz<.5){ vec3 a=uSicht.xyz-cameraPosition,b=vWl-cameraPosition; float l=length(a),t=dot(b,a)/l; if(t<l+.15){ float R=mix(.45,1.15,clamp(t/l,0.,1.)),k=smoothstep(R,R*.6,length(b-a/l*t)); if(k>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*.98+.01)discard; } }
         if(holz<.5){ vec4 s=texture2D(map,vMapUv); float lo=log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*2048.+.001); s.a*=1.+clamp(lo,0.,5.)*.22; diffuseColor=vec4(s.rgb*diffuseColor.rgb,s.a); }
         else{ float art=floor(vA.w*12.75+.5),r=vnn(vec2(atan(vO.x,vO.z)*5.,vO.y*.8))*.6+vnn(vec2(atan(vO.x,vO.z)*17.,vO.y*2.6))*.4; vec3 b=mix(vec3(.105,.082,.064),vec3(.27,.225,.18),r);
           if(art>1.5&&art<2.5){ float f=vnn(vO.xy*vec2(.9,1.4)+vO.z*.9+3.),g=vnn(vO.zy*vec2(1.7,2.1)+vO.x); b=mix(vec3(.20,.19,.125),vec3(.36,.345,.25),smoothstep(.42,.55,f)); b=mix(b,vec3(.12,.115,.08),smoothstep(.60,.72,g)); }
