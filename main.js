@@ -9,6 +9,8 @@ import { fahren } from './fahren.js';
 import { mitfahren, HILFE as TRAMHILFE } from './mitfahren.js';
 import { ABFAHRT, WAGEN, lage as tramLage, plan as tramPlan } from './tram.js';
 import { ebene, promenade, schnitt } from './promenade.js';
+import { bruecken, uebergaenge, brueckenlampen, ohneAlte } from './bruecken.js';
+import { mauerfrei, uebergangsfelder, aufStrasse } from './bruecken_daten.js';
 import { anheben, rathausbruecke, waendeKuerzen } from './rathausbruecke.js';
 import { natur } from './natur.js';
 import { lichtkarte, seilleuchten, quailampen, lichtpunkte } from './licht.js';
@@ -236,7 +238,7 @@ async function build() {
   walk = new Uint16Array(W * H); for (let i = 0; i < W * H; i++) walk[i] = wp.data[i * 4] << 8 | wp.data[i * 4 + 1];
   block = new Uint8Array(W * H * 4); for (let i = 0; i < block.length; i++) block[i] = bp.data[i * 4];
   const shared = { tSurf: { value: surf }, tGround: { value: gmap }, tZieg: { value: bauM.ziegel.map }, uKapp: { value: [0, 1, 2].map(i => new THREE.Vector4(...(bau.kapp[i] || [0, -999, 1, 0]).slice(0, 4))) }, uKappL: { value: [0, 1, 2].map(i => new THREE.Vector2(bau.kapp[i]?.[4] || 0, bau.kapp[i]?.[5] ?? 999)) } };
-  { const K = C.street_lamp.map(q => [q[0] + Math.cos(q[3]) * .65, q[1] + 5.9, q[2] - Math.sin(q[3]) * .65, 1.05]); for (const q of gassen.laterne) K.push([q[0] + Math.cos(q[3]) * .55, q[1] - .3, q[2] - Math.sin(q[3]) * .55, .95]); for (const q of bau.lampen) K.push([...q, 1.15]);
+  { const K = C.street_lamp.map(q => [q[0] + Math.cos(q[3]) * .65, q[1] + 5.9, q[2] - Math.sin(q[3]) * .65, 1.05]); for (const q of gassen.laterne) K.push([q[0] + Math.cos(q[3]) * .55, q[1] - .3, q[2] - Math.sin(q[3]) * .55, .95]); for (const q of bau.lampen) K.push([...q, 1.15]); K.push(...brueckenlampen(groundAt));
     const Lj = JSON.parse(new TextDecoder().decode(ld_)), kt = Lj.kette; for (const [a, b, c, d, e, f] of kt) for (const u of [.2, .5, .8]) K.push([a + (d - a) * u, b + (e - b) * u - .5, c + (f - c) * u, .30]);
     const seil = seilleuchten({ strassen: [...C.roads.filter(r => r.length > 5), ...Lj.gang.map(l => [0, 0, ...l])], lampen: K.filter(q => q[3] > .5), block, groundAt }); C.seil = seil; for (const q of seil) K.push([q[0], q[1], q[2], 1.1]);
     // Quais: Kandelaber an der Uferkante, abseits von Fahrbahn und Gleis
@@ -247,7 +249,7 @@ async function build() {
     scene.add(lichtpunkte(K.filter(q => q[3] > .5), U));
     U.tLicht.value = lichtkarte({ lampen: K, fenster: gassen.sims.map(q => [q[0], q[1] - 1.6, q[2], q[3], q[4]]), block, groundAt }); }
   for (const o of handbau) { o.updateMatrixWorld(); const b = new THREE.Box3().setFromObject(o); sicht.netz(o, b.min.x, b.min.z, b.max.x, b.max.z, 'h'); }
-  await kernLaden(); if (tief) { const d = JSON.parse(new TextDecoder().decode(await gz('data/wege.txt'))); wege = d.wege; wege.bruecken = d.bruecken; schere = schnitt(wege, d.bruecken); { const t = arr(Float32Array, C.trees); for (let i = 0; i < t.length; i += 6) for (let r = .5; r < 6 && schere.drin(t[i], t[i + 2], .5); r += .5) for (let a = 0; a < 6.28; a += .5) { const x = t[i] + Math.cos(a) * r, z = t[i + 2] + Math.sin(a) * r, g = groundAt(x, z); if (g !== null && g > t[i + 1] - .3 && !schere.drin(x, z, .5)) { t[i] = x; t[i + 1] = g - .05; t[i + 2] = z; for (const [u, v] of [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) feinSetze(Math.floor((H / 2 - z - v) * 4) * W * 4 + Math.floor((x + u + W / 2) * 4), 1); break; } } } for (const k of ['bench', 'waste_basket', 'street_lamp', 'drinking_water', 'traffic_signals']) C[k] = C[k]?.filter(q => !schere.drin(q[0], q[2], .3)); } uhrenBauen(bau.uhren || []);
+  await kernLaden(); if (tief) { const d = JSON.parse(new TextDecoder().decode(await gz('data/wege.txt'))); wege = d.wege; wege.bruecken = d.bruecken; schere = schnitt(wege, [...d.bruecken, ...mauerfrei()], uebergangsfelder()); { const t = arr(Float32Array, C.trees); for (let i = 0; i < t.length; i += 6) for (let r = .5; r < 6 && schere.drin(t[i], t[i + 2], .5); r += .5) for (let a = 0; a < 6.28; a += .5) { const x = t[i] + Math.cos(a) * r, z = t[i + 2] + Math.sin(a) * r, g = groundAt(x, z); if (g !== null && g > t[i + 1] - .3 && !schere.drin(x, z, .5)) { t[i] = x; t[i + 1] = g - .05; t[i + 2] = z; for (const [u, v] of [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) feinSetze(Math.floor((H / 2 - z - v) * 4) * W * 4 + Math.floor((x + u + W / 2) * 4), 1); break; } } } for (const k of ['bench', 'waste_basket', 'street_lamp', 'drinking_water', 'traffic_signals']) C[k] = C[k]?.filter(q => !schere.drin(q[0], q[2], .3)); } uhrenBauen(bau.uhren || []);
   for (const f of bodenBauen(bo_)) f();
   // Dächer, Kacheln à 128 m
   for (const t of C.tiles) {
@@ -273,7 +275,7 @@ async function build() {
   const stone = (col, sc) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: .92, side: THREE.DoubleSide }); m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GL_N).replace('#include <map_fragment>', `float hh=(vW.x+vW.z)*.8;float ro=floor(vW.y/${sc});vec2 q=vec2(hh/${sc * 1.9}+.5*mod(ro,2.),vW.y/${sc});vec2 f=abs(fract(q)-.5);float px=fwidth(vW.y)+fwidth(hh);diffuseColor.rgb*=mix(1.,(.8+.35*h21(floor(q)))*(1.-.45*smoothstep(.44,.49,max(f.x,f.y))),1.-smoothstep(.05,.3,px))*(.8+.35*vn(vec2(hh*.3,vW.y)));`); }; m.customProgramCacheKey = () => 'st' + sc; return m; };
-  add(soup(schere ? schere.liste(arr(Float32Array, C.deckside)) : C.deckside), stone(0x9a958a, '0.60'), true); add(soup(schere ? schere.liste(arr(Float32Array, C.jetty)) : C.jetty), new THREE.MeshStandardMaterial({ color: 0x77654f, roughness: .9, side: THREE.DoubleSide }), true);
+  add(soup(schere ? schere.liste(ohneAlte(arr(Float32Array, C.deckside))) : C.deckside), stone(0x9a958a, '0.60'), true); add(soup(schere ? schere.liste(arr(Float32Array, C.jetty)) : C.jetty), new THREE.MeshStandardMaterial({ color: 0x77654f, roughness: .9, side: THREE.DoubleSide }), true);
   // Wasser
   const wmat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .07, metalness: .0, envMapIntensity: .85 });
   Object.assign(U, { tVor: { value: bild.vor.texture }, uVP: { value: bild.vp } }); uf_.anisotropy = 4;
@@ -297,7 +299,7 @@ async function build() {
           for(int i=0;i<9;i++){ float f=(float(i)+jl)/9.,s=s0*exp(mix(-1.9,.55,f)); if(s>150.)break; vec2 p=vW.xz+(w+qu*.35)*s; vec2 r=texture2D(tLicht,vec2((p.x+768.)/1536.,(1024.-p.y)/2048.)).rg; ls+=(pow(r.x,3.6)+pow(r.y,3.)*.8)*exp(-pow(f*2.-1.35,2.)*1.6-s*.012); }
           outgoingLight+=vec3(1.,.60,.26)*ls*uNight*(.55+.45*smoothstep(-.05,.10,wN.x+wN.z))*pow(1.-clamp(dot(-V,vec3(0.,1.,0.)),0.,1.),2.)*2.4; } }
       #include <opaque_fragment>`); };
-  add(soup(schere ? schere.liste(arr(Float32Array, C.water), false) : C.water), wmat); if (tief) promenade({ scene, U, GL_N, wege, bruecken: wege.bruecken, wasser: wmat }); rathausbruecke({ add, stein: stone(0x9a958a, '0.60'), wasser: wmat });
+  add(soup(schere ? schere.liste(arr(Float32Array, C.water), false) : C.water), wmat); if (tief) promenade({ scene, U, GL_N, wege, bruecken: wege.bruecken, wasser: wmat }); bruecken({ scene, U, GL_N, groundAt }); for (const g of uebergaenge(groundAt)) { const o = add(g, bauM.belag.asphalt); o.scale.setScalar(1 / 128); o.position.set(0, 30, 0); } rathausbruecke({ add, stein: stone(0x9a958a, '0.60'), wasser: wmat });
   // Umland
   const fg = new THREE.BufferGeometry(), fv = arr(Float32Array, C.farv), fuv = new Float32Array(fv.length / 3 * 2), fb = C.farbox;
   for (let i = 0, k = 0; i < fv.length; i += 3) { fuv[k++] = (fv[i] - fb[0]) / fb[2]; fuv[k++] = (-fv[i + 2] - fb[1]) / fb[3]; }
@@ -317,7 +319,7 @@ async function build() {
   { const w = new Uint8Array(wi_.width * wi_.height); C.wiese = (x, z) => w[Math.floor((1024 - z) * 2) * 3072 + Math.floor((x + 768) * 2)] > 0; for (let i = 0; i < w.length; i++) w[i] = wi_.data[i * 4]; gruen = await natur({ sicht, scene, U, buf: arr(Float32Array, C.trees), daten: nd_, baeume: nb_, farbe: nf_, normale: nn_, wiese: w, groundAt, mobil: mobile }); }
   lindenhof({ scene, groundAt });
   nass = regen({ scene, renderer, U, mobil: mobile });
-  rails(); furniture(); signs(); tramCars(); mapBase();
+  C.tram = C.tram.map(l => aufStrasse(l, groundAt)); rails(); furniture(); signs(); tramCars(); mapBase();
   volk = await leben({ sitzend: wege.flatMap(w => (w.bank || []).filter((_, i) => i % 3 !== 1).map(([i, v], k) => { const a = Math.max(0, i - 1), b = i + 1, dx = w.x[b] - w.x[a], dz = w.z[b] - w.z[a], l = Math.hypot(dx, dz), nx = -dz / l * v, nz = dx / l * v, q = w.hw - .36, u = (k % 2 ? .38 : -.34); return [w.x[i] + nx * q + dx / l * u, w.y[i], w.z[i] + nz * q + dz / l * u, Math.atan2(nz, -nx)]; })), drin: (x, z, r) => !!schere?.drin(x, z, r), loch: (x, z) => !!tief?.loch(x, z), sicht, scene, U, daten: ld_, teile: lt_, groundAt, trams: () => TA, mobil: mobile, gassen: { daten: gassen, teile: gt_ }, vogel: vo_, enten: gruen.D.ente, figuren: mn_, bild: mb_, ziele: [[167, 222], [-34, 288], [-70, 141]] });
 }
 
@@ -390,7 +392,7 @@ function signs() { // Ladenschilder: Tafel mit 6 cm Tiefe, Schrift nur vorne. Da
 
 // ---------- Trams ----------
 function tramCars() {
-  routes = C.routes.map(l => { const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); const r = { l, d, L: d[n - 1] }; r.plan = tramPlan(r); return r; });
+  routes = C.routes.map(l => { l = aufStrasse(l, groundAt); const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); const r = { l, d, L: d[n - 1] }; r.plan = tramPlan(r); return r; });
 trams = []; const lege = (k, js) => { for (const o of vorlagen[k]) { const m = new THREE.InstancedMesh(o.geometry, o.material, routes.length * js.length); m.castShadow = o.castShadow; m.receiveShadow = true; m.frustumCulled = false; m.userData.regt = true; trams.push([m, js]); scene.add(m); } }; lege('tram_kopf', [0, 4]); lege('tram_mitte', [1, 2, 3]); lege('tram_buegel', [2]);
 }
 const TA = [], at = (r, s) => { s = Math.max(0, Math.min(r.L, s)); let a = 0, b = r.d.length - 1; while (b - a > 1) { const m = a + b >> 1; r.d[m] <= s ? a = m : b = m; } const f = (s - r.d[a]) / (r.d[b] - r.d[a] || 1), l = r.l; return [0, 1, 2].map(k => l[a * 3 + k] * (1 - f) + l[b * 3 + k] * f); };

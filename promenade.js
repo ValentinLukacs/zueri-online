@@ -17,16 +17,20 @@ export function ebene({ nr, h, art, W, H, groundAt, blocked }) {
 // ---------- Freischneiden: alles, was im Durchgang steckt, wird an seinen Kanten sauber abgeschnitten ----------
 const rahmen = w => { const n = w.x.length, R = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = w.x[b] - w.x[a], dz = w.z[b] - w.z[a], l = Math.hypot(dx, dz) || 1; R.push([-dz / l, dx / l]); } return R; };
 function huelle(P) { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const k = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), h = q => { const r = []; for (const p of q) { while (r.length > 1 && k(r[r.length - 2], r[r.length - 1], p) <= 0) r.pop(); r.push(p); } r.pop(); return r; }; return [...h(P), ...h(P.reverse())]; }
-export function schnitt(wege, bruecken = []) {
+export function schnitt(wege, bruecken = [], felder = []) {
   const Z = 8, netz = new Map(), K = []; let box = [1e9, 1e9, -1e9, -1e9];
   for (const w of wege) { const R = rahmen(w), n = w.x.length; for (let i = 0; i < n - 1; i += 3) { const j = Math.min(n - 1, i + 3), s = (q, v) => { const b = w.hw + ((v < 0 ? w.l : w.r)[q] === 'g' ? .14 : .02); return [w.x[q] + R[q][0] * v * b, w.z[q] + R[q][1] * v * b]; }, P = huelle([s(i, -1), s(i, 1), s(j, 1), s(j, -1)]);
     let y0 = 1e9, d = 1e9; for (let q = i; q <= j; q++) { y0 = Math.min(y0, w.y[q]); if (w.d[q]) d = Math.min(d, w.d[q]); } const E = [[0, -1, 0, y0 - .30]]; if (d < 1e9) E.push([0, 1, 0, -(d - .30)]);
     for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); if (l > 1e-4) E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); }
     const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y), y0: y0 - .30 }, nr = K.push(k) - 1; box = [Math.min(box[0], k.x0), Math.min(box[1], k.z0), Math.max(box[2], k.x1), Math.max(box[3], k.z1)];
     for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } } }
+  // Felder: Vierecke [x, z] mit Unter- und Obergrenze, in denen der alte Boden ganz wegfällt (Übergänge vom Ufer auf die Brücke)
+  for (const f of felder) { const P = huelle(f.p), E = [[0, -1, 0, f.y0], [0, 1, 0, -f.y1]]; for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); if (l > 1e-4) E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); }
+    const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y), y0: f.y0 }, nr = K.push(k) - 1; for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } }
   // Unter den Brücken: Seitenwände der hohlen Platten weg, stehen bleibt ein Sturz
   const nurWand = K.length; for (const b of bruecken) { const p = (i, j) => b.p[i * b.nv + j], q = b.nu - 1, v = b.nv - 1, wx = (a, c, w) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [a[0] - (c[0] - a[0]) / l * w, a[1] - (c[1] - a[1]) / l * w]; }, P = huelle([wx(p(0, 0), p(q, 0), 2.2), wx(p(0, v), p(q, v), 2.2), wx(p(q, v), p(0, v), 2.2), wx(p(q, 0), p(0, 0), 2.2)]), E = [[0, 1, 0, -([...b.h].sort((a, c) => a - c)[b.h.length >> 1] - .46)]];
     for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); } const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y) }, nr = K.push(k) - 1; for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } }
+  for (const k of K) box = [Math.min(box[0], k.x0), Math.min(box[1], k.z0), Math.max(box[2], k.x1), Math.max(box[3], k.z1)];
   const um = (x0, z0, x1, z1) => { const s = new Set(); for (let a = Math.floor(x0 / Z); a <= Math.floor(x1 / Z); a++) for (let b = Math.floor(z0 / Z); b <= Math.floor(z1 / Z); b++) for (const q of netz.get(a * 4096 + b) || []) { const k = K[q]; if (k.x0 < x1 && k.x1 > x0 && k.z0 < z1 && k.z1 > z0) s.add(q); } return s; };
   // Vieleck p (Ecken als Zahlenreihen, die ersten drei sind x y z) minus Prisma: Stücke ausserhalb
   function minus(p, k) { const aus = []; for (const e of k.E) { const d = p.map(v => e[0] * v[0] + e[1] * v[1] + e[2] * v[2] + e[3]); if (d.every(v => v >= -1e-5)) return null; if (d.every(v => v <= 1e-5)) continue; const A = [], I = []; for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length; (d[i] > 0 ? A : I).push(p[i]); if (d[i] > 0 !== d[j] > 0) { const t = d[i] / (d[i] - d[j]), v = p[i].map((a, q) => a + (p[j][q] - a) * t); A.push(v); I.push(v); } } if (A.length > 2) aus.push(A); p = I; if (p.length < 3) return null; } return aus; }
@@ -48,16 +52,16 @@ export function schnitt(wege, bruecken = []) {
 }
 
 // ---------- Gestaltung ----------
-const HOLZ = 0, STEIN = 1, GLATT = 2, zuf = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+export const HOLZ = 0, STEIN = 1, GLATT = 2; const zuf = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 /** Sammelt Dreiecke je Werkstoff. Ecke: Ort, Normale, Farbe, Muster (u, v), Licht (Tageslicht 0..1, Lampen 0..1) */
-class Topf { constructor() { this.P = []; this.N = []; this.C = []; this.T = []; this.L = []; }
+export class Topf { constructor() { this.P = []; this.N = []; this.C = []; this.T = []; this.L = []; }
   ecke(p, n, c, t, l) { this.P.push(...p); this.N.push(...n); this.C.push(...c); this.T.push(...t); this.L.push(...l); }
   vier(a, b, c, d, f, ta, tb, tc, td, L) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; n[0] /= l; n[1] /= l; n[2] /= l; for (const [p, t, k] of [[a, ta, 0], [b, tb, 1], [c, tc, 2], [a, ta, 0], [c, tc, 2], [d, td, 3]]) this.ecke(p, n, f, t, L[k]); }
   netz() { const g = new THREE.BufferGeometry(); for (const [n, a, z] of [['position', this.P, 3], ['normal', this.N, 3], ['color', this.C, 3], ['muster', this.T, 2], ['licht', this.L, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, z)); return g; } }
-function werkstoff(U, GL_N, art) {
+export function werkstoff(U, GL_N, art) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: art === GLATT ? .62 : .9, side: THREE.DoubleSide });
   m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNight: U.uNight, uNass: U.uNass });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 muster,licht;varying vec2 vMu,vLi;varying vec3 vWo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMu=muster;vLi=licht;vWo=position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 muster,licht;varying vec2 vMu,vLi;varying vec3 vWo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMu=muster;vLi=licht;vWo=position;if(muster.x<-50.){float dn=distance(cameraPosition,(modelMatrix*vec4(position,1.)).xyz);transformed+=normal*clamp(dn*.0007-.010,0.,.028);}');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMu,vLi;varying vec3 vWo;uniform float uNight,uNass;' + GL_N)
       .replace('#include <map_fragment>', (art === HOLZ ? `float px=fwidth(vMu.x),nah=1.-smoothstep(.02,.09,px); float br=floor(vMu.x/.145),fr=fract(vMu.x/.145); float ho=h21(vec2(br,3.)),fa=vn(vec2(vMu.x*46.,vMu.y*2.2+ho*30.));
         diffuseColor.rgb*=mix(1.,.74+.42*ho,nah*.8+.2); diffuseColor.rgb*=mix(1.,.82+.30*fa,nah); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.72,.86,.66),smoothstep(.55,.9,vn(vWo.xz*.45))*.5);
@@ -69,7 +73,7 @@ function werkstoff(U, GL_N, art) {
       : `diffuseColor.rgb*=.86+.26*vn(vWo.xz*5.+vWo.y*7.);`) + '\ndiffuseColor.rgb*=1.-.3*uNass*vLi.x;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=vLi.x; reflectedLight.indirectSpecular*=vLi.x*vLi.x;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.35,uNass*vLi.x);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.60,.28)*vLi.y*mix(.75,1.7,uNight)+step(1.5,vLi.y)*vec3(1.,.55,.18)*2.4;'); };
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vLi.y>2.5?vec3(1.,.66,.30)*uNight*2.6:diffuseColor.rgb*vec3(1.,.60,.28)*vLi.y*mix(.75,1.7,uNight)+step(1.5,vLi.y)*vec3(1.,.55,.18)*2.4;'); };
   m.customProgramCacheKey = () => 'prom' + art; return m;
 }
 export function promenade({ scene, U, GL_N, wege, bruecken = [], wasser }) {

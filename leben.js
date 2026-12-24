@@ -1,4 +1,5 @@
 // Strassenleben: ein einziger Werkstoff für alle Teile, je Vorlage ein Zeichenaufruf. Unbewegtes wird nur im Umkreis der Kamera gezeigt.
+import { aufStrasse } from './bruecken_daten.js';
 import * as THREE from 'three';
 import * as STIL from './stil.js';
 import { lese } from './bau.js';
@@ -112,7 +113,7 @@ export async function leben({ drin = () => false, loch = () => false, sitzend = 
   const RN = new Set(['markise', 'kasten_rot', 'kasten_rosa', 'kuebel_0', 'kuebel_1', 'kuebel_2', 'beet', 'velo2', 'stand_0', 'stand_1', 'boot_0', 'boot_1', 'boot_2', 'stuhl2', 'tisch2', 'schirm2', ...GN]);
 
   // --- Autos: feste Wege von Kartenrand zu Kartenrand, Abstand zu Vorausfahrenden und Trams
-  const wege = D.fahrt.map(l => { const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; }), wagen = [];
+  const wege = D.fahrt.map(l => { l = aufStrasse(l, groundAt); const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; }), wagen = [];
   wege.forEach((w, i) => { const n = Math.max(1, Math.round(w.L / 330)); for (let j = 0; j < n; j++) wagen.push({ w, s: (j + zufall(i * 9 + j) * .6) * w.L / n, v: 7, id: wagen.length, x: 0, y: 0, z: 0, dx: 1, dz: 0, nick: 0 }); });
   const punkt = (w, s, o) => { s = Math.max(0, Math.min(w.L, s)); let a = 0, b = w.d.length - 1; while (b - a > 1) { const m = a + b >> 1; w.d[m] <= s ? a = m : b = m; } const f = (s - w.d[a]) / (w.d[b] - w.d[a] || 1); for (let i = 0; i < 3; i++) o[i] = w.l[a * 3 + i] * (1 - f) + w.l[b * 3 + i] * f; return o; }, A = [0, 0, 0], B = [0, 0, 0];
   function fahre(dt) {
