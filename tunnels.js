@@ -2,21 +2,22 @@
 // Gestaltung nach Fotos: Schalungsbeton mit weissen und dunkelblauen Deckensegeln (Stadttunnel), Sandsteinplatten und Stabgeländer (Bahnhofquai),
 // Betonrippen, Glasbausteine und tropfenförmige Leuchten (Stadelhofen, Santiago Calatrava).
 import * as THREE from 'three';
+import { GLSL_LICHT } from './licht.js';
 const { min, max, abs, hypot, floor, round, sin, cos, PI, exp } = Math, mix = (a, b, t) => a + (b - a) * t, c3 = h => new THREE.Color(h).toArray();
 const GLATT = 0, BETON = 1, PLATTEN = 2, BELAG = 3, GLAS = 4, GRANIT = 5;
 const zuf = i => { const s = sin(i * 127.1 + 311.7) * 43758.5453; return s - floor(s); };
 const FARBE = { beton: c3(0x9d978b), boden: c3(0xaaa498), decke: c3(0xc9c5bb), segelW: c3(0xeeece6), segelB: c3(0x231a63), asphalt: c3(0x46433f), stein: c3(0xa89a84), deckeA: c3(0x77726a), dunkel: c3(0x6f695f), gehweg: c3(0x7f766a), rippe: c3(0xa09c92), granit: c3(0x8c8a86), weiss: c3(0xf1efe8), gelb: c3(0xf0b020), eisen: c3(0x8f9598), krone: c3(0xa59f92), licht: [1, .98, .93], tropfen: [.80, 1, .74], glas: c3(0xb9d2dc) };
 /** Ecke: Ort, Normale, Farbe, Muster u v in Metern, Art, Licht (Tageslicht, Lampen, eigenes Leuchten) */
-class Topf { constructor() { this.a = [[], [], [], [], [], []]; this.n = 0; }
+export class Topf { constructor() { this.a = [[], [], [], [], [], []]; this.n = 0; }
   vier(a, b, c, d, f, art, ta, tb, tc, td, L) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]; let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = hypot(...n); if (l < 1e-9) { const w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; n = [w[1] * v[2] - w[2] * v[1], w[2] * v[0] - w[0] * v[2], w[0] * v[1] - w[1] * v[0]]; l = hypot(...n) || 1; } n = n.map(q => q / l);
     const [P, N, C, T, A, K] = this.a; for (const [p, t, k] of [[a, ta, 0], [b, tb, 1], [c, tc, 2], [a, ta, 0], [c, tc, 2], [d, td, 3]]) { P.push(p[0], p[1], p[2]); N.push(n[0], n[1], n[2]); C.push(f[0], f[1], f[2]); T.push(t[0], t[1]); A.push(art); const q = L[k] || L[0]; K.push(q[0], q[1], q[2] || 0); } this.n += 6; }
   netz() { const g = new THREE.BufferGeometry(); [['position', 3], ['normal', 3], ['color', 3], ['muster', 2], ['art', 1], ['licht', 3]].forEach(([n, z], i) => g.setAttribute(n, new THREE.Float32BufferAttribute(this.a[i], z))); g.computeBoundingSphere(); return g; } }
 
-function werkstoff(U, GL_N) {
+export function werkstoff(U, GL_N) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNight: U.uNight, uNass: U.uNass });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 muster;attribute vec3 licht;attribute float art;varying vec2 vMu;varying vec3 vLi,vWo;varying float vAr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMu=muster;vLi=licht;vWo=position;vAr=art;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMu;varying vec3 vLi,vWo;varying float vAr;uniform float uNight,uNass;' + GL_N + '\nfloat fuge(float x,float b,float px){float d=abs(fract(x+.5)-.5);return (1.-smoothstep(b*.5,b*.5+px,d))*min(1.,b/max(px,1e-4)*1.4);}')
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNight: U.uNight, uNass: U.uNass, tLicht: U.tLicht });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNo;attribute vec2 muster;attribute vec3 licht;attribute float art;varying vec2 vMu;varying vec3 vLi,vWo;varying float vAr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNo=normal;vMu=muster;vLi=licht;vWo=position;vAr=art;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNo;varying vec2 vMu;varying vec3 vLi,vWo;varying float vAr;uniform float uNight,uNass;' + GLSL_LICHT + GL_N + '\nfloat fuge(float x,float b,float px){float d=abs(fract(x+.5)-.5);return (1.-smoothstep(b*.5,b*.5+px,d))*min(1.,b/max(px,1e-4)*1.4);}')
       .replace('#include <map_fragment>', `vec2 px=fwidth(vMu);float nah=1.-smoothstep(.01,.10,max(px.x,px.y)),rau=.9;
         if(vAr<.5){diffuseColor.rgb*=.94+.12*vn(vWo.xz*4.+vWo.y*3.);rau=.55;}
         else if(vAr<1.5){vec2 q=vec2(vMu.x/2.5,vMu.y/1.24);vec2 z=floor(q);diffuseColor.rgb*=.86+.26*h21(z+.5);
@@ -26,11 +27,16 @@ function werkstoff(U, GL_N) {
           diffuseColor.rgb*=1.-.5*max(fuge(q.x,.012,px.x/.92),fuge(q.y,.024,px.y/.46));diffuseColor.rgb*=1.-.45*smoothstep(.7,.0,vMu.y+.35*vn(vMu*vec2(1.7,1.)));rau=.7;}
         else if(vAr<3.5){diffuseColor.rgb*=(.84+.30*vn(vMu*vec2(.5,.35)))*(.9+.2*mix(.5,vn(vMu*23.7+vn(vMu*5.)*3.),nah));float sp=smoothstep(.5,.15,abs(abs(vMu.y)-1.55));diffuseColor.rgb*=1.-.10*sp;rau=.82;}
         else if(vAr<4.5){vec2 q=vMu/.20;float f=max(fuge(q.x,.14,px.x/.2),fuge(q.y,.14,px.y/.2));diffuseColor.rgb*=mix(.75+.45*h21(floor(q)),.16,f);rau=.25;}
+        else if(vAr<6.5&&vAr>5.5){vec2 p=vMu;float a=vn(p*31.)*.6+vn(p*97.)*.4,b=vn(p*31.+vec2(.35,-.45))*.6+vn(p*97.+vec2(.4,-.5))*.4;diffuseColor.rgb*=1.+.26*(a-b)*nah;diffuseColor.rgb*=.86+.24*vn(p*vec2(.7,.9)+3.);
+          diffuseColor.rgb*=1.-.34*smoothstep(1.0+.5*vn(p*vec2(2.3,.7)),.0,p.y);float ri=abs(vn(vec2(p.x*1.3,p.y*.8)+20.)-.5);diffuseColor.rgb*=1.-.3*nah*(1.-smoothstep(.0,.006,ri))*step(.6,vn(p*.6+9.));float ab=vn(p*vec2(1.9,1.7)+40.)*.6+vn(p*vec2(6.1,5.3)+11.)*.3+vn(p*19.)*.1+.22*(1.-min(p.y*1.4,1.));ab=smoothstep(.72,.80,ab);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.80,.77,.73),ab*.8);rau=.95;}
+        else if(vAr<7.5&&vAr>6.5){float g=.115,r=floor(vMu.x/g);vec2 q=vec2(vMu.x/g,vMu.y/(g*1.15)+.5*mod(r,2.)+.1*h21(vec2(r,3.)));vec2 z=floor(q),f=fract(q)-.5;f+=(vec2(h21(z),h21(z+7.))-.5)*.10;float d=max(abs(f.x),abs(f.y))*.7+length(f)*.42,k=smoothstep(.50,.36,d),w=smoothstep(.03,.22,max(px.x,px.y)/g*.35);
+          float st=.72+.5*h21(z+1.);diffuseColor.rgb*=mix(mix(.46,1.22*st*(1.08-.5*d*d)*(1.+.8*(f.x*.4+f.y*.3)),k),.80,w);diffuseColor.rgb*=.86+.2*vn(vMu*.9);float ri=smoothstep(.17,.13,abs(vMu.y));diffuseColor.rgb*=1.-.32*ri;rau=mix(.85,.5,k);}
+        else if(vAr>7.5){float b=.135,r=floor(vMu.x/b),f=abs(fract(vMu.x/b)-.5);diffuseColor.rgb*=.74+.4*h21(vec2(r,5.));diffuseColor.rgb*=.80+.36*vn(vec2(vMu.x*70.,vMu.y*3.5+r*9.))*mix(.6,1.,nah);diffuseColor.rgb*=1.-.6*smoothstep(.44,.49,f)*nah;rau=.7;}
         else{vec2 q=vMu/vec2(.9,.6);diffuseColor.rgb*=.88+.2*h21(floor(q)+1.);diffuseColor.rgb*=.86+.28*vn(vMu*90.)*nah;diffuseColor.rgb*=1.-.4*max(fuge(q.x,.008,px.x/.9),fuge(q.y,.012,px.y/.6));rau=.5;}
         diffuseColor.rgb*=1.-.3*uNass*step(.95,vLi.x);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(rau,.35,uNass*step(.95,vLi.x));')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=vLi.x; reflectedLight.indirectSpecular*=vLi.x*vLi.x;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.95,.86)*vLi.y*mix(.62,1.05,uNight)+diffuseColor.rgb*(vLi.z<0.?-vLi.z*mix(1.5,.10,uNight):vLi.z*mix(1.3,1.9,uNight));'); };
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=diffuseColor.rgb*uNight*smoothstep(.9,1.,vLi.x)*(vec3(1.,.66,.38)*.07+1.1*lichtBei(vWo,vNo*(gl_FrontFacing?1.:-1.),step(abs(vNo.y),.7)));totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.95,.86)*vLi.y*mix(.62,1.05,uNight)+diffuseColor.rgb*(vLi.z<0.?-vLi.z*mix(1.5,.10,uNight):vLi.z*mix(1.3,1.9,uNight));'); };
   m.customProgramCacheKey = () => 'tunnel'; return m;
 }
 

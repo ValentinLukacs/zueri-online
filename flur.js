@@ -69,7 +69,7 @@ function baue(q, stiege, L, uni) {
 }
 
 /** oeffne(x, z, h) und zurueck() ändern das Spielfeld im Kern; ladenTon spielt das Türgeräusch */
-export function flur({ scene, U, volk, groundAt, walk, block, W, Hh, feld, setzeHoehe, setzeBlock, ton }) {
+export function flur({ belegt = () => false, scene, U, volk, groundAt, walk, block, W, Hh, feld, setzeHoehe, setzeBlock, ton }) {
   const TUER = volk.tueren, mk = {}, uni = { uLa: { value: new THREE.Vector3() }, uLb: { value: new THREE.Vector3() }, uMass: { value: new THREE.Vector4() }, uSockel: { value: new THREE.Color() }, uMuster: { value: 0 }, uOffen: { value: 0 } };
   uni.mat = new THREE.MeshBasicMaterial({ vertexColors: true }); uni.mat.onBeforeCompile = s => { Object.assign(s.uniforms, uni, { uNight: U.uNight }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float art;varying float vA;varying vec3 vL,vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvA=art;vL=position;vNn=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -100,7 +100,7 @@ vec3 lampe(vec3 L,vec3 n,vec3 v,float gl,vec3 c){ vec3 d=L-vL; float r=length(d)
   const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), da = {}; let z = null; // z: die offene Türe
   const ort = (q, x, zz) => { const c = Math.cos(q[3]), s = Math.sin(q[3]); return [q[0] + c * x + s * zz, q[2] - s * x + c * zz]; }, lokal = (q, x, zz) => { const c = Math.cos(q[3]), s = Math.sin(q[3]), dx = x - q[0], dz = zz - q[2]; return [c * dx - s * dz, s * dx + c * dz]; };
   const zelle = (x, zz) => Math.floor((Hh / 2 - zz) * 2) * W * 2 + Math.floor((x + W / 2) * 2);
-  function platz(q) { const p = q.platz; if (p) return p; const pass = L => { for (let x = -.6; x > -L - .25; x -= .4) for (let k = -B - .1; k <= B + .11; k += .4) if (!(block[zelle(...ort(q, x, k))] > 230)) return false; return true; }; return q.platz = pass(6.7) ? { L: 6.7, stiege: true } : pass(4.3) ? { L: 4.3, stiege: false } : { L: 0 }; }
+  function platz(q) { const p = q.platz; if (p) return p; const pass = L => { for (let x = -.6; x > -L - .25; x -= .4) for (let k = -B - .1; k <= B + .11; k += .4) { const o = ort(q, x, k); if (!(block[zelle(...o)] > 230) || belegt(...o)) return false; } return true; }; return q.platz = pass(6.7) ? { L: 6.7, stiege: true } : pass(4.3) ? { L: 4.3, stiege: false } : { L: 0 }; }
 
   function auf(q) {
     if (z) raeume(); const { L, stiege } = platz(q); if (!L) return false; const g = baue(q, stiege, L, uni); g.position.set(q[0], q[1], q[2]); g.rotation.y = q[3]; g.updateMatrixWorld(true); scene.add(g);

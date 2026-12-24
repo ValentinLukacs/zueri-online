@@ -10,6 +10,9 @@ export class Sicht {
     for (let i = 0; i < N; i++) for (let b = 0, a = i * SATZ + 3; b < ZB; b++) d[a + b] ^= d[a + b + ZB];
     this.d = d; this.t = this.h = ALLES; this.fern = 0xffffff; this.k = -1; this.netze = []; this.an = true; this.stand = 0;
   }
+  /** Durch einen offenen Hausdurchgang sieht man auf die andere Seite: beide Enden und die Felder dazwischen teilen, was sie sehen */
+  verbinde(liste) { for (const d of liste) { const K = new Set(), n = d.x.length; for (let i = -16; i < n + 16; i += 4) { const a = Math.max(0, Math.min(n - 1, i)), e = i < 0 ? 0 : n - 1, t = i < 0 ? [d.x[0] - d.x[4], d.z[0] - d.z[4]] : [d.x[n - 1] - d.x[n - 5], d.z[n - 1] - d.z[n - 5]], u = i < 0 ? -i / 4 : i >= n ? (i - n + 1) / 4 : 0, x = u ? d.x[e] + t[0] * u : d.x[a], z = u ? d.z[e] + t[1] * u : d.z[a], k = this.nr[Math.floor((1024 - z) / AUGE) * AX + Math.floor((x + 768) / AUGE)]; if (k >= 0) K.add(k); }
+      if (K.size < 2) continue; for (let b = 0; b < SATZ; b++) { let v = 0; for (const k of K) v |= this.d[k * SATZ + b]; for (const k of K) this.d[k * SATZ + b] = v; } } }
   /** Netz o liegt im Rechteck x0..x1, z0..z1. art: 't' Boden, 'h' Hohes */
   netz(o, x0, z0, x1, z1, art) {
     const a = Math.max(0, Math.floor((x0 + 768) / ZIEL)), b = Math.min(ZX - 1, Math.floor((x1 + 768) / ZIEL)), c = Math.max(0, Math.floor((1024 - z1) / ZIEL)), e = Math.min(ZY - 1, Math.floor((1024 - z0) / ZIEL)), M = new Map();
