@@ -8,6 +8,7 @@ import { lindenhof, platzAbtrennen } from './lindenhof.js';
 import { fahren } from './fahren.js';
 import { mitfahren, HILFE as TRAMHILFE } from './mitfahren.js';
 import { ABFAHRT, WAGEN, lage as tramLage, plan as tramPlan } from './tram.js';
+import { ebene, promenade, schnitt } from './promenade.js';
 import { anheben, rathausbruecke, waendeKuerzen } from './rathausbruecke.js';
 import { natur } from './natur.js';
 import { lichtkarte, seilleuchten, quailampen, lichtpunkte } from './licht.js';
@@ -110,6 +111,9 @@ const feinSetze = (n, v) => { const b = 1 << (n & 7), q = n >> 3; if (v < 0) v =
 const setzeBlock = (i, v) => { if (!kern) return; kern.k.kern_setze_block(kern.karte, i, v); if (!fein || i < 0 || i >= block.length) return; const a = (i % (W * 2)) * 2, j = (i / (W * 2) | 0) * 2; for (const k of [0, 1, W * 4, W * 4 + 1]) feinSetze(j * W * 4 + a + k, v > 200 ? (block0[i >> 3] >> (i & 7) & 1 ? -1 : 1) : block0[i >> 3] >> (i & 7) & 1 ? 0 : -1); };
 const setzeHoehe = (i, v, zurueck) => { kern.k.kern_setze_hoehe(kern.karte, i, v); if (flick) for (const n of [i, i - 1, i - W, i - W - 1]) if (stufen.has(n)) { kern.k.kern_flick(kern.karte, n, zurueck ? 1 : 0); if (zurueck) flick[n >> 3] |= 1 << (n & 7); else flick[n >> 3] &= ~(1 << (n & 7)); } };
 const blocked = (x, z) => { if (fein) { const i = Math.floor((x + W / 2) * 4), j = Math.floor((H / 2 - z) * 4), n = j * W * 4 + i; return i < 0 || j < 0 || i >= W * 4 || j >= H * 4 || (fein[n >> 3] >> (n & 7) & 1) === 1; } const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i < 0 || j < 0 || i >= W * 2 || j >= H * 2 || block[j * W * 2 + i] > 200; };
+// Zweite Ebene (unter Brücken, am Schanzengraben): welche gilt, entscheidet die Höhe der Füsse
+let tief = null, wege = [], schere = null;
+const bodenBei = (x, z, y) => tief ? tief.boden(x, z, y) : groundAt(x, z), festBei = (x, z, y) => tief ? tief.fest(x, z, y) : blocked(x, z);
 const free = (x, z) => { for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const i = Math.floor((x + a + W / 2) * 2), j = Math.floor((H / 2 - z - b) * 2); if (i < 0 || j < 0 || i >= W * 2 || j >= H * 2 || block[j * W * 2 + i]) return false; } const t = C && arr(Float32Array, C.trees); for (let i = 0; t && i < t.length; i += 6) if (Math.hypot(t[i] - x, t[i + 2] - z) < Math.max(1.2, t[i + 3] < 11 ? t[i + 4] + 1 : 1.2)) return false; return groundAt(x, z) !== null; };
 
 function tileMaterial(shared, base, xf) {
@@ -170,9 +174,9 @@ const inHaus = (x, z) => bau.haus.some(r => inPoly(r, x, z));
 const randNetze = [];
 const bodenBauen = b => { const { B, liste } = inhalt(b); return liste.map(g => () => bodenNetz(netz(B, g))); };
 function bodenNetz({ name, x, y, P, N, I, lo, hi }) {
-  const g = new THREE.BufferGeometry(), ib = new THREE.InterleavedBuffer(P, 4), ox = x * 256 + 128 - W / 2, oz = H / 2 - y * 256 - 128; g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('winkel', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  let g = new THREE.BufferGeometry(); const ib = new THREE.InterleavedBuffer(P, 4), ox = x * 256 + 128 - W / 2, oz = H / 2 - y * 256 - 128; g.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); g.setAttribute('winkel', new THREE.InterleavedBufferAttribute(ib, 1, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N, 4), 3, 0, true)); g.setIndex(new THREE.BufferAttribute(I, 1));
   g.boundingSphere = new THREE.Sphere(new V3(0, (lo + hi) / 2, 0), Math.hypot(128 * 1.42 * 128, (hi - lo) / 2 + 128));
-  if (name === 'mauer') anheben(g, ox, oz);
+  if (name === 'mauer') anheben(g, ox, oz); if (schere) g = schere.boden(g, ox, oz, 128, [['winkel', 1], ['normal', 3]], name === 'mauer');
   const kies = ['rand', 'stab', 'mauer', 'treppe', 'rasen'].includes(name) ? null : platzAbtrennen(g, ox, oz);
   if (kies) { const k = add(kies, bauM.belag.platzkies); k.scale.setScalar(1 / 128); k.position.set(ox, 30, oz); }
   const o = add(g, bauM.belag[name], name === 'mauer' || name === 'stab'); o.scale.setScalar(1 / 128); o.position.set(ox, 30, oz); if (name === 'rand' || name === 'stab') randNetze.push(o); sicht.netz(o, ox - 128, oz - 128, ox + 128, oz + 128, name === 'stab' || name === 'mauer' ? 'h' : 't');
@@ -212,13 +216,15 @@ async function kernLaden() {
       for (let i = 0; i < m; i++) for (let j = 0, v = 0; j < 36; j++) { v = v + (d[o + j * m + i] | d[o + (j + 36) * m + i] << 8) & 65535; h[i * 36 + j] = v; }
       const p = k.kern_speicher(m * 76); new Uint32Array(k.memory.buffer, p, m).set(nr); new Uint16Array(k.memory.buffer, p + m * 4, m * 36).set(h); k.kern_stufen(karte, p, p + m * 4, m); k.kern_frei(p, m * 76);
       flick = new Uint8Array(W * H / 8); nr.forEach((n, i) => { flick[n >> 3] |= 1 << (n & 7); stufen.set(n, h.subarray(i * 36, i * 36 + 36)); }); }
+    { const d = await gz('data/unten.txt'), n = new DataView(d.buffer, d.byteOffset).getUint32(0, true), nr = new Uint32Array(d.slice(4, 4 + n * 4).buffer), h = new Uint16Array(d.slice(4 + n * 4, 4 + n * 6).buffer), art = d.slice(4 + n * 6); for (let i = 1; i < n; i++) nr[i] += nr[i - 1];
+      const p = k.kern_speicher(n * 7); new Uint32Array(k.memory.buffer, p, n).set(nr); new Uint16Array(k.memory.buffer, p + n * 4, n).set(h); new Uint8Array(k.memory.buffer, p + n * 6, n).set(art); k.kern_unten(karte, p, p + n * 4, p + n * 6, n); k.kern_frei(p, n * 7); tief = ebene({ nr, h, art, W, H, groundAt, blocked }); }
     kern = { k, karte, figur: k.kern_figur(), rest: 0, vor: new Float32Array(3), letzt: new V3(1e9, 0, 0) };
   } catch (e) { console.error('Spielkern nicht verfügbar, einfache Bewegung aktiv:', e.message); }
 }
 function gehe(dt, w, tasten) { // feste Schritte von 1/60 s, dazwischen wird das Bild interpoliert
   const { k } = kern, f = new Float32Array(k.memory.buffer, kern.figur, 6), p = pos; if (!p.equals(kern.letzt)) { f.set([p.x, p.y - 1.7, p.z, 0, 0, 0]); kern.vor.set(f.subarray(0, 3)); kern.rest = 0; }
-  const x = Math.round(w.x * 127), z = Math.round(w.z * 127); kern.rest += dt; const nd = fz ? fz.dingeUm(p.x, p.z, volk.fest) : null; while (kern.rest >= 1 / 60) { kern.vor.set(f.subarray(0, 3)); nd ? k.kern_schritt_mit(kern.karte, kern.figur, x, z, tasten, nd[0], nd[1]) : k.kern_schritt(kern.karte, kern.figur, x, z, tasten); tuer?.halte(f); kern.rest -= 1 / 60; }
-  const a = kern.rest * 60, v = kern.vor; p.set(v[0] + (f[0] - v[0]) * a, v[1] + (f[1] - v[1]) * a + 1.7, v[2] + (f[2] - v[2]) * a); kern.letzt.copy(p); ctl.v.set(f[3], 0, f[5]); ctl.vy = f[4] > .5 || f[1] - (tuer?.boden(f[0], f[2]) ?? groundAt(f[0], f[2]) ?? f[1]) > .12 ? f[4] : 0;
+  const x = Math.round(w.x * 127), z = Math.round(w.z * 127); kern.rest += dt; const nd = fz ? fz.dingeUm(p.x, p.z, volk.fest, p.y - 1.7) : null; while (kern.rest >= 1 / 60) { kern.vor.set(f.subarray(0, 3)); nd ? k.kern_schritt_mit(kern.karte, kern.figur, x, z, tasten, nd[0], nd[1]) : k.kern_schritt(kern.karte, kern.figur, x, z, tasten); tuer?.halte(f); kern.rest -= 1 / 60; }
+  const a = kern.rest * 60, v = kern.vor; p.set(v[0] + (f[0] - v[0]) * a, v[1] + (f[1] - v[1]) * a + 1.7, v[2] + (f[2] - v[2]) * a); kern.letzt.copy(p); ctl.v.set(f[3], 0, f[5]); ctl.vy = f[4] > .5 || f[1] - (tuer?.boden(f[0], f[2]) ?? bodenBei(f[0], f[2], f[1]) ?? f[1]) > .12 ? f[4] : 0;
 }
 let gassenNr = [], gruen, nass, ton, sicht;
 async function build() {
@@ -241,7 +247,7 @@ async function build() {
     scene.add(lichtpunkte(K.filter(q => q[3] > .5), U));
     U.tLicht.value = lichtkarte({ lampen: K, fenster: gassen.sims.map(q => [q[0], q[1] - 1.6, q[2], q[3], q[4]]), block, groundAt }); }
   for (const o of handbau) { o.updateMatrixWorld(); const b = new THREE.Box3().setFromObject(o); sicht.netz(o, b.min.x, b.min.z, b.max.x, b.max.z, 'h'); }
-  await kernLaden(); uhrenBauen(bau.uhren || []);
+  await kernLaden(); if (tief) { const d = JSON.parse(new TextDecoder().decode(await gz('data/wege.txt'))); wege = d.wege; wege.bruecken = d.bruecken; schere = schnitt(wege, d.bruecken); { const t = arr(Float32Array, C.trees); for (let i = 0; i < t.length; i += 6) for (let r = .5; r < 6 && schere.drin(t[i], t[i + 2], .5); r += .5) for (let a = 0; a < 6.28; a += .5) { const x = t[i] + Math.cos(a) * r, z = t[i + 2] + Math.sin(a) * r, g = groundAt(x, z); if (g !== null && g > t[i + 1] - .3 && !schere.drin(x, z, .5)) { t[i] = x; t[i + 1] = g - .05; t[i + 2] = z; for (const [u, v] of [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) feinSetze(Math.floor((H / 2 - z - v) * 4) * W * 4 + Math.floor((x + u + W / 2) * 4), 1); break; } } } for (const k of ['bench', 'waste_basket', 'street_lamp', 'drinking_water', 'traffic_signals']) C[k] = C[k]?.filter(q => !schere.drin(q[0], q[2], .3)); } uhrenBauen(bau.uhren || []);
   for (const f of bodenBauen(bo_)) f();
   // Dächer, Kacheln à 128 m
   for (const t of C.tiles) {
@@ -267,7 +273,7 @@ async function build() {
   const stone = (col, sc) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: .92, side: THREE.DoubleSide }); m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GL_N).replace('#include <map_fragment>', `float hh=(vW.x+vW.z)*.8;float ro=floor(vW.y/${sc});vec2 q=vec2(hh/${sc * 1.9}+.5*mod(ro,2.),vW.y/${sc});vec2 f=abs(fract(q)-.5);float px=fwidth(vW.y)+fwidth(hh);diffuseColor.rgb*=mix(1.,(.8+.35*h21(floor(q)))*(1.-.45*smoothstep(.44,.49,max(f.x,f.y))),1.-smoothstep(.05,.3,px))*(.8+.35*vn(vec2(hh*.3,vW.y)));`); }; m.customProgramCacheKey = () => 'st' + sc; return m; };
-  add(soup(C.deckside), stone(0x9a958a, '0.60'), true); add(soup(C.jetty), new THREE.MeshStandardMaterial({ color: 0x8f755a, roughness: .9, side: THREE.DoubleSide }), true);
+  add(soup(schere ? schere.liste(arr(Float32Array, C.deckside)) : C.deckside), stone(0x9a958a, '0.60'), true); add(soup(schere ? schere.liste(arr(Float32Array, C.jetty)) : C.jetty), new THREE.MeshStandardMaterial({ color: 0x77654f, roughness: .9, side: THREE.DoubleSide }), true);
   // Wasser
   const wmat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .07, metalness: .0, envMapIntensity: .85 });
   Object.assign(U, { tVor: { value: bild.vor.texture }, uVP: { value: bild.vp } }); uf_.anisotropy = 4;
@@ -291,7 +297,7 @@ async function build() {
           for(int i=0;i<9;i++){ float f=(float(i)+jl)/9.,s=s0*exp(mix(-1.9,.55,f)); if(s>150.)break; vec2 p=vW.xz+(w+qu*.35)*s; vec2 r=texture2D(tLicht,vec2((p.x+768.)/1536.,(1024.-p.y)/2048.)).rg; ls+=(pow(r.x,3.6)+pow(r.y,3.)*.8)*exp(-pow(f*2.-1.35,2.)*1.6-s*.012); }
           outgoingLight+=vec3(1.,.60,.26)*ls*uNight*(.55+.45*smoothstep(-.05,.10,wN.x+wN.z))*pow(1.-clamp(dot(-V,vec3(0.,1.,0.)),0.,1.),2.)*2.4; } }
       #include <opaque_fragment>`); };
-  add(soup(C.water), wmat); rathausbruecke({ add, stein: stone(0x9a958a, '0.60'), wasser: wmat });
+  add(soup(schere ? schere.liste(arr(Float32Array, C.water), false) : C.water), wmat); if (tief) promenade({ scene, U, GL_N, wege, bruecken: wege.bruecken, wasser: wmat }); rathausbruecke({ add, stein: stone(0x9a958a, '0.60'), wasser: wmat });
   // Umland
   const fg = new THREE.BufferGeometry(), fv = arr(Float32Array, C.farv), fuv = new Float32Array(fv.length / 3 * 2), fb = C.farbox;
   for (let i = 0, k = 0; i < fv.length; i += 3) { fuv[k++] = (fv[i] - fb[0]) / fb[2]; fuv[k++] = (-fv[i + 2] - fb[1]) / fb[3]; }
@@ -312,7 +318,7 @@ async function build() {
   lindenhof({ scene, groundAt });
   nass = regen({ scene, renderer, U, mobil: mobile });
   rails(); furniture(); signs(); tramCars(); mapBase();
-  volk = await leben({ sicht, scene, U, daten: ld_, teile: lt_, groundAt, trams: () => TA, mobil: mobile, gassen: { daten: gassen, teile: gt_ }, vogel: vo_, enten: gruen.D.ente, figuren: mn_, bild: mb_, ziele: [[167, 222], [-34, 288], [-70, 141]] });
+  volk = await leben({ sitzend: wege.flatMap(w => (w.bank || []).filter((_, i) => i % 3 !== 1).map(([i, v], k) => { const a = Math.max(0, i - 1), b = i + 1, dx = w.x[b] - w.x[a], dz = w.z[b] - w.z[a], l = Math.hypot(dx, dz), nx = -dz / l * v, nz = dx / l * v, q = w.hw - .36, u = (k % 2 ? .38 : -.34); return [w.x[i] + nx * q + dx / l * u, w.y[i], w.z[i] + nz * q + dz / l * u, Math.atan2(nz, -nx)]; })), drin: (x, z, r) => !!schere?.drin(x, z, r), loch: (x, z) => !!tief?.loch(x, z), sicht, scene, U, daten: ld_, teile: lt_, groundAt, trams: () => TA, mobil: mobile, gassen: { daten: gassen, teile: gt_ }, vogel: vo_, enten: gruen.D.ente, figuren: mn_, bild: mb_, ziele: [[167, 222], [-34, 288], [-70, 141]] });
 }
 
 // ---------- Schienen, Fahrdraht ----------
@@ -459,7 +465,7 @@ function anproben(an) {
   anprobe = { a: a0, dreh: 0 };
 }
 function anprobeBild(dt) {
-  const hoch = innerWidth < 760 && innerHeight > innerWidth, h = fig.gross(), d = h * (hoch ? 5.3 : 3.05), c = Math.cos(anprobe.a), s = -Math.sin(anprobe.a), fov = 26, th = Math.tan(fov * Math.PI / 360); fuesse.copy(pos); fuesse.y = groundAt(pos.x, pos.z) ?? pos.y - 1.7; vorher.copy(pos);
+  const hoch = innerWidth < 760 && innerHeight > innerWidth, h = fig.gross(), d = h * (hoch ? 5.3 : 3.05), c = Math.cos(anprobe.a), s = -Math.sin(anprobe.a), fov = 26, th = Math.tan(fov * Math.PI / 360); fuesse.copy(pos); fuesse.y = bodenBei(pos.x, pos.z, pos.y - 1.7) ?? pos.y - 1.7; vorher.copy(pos);
   fig.ablauf(dt, fuesse, lauf.set(0, 0, 0), 0, anprobe.a + anprobe.dreh); fig.s.sichtbar = true; cam.position.set(pos.x + c * d, fuesse.y + 1.25, pos.z + s * d); const blatt = Math.min(560, innerWidth) / innerWidth;
   cam.rotation.set(-Math.atan((1.25 - h * .5) / d) - (hoch ? Math.atan(th * .52) : 0), Math.atan2(c, s) + (hoch ? 0 : Math.atan(blatt * th * cam.aspect)), 0, 'YXZ'); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse;
 }
@@ -552,6 +558,7 @@ function mapBase() {
   x.fillStyle = '#4f9cc9'; for (const p of C.waterpoly) { x.beginPath(); for (const r of p) { for (let i = 0; i < r.length; i += 2) i ? x.lineTo(r[i], r[i + 1]) : x.moveTo(r[i], r[i + 1]); x.closePath(); } x.fill('evenodd'); }
   x.lineCap = x.lineJoin = 'round'; const road = (k, w, c) => { x.lineWidth = w; x.strokeStyle = c; for (const r of C.roads) if (r[1] === k) { x.beginPath(); for (let i = 2; i < r.length; i += 2) x.lineTo(r[i], r[i + 1]); x.stroke(); } };
   road(0, 3, '#59606b'); road(1, 6, '#aab1bb'); road(2, 9, '#d8dce2'); road(3, 12, '#ffffff'); x.lineWidth = 1.5; x.strokeStyle = '#3f63d8'; for (const l of C.tram) { x.beginPath(); for (let i = 0; i < l.length; i += 3) x.lineTo(l[i], l[i + 2]); x.stroke(); }
+  x.lineWidth = 2.6; x.strokeStyle = '#e8c48e'; for (const w of wege) { x.beginPath(); for (let i = 0; i < w.x.length; i += 4) i ? x.lineTo(w.x[i], w.z[i]) : x.moveTo(w.x[i], w.z[i]); x.stroke(); }
   x.setTransform(1, 0, 0, 1, 0, 0); const im = x.getImageData(0, 0, W, H), d = im.data; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (block[(H - 1 - j) * 2 * W * 2 + i * 2] > 230) { const k = (j * W + i) * 4; d[k] = 116; d[k + 1] = 106; d[k + 2] = 96; } x.putImageData(im, 0, 0);
 }
 const mini = $('map').firstChild, mx = mini.getContext('2d');
@@ -582,10 +589,10 @@ function frame(now) {
 }
 // Stehendes braucht je Bild keine neue Lage
 function ruhen() { for (const o of scene.children) if (o.isMesh && !o.userData.regt && !o.material.isMeshBasicMaterial) { o.updateMatrix(); o.matrixAutoUpdate = false; } }
-function umsehen() { const p = cam.position, g = groundAt(p.x, p.z) ?? groundAt(pos.x, pos.z), neu = sicht.schritt(p.x, p.z, ctl.fly || g === null || p.y - g > 3.6 || fz?.an?.art === 'boot' || !menu?.begonnen && ctl.menu); streuen(p, neu); return neu; }
+function umsehen() { const p = cam.position, g = groundAt(p.x, p.z) ?? groundAt(pos.x, pos.z), neu = sicht.schritt(p.x, p.z, ctl.fly || !!tief && tief.ist(pos.x, pos.z, pos.y - 1.7) !== undefined || g === null || p.y - g > 3.6 || fz?.an?.art === 'boot' || !menu?.begonnen && ctl.menu); streuen(p, neu); return neu; }
 function step(dt) { U.uTime.value = T; U.uSicht.value.w = 0; if (!window.__hold) weltSchritt(dt); move(dt, T); moveTrams(T); tuer?.step(dt, pos, cam); const neu = umsehen(); auf?.step(dt, T); volk?.step(dt, T, cam, neu); gruen?.step(cam.position, neu); shadow(); nass?.step(cam, hemi); if (!window.__hold) ton?.step(dt); if ((step.n = (step.n | 0) + 1) % 12 === 1) { stream(); where(); } if (step.n % 6 === 2) tuerHinweis(); if (step.n % 2) drawMini(); { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); bild.size(b.x, b.y); } bild.render(U.uNight.value); }
 async function fahrzeugeLaden() { if (!kern) return; const [f, rq, wh, us] = await Promise.all([gz('data/fahrzeuge.txt'), gz('data/requisiten.txt'), pixels('data/wasser.png'), pixels('data/ufersperre.png')]), qt = {}, hoehe = new Uint16Array(W * H), sperre = new Uint8Array(W * H * 4), teile = {}; await naechstesBild(); for (let i = 0; i < hoehe.length; i++) hoehe[i] = wh.data[i * 4] << 8 | wh.data[i * 4 + 1]; await naechstesBild(); for (let i = 0; i < sperre.length; i++) sperre[i] = us.data[i * 4];
-  (await lese(rq.buffer)).scene.traverse(o => { if (o.isMesh) qt[o.name] = qt[o.parent?.name] = o.geometry; }); (await lese(f.buffer)).scene.traverse(o => { if (o.isMesh) teile[o.name] = teile[o.parent?.name] = o.geometry; }); fz = fahren({ scene, U, volk, kern, teile, wasser: { hoehe, sperre }, W, H, groundAt, block, feinSetze, blocked, fig, ctl, cam, pos, trams: () => TA, ton: () => ton, mobil: mobile }); volk.ich.fz = fz; bahn = volk.ich.tram = mitfahren({ volk, teile, routes, TA, U, groundAt, blocked, fig, ctl, cam, pos, ton: () => ton }); for (const q of START) { const e = fz.stelle(...q); if (e && q[0] === 'auto') Object.assign(e, { typ: 'klein', farbe: volk.F.auto[5] }); }
+  (await lese(rq.buffer)).scene.traverse(o => { if (o.isMesh) qt[o.name] = qt[o.parent?.name] = o.geometry; }); (await lese(f.buffer)).scene.traverse(o => { if (o.isMesh) teile[o.name] = teile[o.parent?.name] = o.geometry; }); fz = fahren({ scene, U, volk, kern, teile, wasser: { hoehe, sperre }, W, H, groundAt, bodenBei, festBei, block, feinSetze, blocked, fig, ctl, cam, pos, trams: () => TA, ton: () => ton, mobil: mobile }); volk.ich.fz = fz; bahn = volk.ich.tram = mitfahren({ volk, teile, routes, TA, U, groundAt, blocked, fig, ctl, cam, pos, ton: () => ton }); for (const q of START) { const e = fz.stelle(...q); if (e && q[0] === 'auto') Object.assign(e, { typ: 'klein', farbe: volk.F.auto[5] }); }
   auftraegeLaden({ ...teile, ...qt }); }
 const belohnt = () => auf?.belohnt();
 function auftraegeLaden(teile) {
@@ -593,12 +600,12 @@ function auftraegeLaden(teile) {
   auf = auftraege({ scene, U, volk, teile, W, H, walk, block, setzeBlock, groundAt, blocked, frei: free, abseits, fig, ctl, cam, pos, welt, routes, abfahrt: ABF, trams: () => TA, zeit: () => T, mobil: mobile, fz: () => fz, bahn: () => bahn, ton: () => ton, laut: ton.laute, pad: () => hand.da, hinweis: (s, d) => hint(s, 1, d), still: () => !!probe }); volk.ich.auftrag = auf; auf.belohnt(); }
 /** Von Hand hingestellt, damit beim Start jede Art zu fahren in Sichtweite ist */
 const START = [['velo', 85.6, 217, 1.95, [3]], ['auto', 109.6, 242, 1.95, [0]], ['boot', 80.0, 211, 1.74, [0, 0]]];
-window.__zh = { baeume: () => gruen.stand0, belag: () => bauM.belag, auf: () => auf, belohnt, bahn: () => bahn, moveTrams, tun2: tun, einsteigenTram, blockiert: blocked, fz: () => fz, steuern: (dt, e) => steuern(dt, e), einsteigen, routes: () => routes, get got() { return got; }, get ganz() { return !!ganz?.da; }, grafik, schatten, sicht: () => sicht, streu,  tuer: () => tuer, fig: () => fig, pos, hand, anproben, tun: () => tun(), key, get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
+window.__zh = { baeume: () => gruen.stand0, belag: () => bauM.belag, auf: () => auf, belohnt, bahn: () => bahn, moveTrams, tun2: tun, einsteigenTram, blockiert: blocked, bodenBei, festBei, tief: () => tief, wege: () => wege, fz: () => fz, steuern: (dt, e) => steuern(dt, e), einsteigen, routes: () => routes, get got() { return got; }, get ganz() { return !!ganz?.da; }, grafik, schatten, sicht: () => sicht, streu,  tuer: () => tuer, fig: () => fig, pos, hand, anproben, tun: () => tun(), key, get quai() { return C.quai; }, ton: () => ton, welt, weltSchritt, nass: () => nass, volk: () => volk, kern: () => kern, gehe: dt => move(dt, 0), tramNah: (t, x, z) => { moveTrams(t); let b = 1e9; for (const m of TA) if (m.elements[15] && (m.elements[0] || m.elements[2])) b = Math.min(b, Math.hypot(m.elements[12] - x, m.elements[14] - z)); return b; }, bild, U, goto, en, cam, ctl, setTime, step, stream, near, ORTE, renderer, groundAt, scene, face, setT: v => T = v };
 build().then(async () => { try { await document.fonts.load('700 26px "Archivo Narrow"'); } catch { }
   const reise = o => { menu.begonnen = true; if (o[6]) goto(o[6].x + 3, o[6].z + 3, 0, o[6].x, o[6].z); else goto(...en(o[1], o[2]), o[5] || 0, ...en(o[3], o[4])); };
   ctl.menu = true; ruhen(); grafik.stell(); cam.fov = 68; cam.updateProjectionMatrix(); cam.position.set(BLICK.x, BLICK.y, BLICK.z); face(BLICK.zx, BLICK.zz); ctl.pitch = BLICK.neigung; setTime(BLICK.zeit); ladung(1);
   ton = klang({ cam, U, welt, ctl, groundAt, blocked, wiese: C.wiese, trams: () => TA, volk: () => volk, brunnen: C.fountain, baeume: arr(Float32Array, C.trees) }); addEventListener('pointerdown', () => ton.start(), { once: true }); addEventListener('keydown', () => ton.start(), { once: true });
-  fig = figur({ volk, dicht: (x, z) => { const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i >= 0 && j >= 0 && i < W * 2 && j < H * 2 && (block[j * W * 2 + i] > 230 || !!tuer?.innen(x, z)); }, boden: (x, z) => tuer?.boden(x, z) ?? groundAt(x, z), eng: () => tuer?.eng(), fest: (x, z) => !fz?.istAuto(x, z), U, scene, baeume: arr(Float32Array, C.trees) });
+  fig = figur({ volk, dicht: (x, z) => { const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i >= 0 && j >= 0 && i < W * 2 && j < H * 2 && (block[j * W * 2 + i] > 230 || !!tuer?.innen(x, z)); }, boden: (x, z, y) => tuer?.boden(x, z) ?? bodenBei(x, z, y), decke: (x, z, y) => tief?.decke(x, z, y) ?? null, unten: (x, z, y) => tief?.ist(x, z, y) !== undefined, eng: () => tuer?.eng(), fest: (x, z) => !fz?.istAuto(x, z), U, scene, baeume: arr(Float32Array, C.trees) });
   if (kern) tuer = flur({ scene, U, volk, groundAt, walk, block, W, Hh: H, feld: { da: () => !!fein, lies: n => fein[n >> 3] >> (n & 7) & 1, setze: feinSetze }, setzeHoehe, setzeBlock, ton: (n, q, spaet) => ton?.einmal(n, { x: q[0], y: q[1] + 1, z: q[2], ref: 3, g: .5, spaet, hall: .25 }) }); volk.ich.zeichne = fig.zeichne; try { fig.s.ego = !!localStorage.getItem('ego'); } catch { }
   menu = { begonnen: false }; const warm = uebersetzen(); menu = Object.assign(menu, menue({ warm,  laut: ton.laut, ctl, welt, setTime: h => { welt.h = Math.floor(welt.h / 24) * 24 + h; setTime(h % 24); }, reise, beginn: () => reise(ORTE[7]), auftraege: () => auf, orte: ORTE, mobil: mobile, tempo, fig, grafik, warteAuf: o => ganz?.da || !o[6] && imStart(o) ? null : bodenRest(), testen, tempoanzeige, anproben, drehen: d => { if (anprobe) anprobe.dreh += d; } })); menuNach = performance.now(); await warm; step(.01); bereitNach = performance.now(); menu.bereit(); ready = window.__ready = true; requestAnimationFrame(frame); const nach = (n = 0) => bodenRest().then(schaerfen).catch(() => { if (n < 5) setTimeout(() => nach(n + 1), 3000 * (n + 1)); }); nach(); fahrzeugeLaden().catch(e => console.error('Fahrzeuge nicht verfügbar:', e.message)).then(async () => { await uebersetzen(); const v = U.uRegen.value; if (nass && v < .02) { U.uRegen.value = .02; nass.step(cam, hemi); U.uRegen.value = v; nass.step(cam, hemi); } });
 }).catch(e => { console.error(e); $('ltxt').textContent = 'Das Spiel konnte nicht geladen werden (' + e.message + '). Bitte lade die Seite neu.'; });
