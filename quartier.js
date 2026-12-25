@@ -48,9 +48,9 @@ export const SATZ = {
   61: 'Unterstrass heisst nach der unteren Strasse, die hier aus der Stadt führte.',
   63: 'Oberstrass liegt an der oberen Strasse. Bis 1893 war es ein eigenes Dorf.',
   71: 'Am Hang des Zürichbergs. Auf dem Friedhof Fluntern liegt James Joyce.',
-  72: 'Am Zeltweg wohnte Gottfried Keller, der Dichter und Staatsschreiber.',
+  72: 'Hottingen war bis 1893 eine eigene Gemeinde. Hier beginnt der Hang des Zürichbergs.',
   81: 'Baden mit Blick auf die Berge: Das Seebad am Utoquai gibt es seit 1890.',
-  82: 'Der Mühlebach trieb hier früher die Mühlen. Heute fliesst er unter dem Boden.' };
+  82: 'Mühlebach gehörte mit dem Seefeld zur Gemeinde Riesbach. Seit 1893 ist es ein Teil der Stadt.' };
 export const leererPass = () => ({ da: [] });
 export function ladePass(o) { const z = leererPass(); if (Array.isArray(o?.da)) for (const q of o.da) if (SATZ[q] && !z.da.includes(q)) z.da.push(q); return z; }
 export const stempeln = (z, q) => !SATZ[q] || z.da.includes(q) ? z : { da: [...z.da, q] };
