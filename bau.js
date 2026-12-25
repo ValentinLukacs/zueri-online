@@ -15,7 +15,23 @@ const STRAHLER = 'float anstrahlung(vec3 p,vec3 n){float y=p.y-14.;return (.10+.
 // Kachelgrösse in Metern, Rauheit, Stärke der Normalen
 const STEIN = { putz: [2.5, 1, 1], sandstein: [2, 1, 1], haustein: [2.4, 1, 1.2], quader: [3, 1, 1], pflaster: [1.6, 1, 1], platten: [3, 1, 1], asphalt: [2, 1, 1], holz: [1, 1, 1], ziegel: [1.8, 1, 1], granit: [1.3, .85, .6, 'sandstein'], bord: [1.3, .85, .6, 'sandstein'], bogen: [2.56, 1, 1], kies: [1.5, 1, 1], rasen: [2, 1, 1], kirchstein: [3, 1, 1, 'quader'], altziegel: [1.8, 1, 1, 'ziegel'] };
 // Bodenbeläge des ganzen Zentrums: Material, Farbton
-export const BELAG = { asphalt: ['asphalt', 0xffeedd, 1.85], gehweg: ['asphalt', 0xffecd2, 2.7], reihen: ['pflaster', 0xffecd4, 1.25], bogen: ['bogen', 0xffefd8, 1.22], platten: ['platten', 0xfff0d6, 1.3], kies: ['kies', 0xffecc8, 1.2], rasen: ['rasen', 0xe6e6a6, 1.02], hof: ['asphalt', 0xffe8cc, 2.3], platzkies: ['kies', 0xe6dfd4, .98], schotter: ['kies', 0xcdbfb2, .62], treppe: ['platten', 0xfffaf0, 1.15], gelb: ['asphalt', 0xffc21a, 3.4], bord: ['bord', 0xb4b2a9], rand: ['bord', 0xa09e96], mauer: ['quader', 0xffffff], stab: ['asphalt', 0x4a5154] };
+/** Was einen Belag alt macht: ausgebesserte Flächen mit Teerfuge, Risse, Schachtdeckel, Kaugummi. p läuft der Strasse entlang, q ist die Lage in der Stadt, art 1 = Fahrbahn, sonst Trottoir */
+const ALTER = /* glsl */`
+float kante(vec2 d,float w,float px){ float m=max(d.x,d.y); return 1.-smoothstep(w,w+px,abs(m)); }
+vec3 belagsalter(vec2 p,vec2 q,float art){
+  float px=max(fwidth(p.x),fwidth(p.y)),nah=1.-smoothstep(.02,.09,px),mit=1.-smoothstep(.10,.45,px); vec3 f=vec3(1.); if(mit<.01)return f;
+  // lange Bahnen vom Belagseinbau, eine Fuge alle paar Meter
+  float bahn=art>.8?3.6:2.4,b=p.x/bahn,bi=floor(b); f*=1.+(bh(vec2(bi,floor(p.y/47.)))-.5)*.07*mit; f*=1.-.22*nah*(1.-smoothstep(.008,.012+px,abs(fract(b)-.5+.5*(step(fract(b),.5)*2.-1.))*bahn))*step(.35,bh(vec2(bi,floor(p.y/31.)+5.)));
+  // Flicken
+  for(int i=0;i<2;i++){ vec2 z=i==0?vec2(11.,8.):vec2(5.3,19.),c=p/z+float(i)*.37,g=floor(c); float r=bh(g+float(i)*17.); if(r<.30){ vec2 m=vec2(bh(g+3.1),bh(g+7.7)),hs=i==0?vec2(.45+1.1*bh(g+1.3),.35+1.3*bh(g+2.9)):vec2(.30+.25*m.x,2.+4.5*bh(g+9.1)); vec2 d=abs((fract(c)-mix(vec2(.3),vec2(.7),m))*z)-hs; float k=max(d.x,d.y); float in_=1.-smoothstep(0.,.02+px,k); f*=mix(1.,(r<.17?.76:1.10)+.06*bh(g+4.),in_*mit); f*=1.-.42*nah*(1.-smoothstep(.012,.02+px,abs(k))); } }
+  // Risse nur dort, wo der Belag müde ist
+  if(nah>.01){ float mued=smoothstep(.50,.62,bn(q*.055+31.)); if(mued>.01){ float r=1.; for(int i=0;i<2;i++){ vec2 u=i==0?p:p.yx; float w=i==0?3.1:6.3,x=u.x+(bn(vec2(u.y*.55,float(i)*9.))-.5)*1.1+(bn(vec2(u.y*2.6,4.))-.5)*.30+(bn(vec2(u.y*11.,7.))-.5)*.07,k=floor(x/w),da=smoothstep(.45,.55,bn(vec2(u.y*.16+k*3.7,k*5.1))),d=abs(fract(x/w)-.5)*w; r*=1.-.50*da*(1.-smoothstep(.004,.010+px*.8,d))*(1.-.35*step(.5,bh(vec2(k,2.)))); } f*=mix(1.,r,mued*nah); } }
+  // Schachtdeckel aus Guss im Betonkranz, auf dem Trottoir kleine eckige Kappen
+  { vec2 z=art>.8?vec2(9.,17.):vec2(5.,13.),c=p/z,g=floor(c); if(bh(g+41.)<(art>.8?.42:.34)){ vec2 d=(fract(c)-mix(vec2(.3),vec2(.7),vec2(bh(g+43.),bh(g+47.))))*z; bool rund=art>.8||bh(g+53.)<.3; float r=rund?length(d):max(abs(d.x),abs(d.y)),R=rund?.33:.19; if(r<R+.12){ float kr=1.-smoothstep(R+.07,R+.07+px,r); f=mix(f,vec3(1.22,1.19,1.12),kr*mit*(rund?.75:0.)); float eis=1.-smoothstep(R,R+px,r); vec2 w=d*(rund?11.:16.); float mu=rund?step(.32,abs(fract(w.x)-.5)+abs(fract(w.y)-.5)-.18):step(.3,fract(w.x+w.y)); vec3 gu=vec3(.46,.44,.42)*mix(1.,.72+.42*mu,nah); f=mix(f,gu,eis*mit); f*=1.-.6*nah*(1.-smoothstep(.008,.014+px,abs(r-R))); } } }
+  // Kaugummi und Tropfen auf dem Trottoir
+  if(art<.8&&nah>.01){ vec2 c=q*1.7,g=floor(c); if(bh(g+61.)<.30){ vec2 d=(fract(c)-.2-.6*vec2(bh(g+67.),bh(g+71.)))/1.7; f*=1.-.30*nah*(1.-smoothstep(.014,.020+px,length(d*vec2(1.,.8+.5*bh(g+73.))))); } }
+  return f; }`;
+export const BELAG = { asphalt: ['asphalt', 0xfffdfa, 1.62], gehweg: ['asphalt', 0xfff9f2, 2.25], reihen: ['pflaster', 0xffecd4, 1.25], bogen: ['bogen', 0xffefd8, 1.22], platten: ['platten', 0xfff0d6, 1.3], kies: ['kies', 0xffecc8, 1.2], rasen: ['rasen', 0xe6e6a6, 1.02], hof: ['asphalt', 0xfff6ea, 1.95], platzkies: ['kies', 0xe6dfd4, .98], schotter: ['kies', 0xcdbfb2, .62], treppe: ['platten', 0xfffaf0, 1.15], gelb: ['asphalt', 0xffc21a, 3.4], bord: ['bord', 0xb4b2a9], rand: ['bord', 0x908f8b], mauer: ['quader', 0xd2cabb], stab: ['asphalt', 0x4a5154] };
 const EINFACH = { patina: { roughness: .72, metalness: .12 }, gold: { color: 0xd9a441, metalness: .85, roughness: .34, emissive: 0xc98a30, emissiveIntensity: 0 }, messing: { color: 0xc79a4e, metalness: 1, roughness: .28 }, kupfer: { metalness: .75, roughness: .5 }, eisen: { metalness: .35, roughness: .48 }, lack: { roughness: .24, metalness: 0 }, stoff: { roughness: .95, side: THREE.DoubleSide }, blatt: { roughness: .7, side: THREE.DoubleSide }, gummi: { roughness: .85 }, stahl: { color: 0xb9b6b0, metalness: .7, roughness: .42 }, frontglas: { color: 0x0a0d11, roughness: .05, metalness: 0, vertexColors: false }, tramglas: { color: 0x0b0f13, roughness: .05, metalness: 0, vertexColors: false, emissive: 0xffd9a0, emissiveIntensity: 0 } };
 
 /** Hängt das Nachtlicht der Stadt an einen Werkstoff ohne eigenen Umbau. */
@@ -36,12 +52,12 @@ export function materialien(U, tex, licht) {
   // Kachelgrösse, Reliefstärke und Eigenheiten eines Belags sind Zahlen (Uniforms), kein eigener Shader: so teilen
   // sich 28 Werkstoffe 8 Programme. Unter Windows dauert das Übersetzen jedes Programms merklich lange.
   const patch = (m, art, kachel, st, stadt = '') => {
-    const uBau = { value: new THREE.Vector3(1 / kachel, st, stadt === 'mauer' ? 1 : 0) }, uArt = { value: new THREE.Vector4(+(stadt === 'asphalt'), +(stadt === 'rasen'), +(stadt === 'treppe'), +(stadt === 'rasen' || kachel === 1.5)) };
+    const uBau = { value: new THREE.Vector3(1 / kachel, st, stadt === 'mauer' ? 1 : 0) }, uArt = { value: new THREE.Vector4({ asphalt: 1, gehweg: .6, hof: .6 }[stadt] || 0, +(stadt === 'rasen'), +(stadt === 'treppe'), +(stadt === 'rasen' || kachel === 1.5)) };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.uniforms.uBau = uBau; s.uniforms.uArt = uArt;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;' + (stadt ? 'if(uBau.z>.5)vM=vec2(dot(vW.xz,normalize(vec2(normal.z,-normal.x)+1e-5)),vW.y);else{float wi=winkel*.15707963;vec2 en=vec2(vW.x+768.,1024.-vW.z);vM=vec2(-sin(wi)*en.x+cos(wi)*en.y,cos(wi)*en.x+sin(wi)*en.y);}' : 'vM=uv;') + 'vNW=normal;');
       if (stadt) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float winkel;uniform vec3 uBau;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;uniform vec3 uBau;uniform vec4 uArt;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS + TUER_GLSL : '') + (art === 'turm' ? STRAHLER : ''));
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight,uNass;uniform vec3 uBau;uniform vec4 uArt;' + LAMPEN + RAUSCH + (art === 'boden' ? GLSL_NASS + TUER_GLSL + ALTER : '') + (art === 'turm' ? STRAHLER : ''));
       if (!kachel) return;
       s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', /* glsl */`
         ${art === 'boden' ? 'offneTuere(vW);' : ''} vec2 kuv=vM*uBau.x; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
@@ -49,7 +65,7 @@ export function materialien(U, tex, licht) {
         ${art === 'wand' || art === 'turm' ? `float hoch=vW.y-8.2; float lauf=bn(vec2(vM.x*2.3,vM.y*.16))*bn(vec2(vM.x*7.,vM.y*.3));
         diffuseColor.rgb*=mix(1.,.95+.09*gr,.9)*(1.-.13*smoothstep(.35,.75,lauf))*(1.-.26*exp(-max(hoch,0.)*2.2)*(.5+.5*gr)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.95,.96,.93),smoothstep(.5,.8,gr)*.3);` : ''}
         ${art === 'boden' ? (stadt ? 'diffuseColor.rgb*=.94+.12*gr;' : 'diffuseColor.rgb*=.86+.26*gr;') : ''}${stadt && art === 'boden' ? 'float fe=smoothstep(.004,.03,fwidth(vM.x)+fwidth(vM.y));vec2 gx=vW.xz;diffuseColor.rgb*=(.90+.20*bn(gx*.085+3.))*(.95+.10*bn(gx*.021));' : ''}
-        ${stadt && art === 'boden' ? 'if(uArt.x>.5){float fl=smoothstep(.62,.66,bn(floor(gx/vec2(7.,3.))+.5)*.6+.4*bn(gx*.05));diffuseColor.rgb*=1.-.07*fl;}if(uArt.y>.5)diffuseColor.rgb*=mix(vec3(.92,.98,.88),vec3(1.12,1.04,.94),bn(gx*.16));' : ''}
+        ${stadt && art === 'boden' ? 'if(uArt.x>.5)diffuseColor.rgb*=belagsalter(vM,gx,uArt.x);if(uArt.y>.5)diffuseColor.rgb*=mix(vec3(.92,.98,.88),vec3(1.12,1.04,.94),bn(gx*.16));' : ''}
         ${stadt && art === 'boden' ? 'float sh=fract(vW.y/.165),sp=fwidth(vW.y/.165);diffuseColor.rgb*=mix(1.,mix(.92,mix(1.05,.55,smoothstep(.70,.74,sh)),1.-smoothstep(.12,.45,sp)),uArt.z);' : ''}
         #ifdef USE_COLOR_ALPHA
         #endif`)
@@ -72,7 +88,7 @@ export function materialien(U, tex, licht) {
   M.belag = {};
   for (const [n, [von, farbe, hell = 1]] of Object.entries(BELAG)) {
     const [k, r, st, q] = STEIN[von], m = M.belag[n] = new THREE.MeshStandardMaterial({ map: tex[(q || von) + '_f'], normalMap: tex[(q || von) + '_n'], roughness: r, color: new THREE.Color(farbe).multiplyScalar(hell) });
-    patch(m, n === 'mauer' ? 'wand' : 'boden', k, st, n === 'rand' ? 'mauer' : ['asphalt', 'rasen', 'treppe', 'mauer'].includes(n) ? n : 'stadt');
+    patch(m, n === 'mauer' ? 'wand' : 'boden', n === 'mauer' ? 1.9 : k, st, n === 'rand' ? 'mauer' : ['asphalt', 'gehweg', 'hof', 'rasen', 'treppe', 'mauer'].includes(n) ? n : 'stadt');
   }
   M.kirchstein.color.setRGB(1.50, 1.47, 1.41); M.altziegel.color.setRGB(1.75, 3.3, 3.9);
   for (const [n, o] of Object.entries(EINFACH)) { const m = M[n] = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); if (['frontglas', 'tramglas'].includes(n)) continue; m.onBeforeCompile = s => beleuchtet(s, U); m.customProgramCacheKey = () => 'einfach'; }

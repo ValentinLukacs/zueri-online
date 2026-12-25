@@ -8,7 +8,7 @@ const DURCH = `varying vec3 vViewPosition;
 struct LambertMaterial{vec3 diffuseColor;float specularStrength;}; varying vec4 vA;
 void RE_Direct_Lambert(const in IncidentLight directLight,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){
   float nl=dot(geometryNormal,directLight.direction),bl=1.-step(.5,vA.y); float vor=mix(saturate(nl),saturate(nl*.72+.28),bl); float hin=bl*(saturate(-nl*.55+.45)*.34+pow(saturate(dot(-geometryViewDir,directLight.direction)),4.)*.75)*vA.x;
-  reflectedLight.directDiffuse+=directLight.color*(vor*BRDF_Lambert(material.diffuseColor)+hin*BRDF_Lambert(material.diffuseColor*vec3(1.35,1.25,.45)));
+  reflectedLight.directDiffuse+=directLight.color*(vor*BRDF_Lambert(material.diffuseColor)+hin*BRDF_Lambert(material.diffuseColor*vec3(1.18,1.14,.60)));
 }
 void RE_IndirectDiffuse_Lambert(const in vec3 irradiance,const in vec3 geometryPosition,const in vec3 geometryNormal,const in vec3 geometryViewDir,const in vec3 geometryClearcoatNormal,const in LambertMaterial material,inout ReflectedLight reflectedLight){float bl=1.-step(.5,vA.y);reflectedLight.indirectDiffuse+=irradiance*BRDF_Lambert(material.diffuseColor)*mix(vec3(1.),vec3(1.75,1.6,1.35),bl);}
 #define RE_Direct RE_Direct_Lambert
@@ -32,12 +32,14 @@ export async function natur({ sicht, scene, U, buf, daten, baeume, farbe, normal
       .replace('#include <map_fragment>', `float holz=step(.5,vA.y);
         // Laub zwischen Kamera und eigener Figur löst sich auf
         if(uSicht.w>.5&&holz<.5){ vec3 a=uSicht.xyz-cameraPosition,b=vWl-cameraPosition; float l=length(a),t=dot(b,a)/l; if(t<l+.15){ float R=mix(.45,1.15,clamp(t/l,0.,1.)),k=smoothstep(R,R*.6,length(b-a/l*t)); if(k>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*.98+.01)discard; } }
-        if(holz<.5){ vec4 s=texture2D(map,vMapUv); float lo=log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*2048.+.001); s.a*=1.+clamp(lo,0.,5.)*.22; diffuseColor=vec4(s.rgb*diffuseColor.rgb,s.a); }
+        if(holz<.5){ vec4 s=texture2D(map,vMapUv); float lo=log2(max(length(dFdx(vMapUv)),length(dFdy(vMapUv)))*2048.+.001); s.a*=1.+clamp(lo,0.,5.)*.22;
+          // einzelne Blätter statt langer Streifen: feines Korn an den Rändern, Büschel verschieden hell, Farbe gedeckter
+          float nah=1.-smoothstep(1.2,3.4,lo),kl=vnn(vWl.xz*13.+vWl.yx*8.),bu=vnn(vWl.zx*2.3-vWl.y*1.9); s.a*=mix(1.,.62+.74*kl,nah*step(vA.w*12.75,6.5)); vec3 c=s.rgb*diffuseColor.rgb*(.74+.46*bu)*mix(1.,.80+.40*kl,nah); c=mix(vec3(dot(c,vec3(.30,.59,.11))),c,.80); diffuseColor=vec4(c*vec3(1.02,.97,1.06),s.a); }
         else{ float art=floor(vA.w*12.75+.5),r=vnn(vec2(atan(vO.x,vO.z)*5.,vO.y*.8))*.6+vnn(vec2(atan(vO.x,vO.z)*17.,vO.y*2.6))*.4; vec3 b=mix(vec3(.105,.082,.064),vec3(.27,.225,.18),r);
           if(art>1.5&&art<2.5){ float f=vnn(vO.xy*vec2(.9,1.4)+vO.z*.9+3.),g=vnn(vO.zy*vec2(1.7,2.1)+vO.x); b=mix(vec3(.20,.19,.125),vec3(.36,.345,.25),smoothstep(.42,.55,f)); b=mix(b,vec3(.12,.115,.08),smoothstep(.60,.72,g)); }
           if(art>5.5&&art<6.5)b*=vec3(1.25,.95,.88); diffuseColor=vec4(b,1.); }`)
       .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\ndiffuseColor.rgb*=mix(.30+.70*vA.x,.55+.45*vA.x,holz)*(1.-.18*uNass);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.35,.5,.15)))*vec3(.80,.90,1.15),uNight*.62);')
-      .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);if(vA.y<.5){vec3 q=texture2D(tNo,vMapUv).xyz*2.-1.;normal=normalize(normal+vec3(q.xy*.75,0.));}vec3 nonPerturbedNormal=normal;')
+      .replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);if(vA.y<.5){vec3 q=texture2D(tNo,vMapUv).xyz*2.-1.;normal=normalize(normal+vec3(q.xy*.45,0.));}vec3 nonPerturbedNormal=normal;')
       .replace('#include <emissivemap_fragment>', '{ vec3 k=lichtBei(vWl,vec3(0.),0.); float bo=texture2D(tLicht,vec2((vWl.x+768.)/1536.,(1024.-vWl.z)/2048.)).b*63.75; totalEmissiveRadiance+=diffuseColor.rgb*k*uNight*.75*(1.-smoothstep(4.,15.,vWl.y-bo)); }'); };
   const tief = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: farbe, alphaTest: .38, side: THREE.DoubleSide });
   tief.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC;').replace('#include <begin_vertex>', '#include <begin_vertex>' + KRONE); };

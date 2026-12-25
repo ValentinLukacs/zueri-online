@@ -55,7 +55,7 @@ vec3 bunt(float h,vec3 grund,float eigen){vec3 a=h<.16?vec3(.60,.05,.04):h<.30?v
       diffuseColor.rgb=(c*L+extra)*uBel;`); };
   m.customProgramCacheKey = () => 'untergrund'; return m; }
 
-export function untergrund({ scene, U, J, satz, bild, mobil, tunnel = [] }) {
+export function untergrund({ scene, U, J, satz, bild, mobil, tunnel = [], boden = null }) {
   const O = [-238.1, -580.7], UX = -.93093592, UZ = -.36518259, W = (u, y, v) => [O[0] + UX * u - UZ * v, y, O[1] + UZ * u + UX * v], uv = (x, z) => [(x - O[0]) * UX + (z - O[1]) * UZ, (x - O[0]) * -UZ + (z - O[1]) * UX], ri = (a, b) => [UX * a - UZ * b, UZ * a + UX * b];
   const E = { uBel: { value: 1 }, uLauf: { value: 0 } }, mat = stoff(E), glas = new THREE.MeshBasicMaterial({ color: 0xcfe0e0, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false, fog: false }), gruppen = {}, S = setzerei(satz), SB = J.sb, MID = 3.45, LM = .85;
   const topf = (n, lage) => gruppen[n] ??= { lage, N: new Netz(), G: new Netz() };
@@ -194,7 +194,7 @@ const breite = nP * 4; for (let k = 0; k < breite; k++) { const v = t => u => mi
     trage(x, y, z) { const [u, v] = uv(x, z); for (const s of J.sch) { const a = (u - s.u) * s.d, w = v - s.v; if (a < .1 || a > s.l - .1 || abs(w) > SB) continue; const st = (s.oben - s.unten) / (s.l - 1.2), i = klemm((a - .6) / (s.l - 1.2), 0, 1); if (abs(mix(s.oben, s.unten, i) - y) > .35) continue; for (const [w0, w1, r] of LAUF) if (r && w > w0 && w < w1) { const [dx, dz] = ri(-r * s.d * .62, 0); return [dx, i > 0 && i < 1 ? r * .62 * st : 0, dz]; } } return null; },
     /** Einmal je Bild vor dem Zeichnen. Gibt an, ob die Stadt darüber verborgen werden kann */
     bild(cam, t, belichtung) { E.uLauf.value = t * .62 / .4; E.uBel.value = .72 / belichtung; (U.uTief ??= { value: 1 }).value = .72 / belichtung; (U.uUnten ??= { value: 0 }).value = cam.position.y < 6.9 ? 1 : 0; tafelMat.color.setScalar(.95 * .72 / belichtung); sm.emissiveIntensity = .5 * .72 / belichtung; glas.opacity = .10; const p = cam.position, [u, v] = uv(p.x, p.z); let nT = 1e9; for (const q of treppenO) nT = min(nT, hypot(q[0] - p.x, q[2] - p.z)); let nS = 1e9; for (const s of J.sch) { const a = klemm((u - s.u) * s.d, 0, s.l); nS = min(nS, hypot(u - s.u - s.d * a, v - s.v)); }
-      const unten = p.y < 7.2 && (raumBei(u, v, 12) || bhfBei(u, v, p.y) || inSch(u, v, p.y - 1)), tiefste = p.y < -.4 && !(u < -10 && u > -172 && v > 105 && p.y > .2), mitte = unten ? !tiefste || nS < 34 : nT < 42 && p.y < 26, tief = unten && (tiefste || nS < 34); for (const [o, l] of netze) o.visible = l === 'mitte' ? mitte : l === 'tief' ? tief : mitte || tief;
+      const g = boden?.(p.x, p.z), unten = p.y < 7.2 && !(g != null && p.y > g + .2) && (raumBei(u, v, 12) || bhfBei(u, v, p.y) || inSch(u, v, p.y - 1)), tiefste = p.y < -.4 && !(u < -10 && u > -172 && v > 105 && p.y > .2), mitte = unten ? !tiefste || nS < 34 : nT < 42 && p.y < 26, tief = unten && (tiefste || nS < 34); for (const [o, l] of netze) o.visible = l === 'mitte' ? mitte : l === 'tief' ? tief : mitte || tief;
       return { unten: !!unten, tief, mitte, stadtweg: !!unten && (tiefste || nT > 26), weit: unten ? 170 : 0 }; } };
 }
 function mix3(a, b, t) { return a.map((q, i) => mix(q, b[i], t)); }

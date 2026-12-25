@@ -264,7 +264,7 @@ function ohneLoch(E, L) { let S = [E]; for (const [u0, u1, v0, v1] of L || []) S
   return S.flatMap(p => p.slice(2).map((q, i) => [p[0], p[i + 1], q])); }
 
 /** Boden, wo neben den Gleisen alte Bauten wegfielen und die Bodendaten darunter ein Loch haben. Liegt 5 cm unter dem übrigen Boden, Treppen bleiben offen */
-const FLICKEN = [[189, 390, -30, -9.2], [174, 202, -10, -8.3], [226, 390, 125.5, 160]];
+const FLICKEN = [[189, 390, -30, -9.2], [174, 202, -10, -8.3], [226, 390, 125.5, 160], [-173, -126, 84, 141]];
 export function flicken(M, groundAt) {
   const P = [], N = [], I = [], S = 1.5, y = (u, v) => { const [x, z] = M.lage.welt(u, v); return groundAt(x, z); };
   for (const [u0, u1, v0, v1] of FLICKEN) for (let u = u0; u < u1; u += S) for (let v = v0; v < v1; v += S) {
