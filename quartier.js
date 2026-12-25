@@ -1,0 +1,57 @@
+// Kreise und Quartiere: welcher Ort gehört wohin, wie belebt ist er zu welcher Stunde, wer ist unterwegs. Dazu der Quartierpass.
+// Nur Regeln, ohne Bild und ohne Zeitgeber. Dieselbe Datei kann später auf dem Server laufen. Daten: kreise/bau.py
+let R = null, D = null;
+export function ladeQuartiere(d) { D = d; R = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { R.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } return d; }
+/** Amtliche Nummer des Quartiers, 0 auf dem See. Die Zehnerstelle ist der Kreis */
+export const quartierBei = (x, z) => !R ? 0 : R[Math.max(0, Math.min(D.h - 1, Math.floor((z + 1024) / 4))) * D.b + Math.max(0, Math.min(D.b - 1, Math.floor((x + 768) / 4)))];
+export const kreisVon = q => Math.floor(q / 10), nameVon = q => D?.name[q] || 'Zürichsee';
+
+// Belebung über den Tag, Stützpunkte [Stunde, Anteil]. Von Hand gesetzt. Der Nachtanteil folgt der Zahl der bewilligten Nachtcafés je Quartier (Stadt Zürich, 2025)
+const TAG = {
+  altstadt: [[0, .62], [2, .34], [4, .10], [6, .16], [9, .72], [12, 1], [17, 1], [21, 1], [24, .62]],
+  city: [[0, .30], [2, .14], [5, .10], [7, .82], [9, .85], [12, 1], [18, 1], [20, .62], [24, .30]],
+  hoch: [[0, .12], [5, .05], [7, .55], [8, 1], [17, 1], [19, .5], [22, .22], [24, .12]],
+  ausgang: [[0, 1], [2, .92], [4, .5], [6, .22], [9, .55], [12, .8], [17, .85], [20, 1], [24, 1]],
+  wohnen: [[0, .10], [5, .05], [7, .75], [9, .6], [12, .8], [17, 1], [19, .8], [22, .25], [24, .10]],
+  see: [[0, .16], [4, .06], [7, .6], [11, 1], [19, 1], [21, .7], [24, .16]] };
+// wer: Neigung zu eiligen Leuten im Anzug, Laufenden, Handy, Kinderwagen und Familien, zu zweit. mehr: zusätzliche Wege, wo die Karte wenige kennt
+export const ART = {
+  11: { tag: 'altstadt', wer: { eil: .03, lauf: .01, handy: .14, wagen: .03, kind: .06, paar: .34 }, stimme: 1.15, nacht: 1, mehr: 1 },
+  12: { tag: 'hoch', wer: { eil: .06, lauf: .04, handy: .20, wagen: .01, kind: .01, paar: .26 }, stimme: .9, nacht: .3, mehr: 1, jung: 1 },
+  13: { tag: 'altstadt', wer: { eil: .07, lauf: .01, handy: .10, wagen: .04, kind: .06, paar: .26 }, stimme: 1, nacht: .5, mehr: 1 },
+  14: { tag: 'city', wer: { eil: .27, lauf: .01, handy: .14, wagen: .02, kind: .03, paar: .16 }, stimme: 1, nacht: .6, mehr: 1 },
+  24: { tag: 'see', wer: { eil: .16, lauf: .11, handy: .08, wagen: .06, kind: .08, paar: .20 }, stimme: .8, nacht: .3, mehr: 1 },
+  42: { tag: 'ausgang', wer: { eil: .03, lauf: .01, handy: .16, wagen: .03, kind: .03, paar: .40 }, stimme: 1.4, nacht: 1, mehr: 3, jung: .6 },
+  51: { tag: 'ausgang', wer: { eil: .05, lauf: .02, handy: .18, wagen: .04, kind: .04, paar: .30 }, stimme: 1.2, nacht: .8, mehr: 3, jung: .8 },
+  61: { tag: 'wohnen', wer: { eil: .06, lauf: .04, handy: .08, wagen: .08, kind: .10, paar: .16 }, stimme: .8, nacht: .1, mehr: 2 },
+  63: { tag: 'wohnen', wer: { eil: .03, lauf: .05, handy: .12, wagen: .08, kind: .10, paar: .20 }, stimme: .8, nacht: .1, mehr: 2, jung: .5 },
+  71: { tag: 'hoch', wer: { eil: .06, lauf: .08, handy: .08, wagen: .08, kind: .08, paar: .16 }, stimme: .7, nacht: 0, mehr: 4 },
+  72: { tag: 'wohnen', wer: { eil: .06, lauf: .05, handy: .07, wagen: .10, kind: .12, paar: .20 }, stimme: .8, nacht: .1, mehr: 4 },
+  81: { tag: 'see', wer: { eil: .04, lauf: .16, handy: .06, wagen: .09, kind: .10, paar: .24 }, stimme: 1, nacht: .2, mehr: 3 },
+  82: { tag: 'wohnen', wer: { eil: .08, lauf: .06, handy: .08, wagen: .08, kind: .10, paar: .22 }, stimme: .9, nacht: .1, mehr: 2 } };
+const LEER = { tag: 'see', wer: { eil: .05, lauf: .05, handy: .08, wagen: .05, kind: .08, paar: .20 }, stimme: 1, nacht: 0, mehr: 1 };
+export const artVon = q => ART[q] || LEER;
+/** Anteil der Leute, die zu dieser Stunde unterwegs sind, 0 bis 1 */
+export function belebt(q, stunde) { const t = TAG[artVon(q).tag]; stunde = (stunde % 24 + 24) % 24; let i = 0; while (i < t.length - 2 && t[i + 1][0] < stunde) i++; const [a, u] = t[i], [b, v] = t[i + 1]; return u + (v - u) * Math.max(0, Math.min(1, (stunde - a) / (b - a))); }
+/** Wie laut die Nachtlokale sind: von 22 bis 5 Uhr */
+export const nachtklang = stunde => { stunde %= 24; return Math.max(0, Math.min(1, stunde > 12 ? stunde - 21.5 : 5 - stunde)); };
+
+// ---------- Quartierpass: in jedem Quartier steht ein Stempelkasten
+export const SATZ = {
+  11: 'Am rechten Ufer der Limmat. Das Niederdorf heisst hier einfach Dörfli.',
+  12: 'Das Hauptgebäude der ETH entwarf Gottfried Semper. Hinauf fährt seit 1889 die Polybahn.',
+  13: 'Auf dem Lindenhof stand vor bald zweitausend Jahren ein römischer Zollposten, später ein Kastell.',
+  14: 'Unter der Bahnhofstrasse liegt der alte Fröschengraben. Er gehörte zur Stadtbefestigung.',
+  24: 'Seit 1893 bei der Stadt. Das Arboretum am See gehört zu den Quaianlagen von 1887.',
+  42: 'Hier war Aussersihl, das Dorf jenseits der Sihl. Nachts geht im Kreis 4 das Licht nicht aus.',
+  51: 'Der Kreis 5 heisst auch Industriequartier. Zwischen Gleisen und Limmat standen die Fabriken.',
+  61: 'Unterstrass heisst nach der unteren Strasse, die hier aus der Stadt führte.',
+  63: 'Oberstrass liegt an der oberen Strasse. Bis 1893 war es ein eigenes Dorf.',
+  71: 'Am Hang des Zürichbergs. Auf dem Friedhof Fluntern liegt James Joyce.',
+  72: 'Am Zeltweg wohnte Gottfried Keller, der Dichter und Staatsschreiber.',
+  81: 'Baden mit Blick auf die Berge: Das Seebad am Utoquai gibt es seit 1890.',
+  82: 'Der Mühlebach trieb hier früher die Mühlen. Heute fliesst er unter dem Boden.' };
+export const leererPass = () => ({ da: [] });
+export function ladePass(o) { const z = leererPass(); if (Array.isArray(o?.da)) for (const q of o.da) if (SATZ[q] && !z.da.includes(q)) z.da.push(q); return z; }
+export const stempeln = (z, q) => !SATZ[q] || z.da.includes(q) ? z : { da: [...z.da, q] };
+export const ZIEL = Object.keys(SATZ).length, voll = z => z.da.length >= ZIEL;
