@@ -92,6 +92,11 @@ export async function leben({ frei = null, dazu = {}, weg = () => false, gaenge 
   gruppe(Ga.pfeiler, 85, 0, 2, p => { const f = F.laden[p[5]]; S.pfeilerfuss.setze(lage(p[0], p[1], p[2], p[3]), f); S.pfeiler.setze(lage(p[0], p[1] + .42, p[2], p[3], 1, p[4] - .5, 1), f); S.pfeilerkopf.setze(lage(p[0], p[1] + p[4], p[2], p[3]), f); });
   gruppe(Ga.sims, 110, 0, 2, p => S.sims.setze(lage(p[0], p[1], p[2], p[3], 1, 1, p[4]), F.laden[p[5]]));
   gruppe(Ga.sockel, 85, 0, 2, p => S.sockel.setze(lage(p[0], p[1], p[2], p[3], 1, 1, p[4]), F.laden[p[5]]));
+  // Geschäftshäuser der Bahnhofstrasse: Steinteile im Ton des Hauses (scripts/geschaeftshaus.py, bau/geschaeftshaus_teile.py)
+  if (Ga.stein) { const T_ = lin(Ga.stein).map(c => c.multiplyScalar(.93)), se = (n, p, t, sy = 1, sz = 1) => S[n].setze(lage(p[0], p[1], p[2], p[3], 1, sy, sz), null, T_[t]);
+    teil('g_pfeiler', 260); teil('g_gurt', 260, false); teil('g_kranz', 1500); for (let i = 0; i < 3; i++) teil('g_verd_' + i, 420); for (let i = 0; i < 2; i++) teil('g_balkon_' + i, 60);
+    gruppe(Ga.g_pfeiler, 120, 0, 2, p => se('g_pfeiler', p, p[6], p[4], p[5])); gruppe(Ga.g_gurt, 230, 0, 2, p => se('g_gurt', p, p[5], 1, p[4])); gruppe(Ga.g_kranz, 240, 0, 2, p => se('g_kranz', p, p[5], 1, p[4]));
+    gruppe(Ga.g_verd, 170, 0, 2, p => se('g_verd_' + p[4], p, p[5])); gruppe(Ga.g_balkon, 190, 0, 2, p => se('g_balkon_' + p[4], p, p[5])); }
   gruppe(Ga.erker, 210, 0, 2, p => S['erker_' + p[4]].setze(lage(p[0], p[1], p[2], p[3]), F.erker[p[5]], null, null, null, 0, zufall(p[0] * 3.1) < .62 ? -3 : -1));
   gruppe(Ga.stufe, 60, 0, 2, p => S.stufe.setze(lage(p[0], p[1], p[2], p[3])));
   gruppe(Ga.laterne, 170, 0, 2, p => S.laterne.setze(lage(p[0], p[1], p[2], p[3])));
