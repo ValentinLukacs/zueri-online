@@ -2,7 +2,7 @@
 // Regel: Putz und Ziegel tragen warme, ruhige Töne. Schatten sind kühl, aber nie schwarz. Kräftige Farben gehören Trams, Läden, Blumen und Zielen.
 import * as THREE from 'three';
 const f3 = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
-const wahl = (n, x, l) => l.map(f3).reduceRight((r, c, i) => i === l.length - 1 ? c : `(${x}<${((i + 1) / l.length).toFixed(4)}?${c}:${r})`, '');
+const wahl = (n, x, l) => l.map(f3).reduceRight((r, c, i, a) => i === l.length - 1 ? c : `(${x}<${((i + 1) / l.length).toFixed(4)}?${c}:${r})`, '');
 
 export const LICHT = {
   sonne: { hoch: [1, .93, .80], tief: [1, .62, .34], mond: 0x9db8ff }, // Sonnenfarbe mittags und am Horizont
@@ -29,13 +29,13 @@ export const TOENE = {
   haar: ['#2a1f1a', '#4a3324', '#7a5434', '#b98a4e', '#1a1716', '#8c8680', '#a2573a'],
   anzug: ['#2f3338', '#38435a', '#4a4f57', '#2b3447', '#6b6459'], jacke: ['#5f6b52', '#7a5a3c', '#3b5673', '#8c7a5e', '#4a4f57', '#8a4a3a'], tasche: ['#6b4630', '#2b2a2c', '#c9b48a', '#3b4a60', '#5c6a4a', '#8c3f35', '#d8cdb4', '#a9794a'],
   schirm: ['#23262b', '#2f4a6b', '#23262b', '#8c2f2a', '#3d5a4c', '#2a2d31', '#d8a63a', '#7f9fb5'],
-  laden: ['#1f4a3a', '#6b2420', '#22405f', '#6e4524', '#2a2826', '#7d6a3c', '#4f6d6a', '#8c4a3a'], tuere: ['#5a3420', '#1f4a3a', '#6b2420', '#2f4a66', '#7a5230', '#40382f', '#5c6f5a', '#8a5a34'], erker: ['#d9cdb0', '#4d6b58', '#a8b8b4', '#8a4a38', '#c9a566', '#5f7488', '#b9a58a', '#6e4a30'],
+  laden: ['#1f4a3a', '#6b2420', '#22405f', '#6e4524', '#2a2826', '#7d6a3c', '#4f6d6a', '#8c4a3a', '#151515', '#e6e3db', '#8d9196', '#3a3f45', '#a98f63', '#b8551a', '#8f1f27', '#00553b', '#1b2f52', '#c6b397', '#d9b53a', '#6f1d38', '#9db39f', '#dcc0bd', '#452b1d', '#4d97a6'], tuere: ['#5a3420', '#1f4a3a', '#6b2420', '#2f4a66', '#7a5230', '#40382f', '#5c6f5a', '#8a5a34'], erker: ['#d9cdb0', '#4d6b58', '#a8b8b4', '#8a4a38', '#c9a566', '#5f7488', '#b9a58a', '#6e4a30'],
   haarAlt: ['#b9b5ae', '#8c8680', '#d6d2ca', '#a39a90'], haarDunkel: ['#1a1716', '#2a1f1a', '#231a18'],
   wimpel: [['#2f63a8', '#f4f1e8'], ['#c8473a', '#f4f1e8', '#e0a83c', '#3f7a68'], ['#f4f1e8', '#e0a83c', '#4f86a8']],
 };
 
 export const GLSL_LADEN = `
-vec3 ladenTon(float f){return ${TOENE.laden.map(f3).reduceRight((r, c, i) => i === 7 ? c : `(f<${i}.5?${c}:${r})`, '')};}
+vec3 ladenTon(float f){return ${TOENE.laden.map(f3).reduceRight((r, c, i, a) => i === a.length - 1 ? c : `(f<${i}.5?${c}:${r})`, '')};}
 `;
 // Wasser: klares Grün der Limmat, Blaugrün des Sees, am Ufer sieht man auf den kiesigen Grund
 export const GLSL_WASSER = `
