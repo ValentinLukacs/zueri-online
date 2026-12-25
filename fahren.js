@@ -3,9 +3,12 @@
 import * as THREE from 'three';
 const klemm = (a, b, x) => Math.max(a, Math.min(b, x)), nahe = (a, b, k) => a + (b - a) * k, winkel = a => Math.atan2(Math.sin(a), Math.cos(a)), V3 = THREE.Vector3;
 const zufall = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
-export const AUTOS = ['klein', 'kombi', 'limo', 'klein', 'kombi', 'bus'];
+export const ARTEN = ['klein', 'kompakt', 'kombi', 'limo', 'strom', 'suv', 'suvg', 'bus'];
+// Mischung: Anteil der Elektroautos nach dem Fahrzeugbestand der Stadt Zürich 2026 (8 von 100), die übrigen Bauarten geschätzt
+const MIX = [[16, 'klein'], [41, 'kompakt'], [57, 'kombi'], [65, 'limo'], [73, 'strom'], [89, 'suv'], [94, 'suvg'], [100, 'bus']];
+export const autoArt = i => { const z = zufall(i) * 100; return MIX.find(m => z < m[0])[1]; };
 // Masse aus bau/fahrzeuge.py: Achsen, Radabstand, Radgrösse, Fahrersitz und Lenkrad
-const MASS = { klein: { xv: 1.22, xh: -1.3, y: .765, r: .31, sitz: [-.40, .50], lenk: [.12, .84] }, kombi: { xv: 1.48, xh: -1.46, y: .805, r: .335, sitz: [-.32, .50], lenk: [.2, .84] }, limo: { xv: 1.47, xh: -1.41, y: .795, r: .335, sitz: [-.32, .50], lenk: [.2, .84] }, bus: { xv: 1.695, xh: -1.595, y: .865, r: .34, sitz: [.72, .74], lenk: [1.24, 1.08] } };
+const MASS = {klein: {xv: 1.13, xh: -1.27, y: 0.725, r: 0.305, sitz: [-0.18, 0.5], lenk: [0.16, 0.888]}, kompakt: {xv: 1.29, xh: -1.33, y: 0.78, r: 0.325, sitz: [-0.24, 0.5], lenk: [0.27, 0.875]}, kombi: {xv: 1.425, xh: -1.295, y: 0.8, r: 0.33, sitz: [-0.22, 0.5], lenk: [0.36, 0.875]}, limo: {xv: 1.52, xh: -1.31, y: 0.805, r: 0.335, sitz: [-0.2, 0.5], lenk: [0.4, 0.875]}, strom: {xv: 1.52, xh: -1.37, y: 0.815, r: 0.345, sitz: [-0.2, 0.5], lenk: [0.62, 0.854]}, suv: {xv: 1.35, xh: -1.33, y: 0.805, r: 0.355, sitz: [-0.2, 0.58], lenk: [0.32, 1.004]}, suvg: {xv: 1.58, xh: -1.34, y: 0.86, r: 0.385, sitz: [-0.14, 0.58], lenk: [0.44, 1.071]}, bus: {xv: 1.63, xh: -1.47, y: 0.845, r: 0.345, sitz: [0.72, 0.66], lenk: [1.28, 1.042]}};
 // Kamera: Höhe des Drehpunkts, Abstand, Neigung; nah: Augen am Steuer; vmax für Bildwinkel und Klang
 const ART = {
   velo: { nr: 0, hoch: 1.55, weit: 3.7, neig: -.17, vmax: 10, lang: .88, breit: .28, auge: [-.02, 1.62, 0], ab: .85, was: 'Velo fahren', hin: 1.7 },
@@ -30,27 +33,27 @@ class Band {
 }
 
 /** teile: Formen aus data/fahrzeuge.txt, wasser: { hoehe: Uint16Array 1 m, sperre: Uint8Array 0,5 m }, trams(): Wagenmatrizen */
-export function fahren({ zuege, scene, U, volk, kern, teile, wasser, W, H, groundAt, bodenBei = groundAt, festBei = blocked, block, feinSetze, blocked, fig, ctl, cam, pos, trams, ton, mobil, tunnel = [] }) {
+export function fahren({ zuege, schiffe, scene, U, volk, kern, teile, wasser, W, H, groundAt, bodenBei = groundAt, festBei = blocked, block, feinSetze, blocked, fig, ctl, cam, pos, trams, ton, mobil, tunnel = [] }) {
   const { k } = kern, D = volk.D, V_ = volk.V_, fz = k.kern_fahrzeug(), DMAX = 72, dp = k.kern_speicher(DMAX * 12), zst = () => new Float32Array(k.memory.buffer, fz, 10);
   const see = (() => { const a = k.kern_speicher(W * H * 2), b = k.kern_speicher(W * H * 4); new Uint8Array(k.memory.buffer, a, W * H * 2).set(new Uint8Array(wasser.hoehe.buffer)); new Uint8Array(k.memory.buffer, b, W * H * 4).set(wasser.sperre); return k.kern_karte(W, H, a, b); })();
   const wasserAt = (x, z) => { const i = Math.floor(x + W / 2), j = Math.floor(H / 2 - z); if (i < 0 || j < 0 || i >= W || j >= H) return null; const v = wasser.hoehe[j * W + i]; return v ? v / 100 - 10 : null; };
   const seeZu = (x, z) => { const i = Math.floor((x + W / 2) * 2), j = Math.floor((H / 2 - z) * 2); return i < 0 || j < 0 || i >= W * 2 || j >= H * 2 || wasser.sperre[j * W * 2 + i] > 200; };
 
   // ---------- Bild
-  const viel = mobil ? 14 : 26, S = {}, schwarm = (n, m) => S[n] = volk.neuerSchwarm(teile[n], m); for (const a of ['klein', 'kombi', 'limo', 'bus']) { schwarm('n_' + a, viel); schwarm('nb_' + a, viel); } schwarm('n_rad', viel * 4); schwarm('n_lenkrad', viel); for (const n of ['v_rahmen', 'v_lenker', 'v_kurbel']) schwarm(n, 18); schwarm('v_rad', 36); schwarm('v_pedal', 36); schwarm('b_rumpf', 6); schwarm('b_aussen', 6);
-  const glas = new THREE.MeshStandardMaterial({ color: 0x10171b, roughness: .04, metalness: 0, transparent: true, opacity: .40, side: THREE.DoubleSide, depthWrite: false }), scheibe = {}; for (const [n, m] of [['ng_klein', viel], ['ng_kombi', viel], ['ng_limo', viel], ['ng_bus', viel], ['b_glas', 6]]) { const o = scheibe[n] = new THREE.InstancedMesh(teile[n], glas, m); o.count = 0; o.frustumCulled = false; o.userData.regt = true; o.renderOrder = 5; scene.add(o); }
+  const viel = mobil ? 14 : 26, S = {}, schwarm = (n, m) => S[n] = volk.neuerSchwarm(teile[n], m); for (const a of ARTEN) { schwarm('n_' + a, viel); schwarm('nb_' + a, viel); } schwarm('n_rad', viel * 4); schwarm('n_lenkrad', viel); for (const n of ['v_rahmen', 'v_lenker', 'v_kurbel']) schwarm(n, 18); schwarm('v_rad', 36); schwarm('v_pedal', 36); schwarm('b_rumpf', 6); schwarm('b_aussen', 6);
+  const glas = new THREE.MeshStandardMaterial({ color: 0x10171b, roughness: .04, metalness: 0, transparent: true, opacity: .40, side: THREE.DoubleSide, depthWrite: false }), scheibe = {}; for (const [n, m] of [...ARTEN.map(a => ['ng_' + a, viel]), ['b_glas', 6]]) { const o = scheibe[n] = new THREE.InstancedMesh(teile[n], glas, m); o.count = 0; o.frustumCulled = false; o.userData.regt = true; o.renderOrder = 5; scene.add(o); }
   const M = new THREE.Matrix4(), M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new V3(), EINS = new V3(1, 1, 1), G = new V3();
   const teil = (B, x, y, z, rx = 0, ry = 0, rz = 0, g = 1) => M2.multiplyMatrices(B, M1.compose(P.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz, 'YXZ')), g === 1 ? EINS : G.setScalar(g)));
   const lage = (o, x, y, z, a, nick, roll) => o.compose(P.set(x, y, z), Q.setFromEuler(E.set(roll, a, nick, 'YXZ')), EINS);
   const pane = (n, B) => { const o = scheibe[n]; if (o.count < o.instanceMatrix.count) o.setMatrixAt(o.count++, B); };
   /** z: { rad (Drehung), lenk, brems, an } */
-  function auto(a, B, farbe, z) { const m = MASS[a], l = z.an ? -1 : -2; if (S['n_' + a].n >= viel) return false; S['n_' + a].setze(B, farbe, null, null, null, 0, l); S['nb_' + a].setze(B, null, null, null, null, 0, z.brems ? -4 : l); pane('ng_' + a, B);
+  function auto(a, B, farbe, z) { const m = MASS[a], l = z.an ? -1 : -2; if (S.n_lenkrad.n >= viel) return false; S['n_' + a].setze(B, farbe, null, null, null, 0, l); S['nb_' + a].setze(B, null, null, null, null, 0, z.brems ? -4 : l); pane('ng_' + a, B);
     for (const [x, v] of [[m.xv, 1], [m.xh, 0]]) for (const s of [1, -1]) { M2.multiplyMatrices(B, M1.compose(P.set(x, m.r, s * m.y), Q.setFromEuler(E.set(0, (s > 0 ? Math.PI : 0) - (v ? z.lenk * .5 : 0), s * z.rad, 'YXZ')), G.setScalar(m.r / .33))); S.n_rad.setze(M2); }
     S.n_lenkrad.setze(teil(B, m.lenk[0], m.lenk[1], -.36, 0, 0, .4).multiply(M1.makeRotationX(z.lenk * 1.7))); return true; }
   function velo(B, farbe, z) { const l = z.an ? -1 : -2, w = -z.kurbel; S.v_rahmen.setze(B, farbe, null, null, null, 0, l); S.v_rad.setze(teil(B, -.53, .345, 0, 0, 0, -z.rad)); teil(B, .335, .70, 0, 0, -z.lenk * .42, 0); const L = lenkM.copy(M2); S.v_lenker.setze(L, farbe, null, null, null, 0, l); S.v_rad.setze(teil(L, .195, -.355, 0, 0, 0, -z.rad)); S.v_kurbel.setze(teil(B, -.10, .295, 0, 0, 0, w)); for (const s of [1, -1]) S.v_pedal.setze(teil(B, -.10 + s * .17 * Math.cos(w), .295 + s * .17 * Math.sin(w), s * .125)); }
   const lenkM = new THREE.Matrix4();
   function boot(B, farbe, z) { S.b_rumpf.setze(B, farbe, null, null, null, 0, z.an ? -1 : -2); pane('b_glas', B); S.b_aussen.setze(teil(B, -2.95, 0, 0, 0, z.lenk * .5, 0)); S.n_lenkrad.setze(teil(B, .74, .74, -.36, 0, 0, .3).multiply(M1.makeRotationX(z.lenk * 1.7))); }
-  const F = volk.F, autoFarbe = i => { const l = F.auto; return l[Math.floor(zufall(i) * l.length) % l.length]; }, autoArt = i => AUTOS[Math.floor(zufall(i) * 6)];
+  const F = volk.F, autoFarbe = i => { const l = F.auto; return l[Math.floor(zufall(i) * l.length) % l.length]; };
   // Stehende Autos sind im Hindernisraster so fest wie Häuser, die Kamera darf aber über sie hinweg
   const autoZ = new Uint8Array(W * H * 4 >> 3), istAuto = (x, z) => { const i = Math.floor((H / 2 - z) * 2) * W * 2 + Math.floor((x + W / 2) * 2); return !!(autoZ[i >> 3] & 1 << (i & 7)); };
   const steht = { rad: 0, lenk: 0, brems: false, an: false, kurbel: .6 };
@@ -84,7 +87,7 @@ export function fahren({ zuege, scene, U, volk, kern, teile, wasser, W, H, groun
     if (art === 'velo' && festBei(q[0], q[2], q[1] + .1) && unter(q)) { const c = f[3], s = f[4], v = (-s * -Math.sin(ctl.yaw) + c * -Math.cos(ctl.yaw)) < 0 ? -1 : 1; f[0] = pos.x; f[1] = pos.y - 1.7; f[2] = pos.z; f[3] = -s * v; f[4] = c * v; } // aus dem Ständer gehoben, längs in die Gasse gestellt
     vor.set(f); rest = 0; will = false;
     z_ = { art, A, i, q, a: art === 'auto' ? q.typ ?? autoArt(i) : null, farbe: art === 'auto' ? q.farbe ?? autoFarbe(i + 77) : art === 'velo' ? F.velo[q[4]] : F.boot[q[5]], v: 0, vAlt: 0, bes: 0, quer: 0, rad: 0, kurbel: .6, tritt: 0, nick: 0, nv: 0, roll: 0, rv: 0, halt: 1, lenk: 0, gas: 0, brems: false, x: f[0], y: f[1], z: f[2], dx: f[3], dz: f[4], sy: f[1], stoss: 0, weg: 0, zeit: 0, hupe: 0, still: 0 };
-    if (A.nr === 1) { z_.auge = [MASS[z_.a].sitz[0] + .04, MASS[z_.a].sitz[1] + .70, -.36]; } else z_.auge = A.auge; altCam.copy(cam.position); blend = 1; maus = 9; yawZuletzt = ctl.yaw; fig.s.sichtbar = false; ton()?.einmal?.(art === 'auto' ? 'tuer_zu' : 'gras1', { g: .5 }); kiel.p.length = 0; for (const s of spur) s.p.length = 0; return z_; }
+    if (A.nr === 1) { z_.auge = [MASS[z_.a].sitz[0] - .10, MASS[z_.a].sitz[1] + .68, -.36]; if (fig.s.ego) ctl.pitch = -.12; } else z_.auge = A.auge; altCam.copy(cam.position); blend = 1; maus = 9; yawZuletzt = ctl.yaw; fig.s.sichtbar = false; ton()?.einmal?.(art === 'auto' ? 'tuer_zu' : 'gras1', { g: .5 }); kiel.p.length = 0; for (const s of spur) s.p.length = 0; return z_; }
 
   /** Platz zum Aussteigen suchen: links, rechts, hinten, vorn; aus dem Boot ans nächste Ufer */
   /** Führt von hier ein Weg in die Stadt? Sonst stünde man auf der Mauer vor dem Geländer fest */
@@ -96,6 +99,7 @@ export function fahren({ zuege, scene, U, volk, kern, teile, wasser, W, H, groun
   function aus(hart) { if (!z_) return null; const p = platz(); if (!p && !hart) { will = false; return z_.art === 'boot' ? 'Zum Aussteigen näher ans Ufer' : 'Hier ist kein Platz zum Aussteigen'; } const { q, art } = z_; q[0] = z_.x; q[1] = z_.y - (art === 'boot' ? 0 : 0); q[2] = z_.z; q[3] = Math.atan2(-z_.dz, z_.dx); if (art === 'auto') { q[4] = Math.atan(neigung(z_, 1.4)[0]); q.typ = z_.a; q.farbe = z_.farbe; } q.eigen = true; q.weg = false; sperre(art, q, true); const a = q[3]; ton()?.einmal?.(art === 'auto' ? 'tuer_zu' : 'gras1', { g: .5 }); ton()?.fahrzeug?.(null); const w = z_; z_ = null; will = false; licht.o.visible = false; volk.neuZeichnen(); volk.ich.fahrt = null; if (p) { pos.set(p[0], p[1] + 1.7, p[2]); fig.neu(a); } return { p, art: w.art }; }
 
   const di = []; function dinge() { di.length = 0; const { x, z, art } = z_, kreis = (X, Z, dx, dz, l, r) => { if (Math.hypot(X - x, Z - z) < 26) for (const u of l) if (di.length < DMAX) di.push([X + dx * u, Z + dz * u, r]); };
+    if (art === 'boot') schiffe?.()?.dinge(x, z, (X, Z, r) => { if (di.length < DMAX) di.push([X, Z, r]); });
     if (art !== 'boot') { zuege?.()?.dinge(x, z, (X, Z, r) => { if (di.length < DMAX) di.push([X, Z, r]); }); for (const c of volk.wagen) if (Math.abs(c.y - z_.y) < 2.5) kreis(c.x, c.z, c.dx, c.dz, [-1.35, 0, 1.35], .92); for (const m of trams()) { const e = m?.elements; if (e && (e[0] || e[2]) && Math.abs(e[13] - z_.y) < 3) kreis(e[12], e[14], e[0], e[2], [-2.6, 0, 2.6], 1.28); } }
     else for (const q of D.boot) if (!q.weg) { const c = Math.cos(q[3]), s = -Math.sin(q[3]); kreis(q[0], q[2], c, s, q[4] === 0 ? [-1.8, 0, 1.6] : [-1, .9], q[4] === 0 ? .85 : .62); }
     di.sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z)); const f = new Float32Array(k.memory.buffer, dp, DMAX * 3); di.forEach((q, i) => f.set(q, i * 3)); return di.length; }
@@ -160,5 +164,5 @@ export function fahren({ zuege, scene, U, volk, kern, teile, wasser, W, H, groun
 
   /** Fahrzeug dazustellen, etwa beim Start. Gibt den Eintrag zurück oder null, wenn dort kein Platz ist */
   function stelle(art, x, z, a, mehr) { const A = ART[art], y = art === 'boot' ? wasserAt(x, z) : groundAt(x, z); if (y === null) return null; const c = Math.cos(a), s = -Math.sin(a); for (let u = -A.lang; u <= A.lang; u += .4) for (const v of [-A.breit, 0, A.breit]) { const X = x + c * u - s * v, Z = z + s * u + c * v; if (art === 'boot' ? wasserAt(X, Z) === null || seeZu(X, Z) : blocked(X, Z) || groundAt(X, Z) === null) return null; } const q = [x, y, z, a, ...mehr]; q.eigen = true; liste[art].push(q); sperre(art, q, true); volk.neuZeichnen(); return q; }
-  return { radler, dingeUm, istAuto, get an() { return z_; }, nah, ein, aus, schritt, kamera, zeichne, leeren, fein, karte, stelle, HILFE, will(j = true) { will = j; }, get wartet() { return will; }, wasserAt, seeZu, ART, zst };
+  return { radler, dingeUm, istAuto, get an() { return z_; }, nah, ein, aus, schritt, kamera, zeichne, leeren, fein, karte, stelle, HILFE, glas, will(j = true) { will = j; }, get wartet() { return will; }, wasserAt, seeZu, ART, zst };
 }

@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import * as STIL from './stil.js';
 import { quartierBei, artVon, belebt } from './quartier.js';
 import { lese } from './bau.js';
+import { ARTEN, autoArt } from './fahren.js';
 import { menschen } from './menschen.js';
 import { GLSL_LICHT } from './licht.js';
 const lin = l => l.map(h => Array.isArray(h) ? lin(h) : new THREE.Color(h)), T = STIL.TOENE, F = Object.fromEntries(Object.entries(T).map(([k, v]) => [k, lin(v)]));
 const zufall = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
+const VELOS = ['stadt', 'ebike', 'renn', 'publi'];
 // uv.x Glied (0 Rumpf, 1/2 Beine, 3/4 Arme, 5/6 Flügel), uv.y Platz (siehe PLATZ in bau/leben_teile.py)
 function werkstoff(U) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }), patch = (s, tiefe) => {
@@ -18,7 +20,7 @@ function werkstoff(U) {
       attribute vec3 tA,tB,tC,tD; attribute vec2 gang; uniform float uTime; varying vec3 vTon,vWl; varying float vPl,vErk;
       vec3 drehe(vec3 p,float h,float a){float c=cos(a),s=sin(a);p.y-=h;return vec3(c*p.x-s*p.y,s*p.x+c*p.y+h,p.z);}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-      { float g=floor(uv.x+.5),pl=floor(uv.y+.5),t=gang.x*6.2832+gang.y; vErk=smoothstep(0.,1.5,position.y)*(.7+.3*sin(position.z*5.));vPl=gang.y<-3.5&&pl==4.?14.:gang.y<-2.5&&pl==2.?13.:gang.y<-1.5&&(pl==3.||pl==4.)?12.:pl; vTon=pl==1.||pl==5.||pl==7.?tA:pl==8.||pl==11.?tB:pl==9.?tC:pl==10.?tD:vec3(1.);
+      { float g=floor(uv.x+.5),pl=floor(uv.y+.5),t=gang.x*6.2832+gang.y; vErk=smoothstep(0.,1.5,position.y)*(.7+.3*sin(position.z*5.));vPl=gang.y<-3.5&&pl==4.?14.:gang.y<-2.5&&pl==2.?13.:gang.y<-1.5&&(pl==3.||pl==4.)?12.:pl; vTon=pl==1.||pl==5.||pl==7.||pl==15.?tA:pl==8.||pl==11.?tB:pl==9.?tC:pl==10.?tD:vec3(1.);
         vec3 wo=instanceMatrix[3].xyz;
         if(gang.y>=0.&&g>.5&&g<4.5){ float s=(g==1.||g==4.)?1.:-1.,w=sin(t)*s; if(g<2.5){ float kn=max(0.,sin(t*1.+(s>0.?1.9:5.04)))*.85; if(transformed.y<.52)transformed=drehe(transformed,.50,-kn); transformed=drehe(transformed,.92,w*.46); } else { if(transformed.y<1.16)transformed=drehe(transformed,1.16,.30); transformed=drehe(transformed,1.42,w*.42); } }
         if(gang.y>=0.&&g<4.5&&pl>=7.)transformed.y+=abs(cos(t))*.022;
@@ -29,9 +31,10 @@ function werkstoff(U) {
   m.onBeforeCompile = s => { patch(s);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vPl,vErk;uniform float uNight;varying vec3 vWl;' + GLSL_LICHT)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat pl=floor(vPl+.5);diffuseColor.rgb*=vTon;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pl==1.?.26:pl==2.?.07:pl==3.||pl==4.||pl==12.||pl==14.?.2:roughness;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pl==1.||pl==17.?.26:pl==15.?.17:pl==16.?.2:pl==2.?.07:pl==3.||pl==4.||pl==12.||pl==14.?.2:roughness;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=pl==16.?.9:pl==15.?.18:0.;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(pl==6.){normal=normalize(vNormal);}')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pl==3.?diffuseColor.rgb*(.15+7.*uNight):pl==4.?diffuseColor.rgb*(.1+3.*uNight):pl==14.?vec3(4.2,.10,.05)*(1.-.35*uNight):pl==6.||pl==5.?diffuseColor.rgb*.10*(1.-uNight):pl==13.?vec3(1.,.60,.27)*uNight*(.20+.30*vErk):vec3(0.);totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;'); };
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pl==18.?diffuseColor.rgb*(.9+1.3*uNight):pl==19.?diffuseColor.rgb*mix(.07,.34,uNight):pl==3.?diffuseColor.rgb*(.15+7.*uNight):pl==4.?diffuseColor.rgb*(.1+3.*uNight):pl==14.?vec3(4.2,.10,.05)*(1.-.35*uNight):pl==6.||pl==5.?diffuseColor.rgb*.10*(1.-uNight):pl==13.?vec3(1.,.60,.27)*uNight*(.20+.30*vErk):vec3(0.);totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;'); };
   m.customProgramCacheKey = () => 'leben';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = s => patch(s, true); d.customProgramCacheKey = () => 'lebenT';
   return [m, d];
@@ -51,6 +54,7 @@ class Schwarm {
 export async function leben({ frei = null, dazu = {}, wege2 = [], weg = () => false, gaenge = [], bodenBei, tunnel, velos = [], drin = () => false, loch = () => false, sitzend = [], sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, bild, ziele = [], gassen, vogel, enten = [] }) {
   const D = JSON.parse(new TextDecoder().decode(daten)), G = {}, mat = werkstoff(U); let k = mobil ? .6 : 1, WEIT = 115; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
   for (const [n, r] of [['boot', 1.6], ['segel', 1.6], ['schwan', .8], ['sitz', .2], ['steht', .2], ['beet', .4], ['kuebel', .3], ['velo', .3]]) if (D[n]) D[n] = D[n].filter(q => !drin(q[0], q[2], r)); // der Uferweg ist frei
+  D.segel = D.segel.filter(q => Math.hypot(q[0] + 93, q[1] - 785) > 34 + q[3]); // Platz für das Schiff am Bürkliplatz
   D.sitz.push(...sitzend); D.velo.push(...velos); if (tunnel) { D.fahrt = D.fahrt.map(l => umGruben(durchTunnel(l, tunnel), tunnel)); D.gang = D.gang.map(l => umGruben(l, tunnel, 2, .7)); for (const k of ['auto', 'velo', 'steht', 'sitz', 'kuebel', 'parkfeld']) if (D[k]) { const w = D[k].filter(q => q[1] < 5.71 && k === 'velo' || !inGrube(tunnel, q[0], k === 'parkfeld' ? q[1] : q[2], .6)); if (w.length < D[k].length) D[k] = w; } }
   if (frei) { for (const k of ['velo', 'sitz', 'steht', 'cafe', 'kasten', 'kuebel', 'beet', 'stand', 'auto']) if (D[k]) D[k] = D[k].filter(q => !frei(q[0], q[2], k === 'auto' ? 1.2 : k === 'cafe' || k === 'stand' ? .7 : .35, k === 'kasten' ? q[1] - 1 : q[1])); D.gang.push(...gaenge); }
   // Fusswege, die über einen Treppenabgang führen, enden davor
@@ -69,18 +73,18 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], weg = () => fa
   const mensch = (f, x, y, z, a, clip, t, k, g = 1, c2, t2, mix) => { const dx = x - kam.x, dz = z - kam.z; if (dx * blick.x + dz * blick.z < -9 || (dx * dx + dz * dz > 400 && !sicht.tief(x, z)) || (ich.ort && dx * dx + dz * dz < 1 && Math.abs(kam.y - y - .9) < 1.6)) return; V_.setze(kam, f, x, y, z, a, g, clip, t, k, c2, t2, mix); };
 
   // --- Unbewegtes: Gruppen mit Sichtweite; jede Liste wird nur neu gefüllt, wenn sich die Kamera merklich bewegt
-  const AUTOS = ['auto_klein', 'auto_kombi', 'auto_limo', 'auto_klein', 'auto_kombi', 'auto_bus'], ruhend = [];
+  const ruhend = [];
   const gruppe = (liste, R, xi, zi, f) => ruhend.push({ liste, R, xi, zi, f });
-  for (const n of ['auto_klein', 'auto_kombi', 'auto_limo', 'auto_bus']) schwarm(n, 160); for (let i = 0; i < 2; i++) schwarm('stand_' + i, 26); schwarm('wagen', 40); schwarm('gitarre', 4);
-  for (let i = 0; i < 3; i++) { schwarm('kuebel_' + i, 130); schwarm('boot_' + i, 260); } schwarm('boot_3', 60); schwarm('kasten_rot', 900, false); schwarm('kasten_rosa', 900, false); schwarm('beet', 130, false); schwarm('markise', 700); schwarm('stuhl2', 420); schwarm('tisch2', 170); schwarm('schirm2', 170); schwarm('velo2', 200); schwarm('schwan3', 30, false); for (let i = 0; i < 3; i++) schwarm('ente_' + i, 60, false); schwarm('moewe', 40, false);
-  gruppe(D.auto, 230, 0, 2, (p, i, e) => { if (p.weg) return; const a = p.typ ? 'auto_' + p.typ : AUTOS[Math.floor(zufall(i) * 6)], f = p.farbe ?? nim(F.auto, i + 77); lage(p[0], p[1], p[2], p[3], 1, 1, 1, p[4]); if (!ich.fz?.fein(e, i, M, a.slice(5), f)) S[a].setze(M, f, null, null, null, 0, -2); });
+  for (const n of ARTEN) schwarm('auto_' + n, 110); for (const n of VELOS) { schwarm('velo_' + n, 60); schwarm('velo_' + n + '_f', 90); } for (let i = 0; i < 2; i++) schwarm('stand_' + i, 26); schwarm('wagen', 40); schwarm('gitarre', 4);
+  for (let i = 0; i < 3; i++) { schwarm('kuebel_' + i, 130); schwarm('boot_' + i, 90); schwarm('boot_' + i + '_f', 260, false); } schwarm('boot_3', 60); schwarm('boot_3_f', 60, false); schwarm('kasten_rot', 900, false); schwarm('kasten_rosa', 900, false); schwarm('beet', 130, false); schwarm('markise', 700); schwarm('stuhl2', 420); schwarm('tisch2', 170); schwarm('schirm2', 170); schwarm('schwan3', 30, false); for (let i = 0; i < 3; i++) schwarm('ente_' + i, 60, false); schwarm('moewe', 40, false);
+  gruppe(D.auto, 230, 0, 2, (p, i, e) => { if (p.weg) return; const a = p.typ ? 'auto_' + p.typ : 'auto_' + autoArt(i), f = p.farbe ?? nim(F.auto, i + 77); lage(p[0], p[1], p[2], p[3], 1, 1, 1, p[4]); if (!ich.fz?.fein(e, i, M, a.slice(5), f)) S[a].setze(M, f, null, null, null, 0, -2); });
   gruppe(D.markise, 170, 0, 2, (p, i) => { const s = Math.sin(p[3]), c = Math.cos(p[3]); for (let j = 0; j < p[4]; j++) { const u = (j - (p[4] - 1) / 2) * p[5]; if (frei?.(p[0] - s * u, p[2] - c * u, .55, p[1] - .4)) continue; S.markise.setze(lage(p[0] - s * u, p[1], p[2] - c * u, p[3], 1, 1, p[5]), F.markise[p[6]]); } });
   gruppe(D.kasten, 95, 0, 2, (p, i) => S[p[5] ? 'kasten_rosa' : 'kasten_rot'].setze(lage(p[0], p[1], p[2], p[3], 1, 1, p[4])));
   gruppe(D.kuebel, 130, 0, 2, (p, i) => S['kuebel_' + p[4]].setze(lage(p[0], p[1], p[2], p[3], p[5], p[5], p[5])));
   gruppe(D.beet, 130, 0, 2, p => S.beet.setze(lage(p[0], p[1], p[2], p[3], p[4], 1, p[4])));
-  gruppe(D.velo, 90, 0, 2, p => p.weg || p.eigen || S.velo2.setze(lage(p[0], p[1], p[2], p[3]), F.velo[p[4]]));
+  gruppe(D.velo, 100, 0, 2, (p, i, e) => p.weg || p.eigen || S['velo_' + VELOS[Math.floor(zufall(i * 3 + 5) ** 1.35 * 4)] + (e < (mobil ? 60 : 200) ? '' : '_f')].setze(lage(p[0], p[1], p[2], p[3]), F.velo[p[4]]));
   gruppe(D.stand, 220, 0, 2, p => S['stand_' + p[4]].setze(lage(p[0], p[1], p[2], p[3]), F.markise[p[5]]));
-  gruppe(D.boot, 230, 0, 2, (p, i) => p.weg || p.eigen && ich.fz || S['boot_' + p[4]].setze(lage(p[0], p[1] + .02, p[2], p[3]), F.boot[p[5]], null, null, null));
+  gruppe(D.boot, 230, 0, 2, (p, i, e) => p.weg || p.eigen && ich.fz || S['boot_' + p[4] + (e < (mobil ? 900 : 2500) ? '' : '_f')].setze(lage(p[0], p[1] + .02, p[2], p[3]), F.boot[p[5]], null, null, null));
   gruppe(D.cafe, 105, 0, 2, (p, i) => { const [x, y, z, a, f, sch, sd] = p, n = 2 + (sd % 3 > 0 ? 1 : 0); S.tisch2.setze(lage(x, y, z, a)); if (sch) S.schirm2.setze(lage(x + .12, y, z + .1, a), F.markise[f]);
     for (let j = 0; j < n; j++) { const w = a + (j - (n - 1) / 2) * (n === 2 ? Math.PI : 2.09) + (zufall(sd + j) - .5) * .4, cx = x + Math.cos(w) * .72, cz = z - Math.sin(w) * .72; S.stuhl2.setze(lage(cx, y, cz, w + Math.PI / 2)); } });
   // Altstadtgassen: Türen, Ladenfronten, Zunftzeichen, Laternen, Erker, Auslagen (scripts/gassen.py, bau/gassen_teile.py)
@@ -119,7 +123,7 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], weg = () => fa
     for (let i = 0; i < 5; i++) { const w = i * 1.2566, v = w + 1.2566, r = .008, q = (a, y) => [Math.cos(a) * r, y, Math.sin(a) * r]; tri(q(w, -.12), q(v, -.12), q(v, 1.08), 0, .06); tri(q(w, -.12), q(v, 1.08), q(w, 1.08), 0, .06); }
     const g = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', UV, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, s)); G.schirm = g; schwarm('schirm', 260); }
   const alt = new THREE.Vector3(1e9, 0, 0);
-  const RN = new Set(['markise', 'kasten_rot', 'kasten_rosa', 'kuebel_0', 'kuebel_1', 'kuebel_2', 'beet', 'velo2', 'stand_0', 'stand_1', 'boot_0', 'boot_1', 'boot_2', 'stuhl2', 'tisch2', 'schirm2', ...GN]);
+  const RN = new Set(['markise', 'kasten_rot', 'kasten_rosa', 'kuebel_0', 'kuebel_1', 'kuebel_2', 'beet', ...VELOS.flatMap(n => ['velo_' + n, 'velo_' + n + '_f']), 'stand_0', 'stand_1', 'boot_0', 'boot_1', 'boot_2', 'boot_0_f', 'boot_1_f', 'boot_2_f', 'stuhl2', 'tisch2', 'schirm2', ...GN]);
 
   // --- Autos: feste Wege von Kartenrand zu Kartenrand, Abstand zu Vorausfahrenden und Trams
   const wege = D.fahrt.map(l => { l = aufStrasse(l, bodenBei || groundAt); const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; }), wagen = [];
@@ -184,9 +188,9 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], weg = () => fa
     const p = cam.position; kam = p; ich.fz?.leeren(); { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; blick = { x: -e[8] / l, z: -e[10] / l }; } fahre(Math.min(dt, .1));
     if (erst || neu || p.distanceTo(alt) > 7) { erst = false; alt.copy(p); for (const { liste, R: R1, xi, zi, f } of ruhend) { if (liste === D.auto) continue; const R = R1 * k; for (let i = 0; i < liste.length; i++) { const q = liste[i], dx = q[xi] - p.x, dz = q[zi] - p.z; const e = dx * dx + dz * dz; if (e < R * R && p.y - 8 < R && (e < 900 || sicht.hoch(q[xi], q[zi]))) f(q, i); } } for (const n of RN) S[n].fertig(); }
     const RA = 225 * k; D.auto.forEach((q, i) => { const dx = q[0] - p.x, dz = q[2] - p.z; const e = dx * dx + dz * dz; if (e < RA * RA && (e < 900 || sicht.tief(q[0], q[2]))) ruhend[0].f(q, i, e); });
-    for (const c of wagen) { const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < 420 && (sicht.tief(c.x, c.z) || e < 30)) { const a = AUTOS[Math.floor(zufall(c.id + 40) * 6)], f = nim(F.auto, c.id + 500); c.dt = dt; lage(c.x, c.y, c.z, Math.atan2(-c.dz, c.dx), 1, 1, 1, c.nick); if (!ich.fz?.fein(e * e, c.id, M, a.slice(5), f, c)) S[a].setze(M, f); } }
+    for (const c of wagen) { const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < 420 && (sicht.tief(c.x, c.z) || e < 30)) { const a = 'auto_' + autoArt(c.id + 40), f = nim(F.auto, c.id + 500); c.dt = dt; lage(c.x, c.y, c.z, Math.atan2(-c.dz, c.dx), 1, 1, 1, c.nick); if (!ich.fz?.fein(e * e, c.id, M, a.slice(5), f, c)) S[a].setze(M, f); } }
     gehen(t, dt, p);
-    D.segel.forEach((q, i) => { const s = Math.sin(t * 1.4 / q[3] + i), r = s * q[3], a = q[2] + (Math.cos(t * 1.4 / q[3] + i) < 0 ? Math.PI : 0); S.boot_3.setze(lage(q[0] + Math.cos(q[2]) * r, 5.75 + Math.sin(t * .9 + i) * .04, q[1] - Math.sin(q[2]) * r, a, 1, 1, 1, Math.sin(t * .7 + i) * .012, .10), F.boot[q[4]]); });
+    D.segel.forEach((q, i) => { const s = Math.sin(t * 1.4 / q[3] + i), r = s * q[3], a = q[2] + (Math.cos(t * 1.4 / q[3] + i) < 0 ? Math.PI : 0); S[Math.hypot(q[0] - p.x, q[1] - p.z) < 130 ? 'boot_3' : 'boot_3_f'].setze(lage(q[0] + Math.cos(q[2]) * r, 5.75 + Math.sin(t * .9 + i) * .04, q[1] - Math.sin(q[2]) * r, a, 1, 1, 1, Math.sin(t * .7 + i) * .012, .10), F.boot[q[4]]); });
 const schwimmt = (q, i, n, r, w, g) => { const f = q[3] + t * w * (i % 2 ? 1 : -1) + i, R = r * (.7 + .6 * zufall(i + 60)), v = i % 2 ? f : f + Math.PI; S[n].setze(lage(q[0] + Math.sin(f) * R, q[1] + Math.sin(t * 1.3 + i) * .012, q[2] + Math.cos(f) * R, v, g, g, g, Math.sin(t * 1.1 + i) * .015, Math.sin(t * 1.5 + i * 2) * .03)); };
     D.schwan.forEach((q, i) => { if (Math.hypot(q[0] - p.x, q[2] - p.z) < 170) schwimmt(q, i, 'schwan3', 1.4, .11, 1.12); }); enten.forEach((q, i) => { if (Math.hypot(q[0] - p.x, q[2] - p.z) < 90) schwimmt(q, i, 'ente_' + q[4], .8, .16, 1.1); });
     D.moewe.forEach((q, i) => { const a = q[5] + t * q[4]; S.moewe.setze(lage(q[0] + Math.cos(a) * q[3], q[2] + Math.sin(t * .3 + i) * 2.5, q[1] - Math.sin(a) * q[3], a + Math.PI / 2, 1.5, 1.5, 1.5, 0, -.35), null, null, null, null, 0, i * 1.7); });

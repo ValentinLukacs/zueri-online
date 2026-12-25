@@ -18,7 +18,7 @@ export function lage(M) {
 
 // ---------- Fahrplan ----------
 /** Wagenarten: Länge, Abstand der Drehgestelle */
-export const WAGEN = { sk: [25, 18], sm: [25, 18], fk: [26, 19], fm: [26, 19], rk: [24, 17], rm: [24, 17], ik: [25, 17.6], im: [25, 17.6], lok: [18.6, 9.4], wg: [26.2, 19], st: [26.2, 19], hk: [24, 17], hm: [24, 17] };
+export const WAGEN = { sk: [25, 18], sm: [25, 18], dk: [25, 18], dm: [25, 18], fk: [26, 19], fm: [26, 19], rk: [24, 17], rm: [24, 17], ik: [25, 17.6], im: [25, 17.6], lok: [18.6, 9.4], wg: [26.2, 19], st: [26.2, 19], hk: [24, 17], hm: [24, 17] };
 /** Züge ab Prellbock */
 export const ZUG = [['sk', 'sm', 'sm', 'sk'], ['fk', 'fm', 'fm', 'fm', 'fm', 'fm', 'fk'], ['rk', 'rm', 'rm', 'rm', 'rk'], ['ik', 'im', 'im', 'im', 'im', 'im', 'ik'], ['st', 'wg', 'wg', 'wg', 'wg', 'wg', 'lok'], ['hk', 'hm', 'hm', 'hm', 'hm', 'hm', 'hm', 'hk']];
 export const LANG = ZUG.map(z => z.reduce((a, k) => a + WAGEN[k][0], 0)), VORNE = 5.2, WEIT = 640;

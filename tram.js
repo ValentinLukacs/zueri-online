@@ -2,8 +2,8 @@
 // Alle Linien fahren im gleichen Takt; die Abfahrten sind so gewählt, dass sich auf gemeinsamen Gleisen nie zwei Trams treffen
 // (gerechnet mit pipeline/fahrplan.mjs, nach Änderungen an HALTE oder den Linien neu laufen lassen).
 export const HALTE = [['Bahnhofplatz', -138, -541], ['Bahnhofquai', 2, -536], ['Rennweg', -193, -136], ['Paradeplatz', -198, 319], ['Bürkliplatz', -28, 614], ['Bellevue', 242, 534], ['Helmhaus', 122, 314], ['Rathaus', 72, 107], ['Rudolf-Brun-Brücke', 68, -168], ['Central', 120, -436], ['Kunsthaus', 542, 304], ['Neumarkt', 452, 4], ['Opernhaus', 372, 764], ['Haldenegg', 242, -656]];
-export const V = 9.5, A = 1.05, STEHT = 11, LANG = 36.6, WAGEN = 7.35, TAKT = 540;
-export const ABFAHRT = [44,126,130,256,485,220,72,394,84,116,276,191,503,463];
+export const V = 9.5, A = 1.05, STEHT = 11, LANG = 42.8, TEILE = 7, TAKT = 540;
+export const ABFAHRT = [529,90,248,251,52,251,69,274,284,364,106,336,448,333];
 /** Fahrzeit und Weg zwischen zwei Halten: anfahren, rollen, bremsen */
 const dauer = d => { const k = V * V / A; return d > k ? d / V + V / A : 2 * Math.sqrt(d / A); };
 const weg = (d, t) => { const D = dauer(d); if (t <= 0) return 0; if (t >= D) return d; const vm = Math.min(V, Math.sqrt(d * A)), ta = vm / A; return t < ta ? A * t * t / 2 : t < D - ta ? vm * (t - ta / 2) : d - A * (D - t) ** 2 / 2; };

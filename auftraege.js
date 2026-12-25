@@ -147,7 +147,7 @@ export function auftraege(w) {
   /** Auf der kleinen Karte: s Pixel je Meter */
   function aufKarte(x, s, gross) { if (weg && !naechstes()?.q.wasser) { x.lineJoin = x.lineCap = 'round'; for (const [c, b] of [['#0b1a2b', 9], ['#ff7a4d', 5]]) { x.strokeStyle = c; x.lineWidth = b / s; x.beginPath(); const l = weg.l; for (let i = 0; i < l.length; i++) i ? x.lineTo(l[i][0], l[i][1]) : x.moveTo(l[i][0], l[i][1]); x.stroke(); } }
     const zeichen = (q, f, r) => { let X = q.x, Z = q.z; if (!gross) { const dx = X - pos.x, dz = Z - pos.z, e = Math.hypot(dx, dz), m = 92; if (e > m) { if (q.neu) return; X = pos.x + dx / e * m; Z = pos.z + dz / e * m; } } r /= s; x.beginPath(); x.moveTo(X, Z - r); x.lineTo(X + r, Z); x.lineTo(X, Z + r); x.lineTo(X - r, Z); x.closePath(); x.fillStyle = f; x.fill(); x.lineWidth = 3 / s; x.strokeStyle = '#0a0d16'; x.stroke(); };
-    for (const q of zl) zeichen(q, q.neu ? '#ffe2b8' : '#ff7a4d', gross ? 15 : 13); if (ist('giige', 'tram') && d().tram >= 0) { const m = w.trams()[d().tram * 5 + 2]?.elements; if (m && (m[0] || m[2])) { x.beginPath(); x.arc(m[12], m[14], 9 / s, 0, 7); x.fillStyle = '#4f7dff'; x.fill(); x.lineWidth = 3 / s; x.strokeStyle = '#fff'; x.stroke(); } } }
+    for (const q of zl) zeichen(q, q.neu ? '#ffe2b8' : '#ff7a4d', gross ? 15 : 13); if (ist('giige', 'tram') && d().tram >= 0) { const m = w.trams()[d().tram * 7 + 2]?.elements; if (m && (m[0] || m[2])) { x.beginPath(); x.arc(m[12], m[14], 9 / s, 0, 7); x.fillStyle = '#4f7dff'; x.fill(); x.lineWidth = 3 / s; x.strokeStyle = '#fff'; x.stroke(); } } }
 
   // ---------- Einmal je Bild
   function step(dt, t) { zeichneDt = dt; tag = Math.floor(welt.h / 24); if (ctl.menu) { raute.hidden = true; karte.hidden = true; return; }
