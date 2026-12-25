@@ -2,16 +2,18 @@
 // Hier: dieselbe zweite Ebene für die Darstellung, Freischneiden des Stadtbodens und der gestaltete Steg (Referenz: Fotos vom Schanzengraben, Wikimedia Commons).
 import * as THREE from 'three';
 const F = 4; // Felder je Meter
-/** Zweite Ebene, gleich gerechnet wie boden_bei, blockiert_bei und decke_bei im Spielkern */
-export function ebene({ nr, h, art, W, H, groundAt, blocked }) {
-  const m = new Map(); for (let i = 0; i < nr.length; i++) m.set(nr[i], i);
-  const feld = (x, z) => { const i = Math.floor((x + W / 2) * F), j = Math.floor((H / 2 - z) * F); return i < 0 || j < 0 || i >= W * F || j >= H * F ? undefined : m.get(j * W * F + i); };
-  const ist = (x, z, y) => { const q = feld(x, z); if (q === undefined || art[q] & 2) return q; const u = h[q] / 100 - 10, o = groundAt(x, z); return o !== null && y > u + (o - u) * .6 ? undefined : q; };
-  return { ist, loch: (x, z) => { const q = feld(x, z); return q !== undefined && (art[q] & 2) > 0; },
-    boden(x, z, y) { const q = ist(x, z, y); if (q === undefined) return groundAt(x, z); const u = Math.max(0, (x + W / 2) * F - .5), v = Math.max(0, (H / 2 - z) * F - .5), i = Math.floor(u), j = Math.floor(v), f = u - i, k = v - j, e = h[q], g = (a, b) => { const n = m.get(b * W * F + a); return n !== undefined && Math.abs(h[n] - e) < 60 ? h[n] : e; };
+/** Lagen unter dem Stadtboden, die tiefste zuerst, gleich gerechnet wie boden_bei, blockiert_bei und decke_bei im Spielkern. lagen: [{ nr, h, art }] */
+export function ebene({ lagen, W, H, groundAt, blocked }) {
+  const L = lagen.map(l => { const m = new Map(); for (let i = 0; i < l.nr.length; i++) m.set(l.nr[i], i); return { ...l, m, y: q => l.h[q] / 100 - 10 }; });
+  const nrBei = (x, z) => { const i = Math.floor((x + W / 2) * F), j = Math.floor((H / 2 - z) * F); return i < 0 || j < 0 || i >= W * F || j >= H * F ? -1 : j * W * F + i; };
+  /** [Lage, Feld] unter den Füssen auf Höhe y, undefined auf dem Stadtboden */
+  const ist = (x, z, y) => { const n = nrBei(x, z); let l, q; for (const e of L) { const k = e.m.get(n); if (k === undefined) continue; if (l) { const u = l.y(q); if (y <= u + (e.y(k) - u) * .6) return [l, q]; } l = e; q = k; }
+    if (!l || l.art[q] & 2) return l && [l, q]; const u = l.y(q), o = groundAt(x, z); return o !== null && y > u + (o - u) * .6 ? undefined : [l, q]; };
+  return { ist, loch: (x, z) => { const n = nrBei(x, z); return L.some(l => { const q = l.m.get(n); return q !== undefined && (l.art[q] & 2) > 0; }); },
+    boden(x, z, y) { const r = ist(x, z, y); if (!r) return groundAt(x, z); const [l, q] = r, u = Math.max(0, (x + W / 2) * F - .5), v = Math.max(0, (H / 2 - z) * F - .5), i = Math.floor(u), j = Math.floor(v), f = u - i, k = v - j, e = l.h[q], g = (a, b) => { const n = l.m.get(b * W * F + a); return n !== undefined && Math.abs(l.h[n] - e) < 60 ? l.h[n] : e; };
       return ((g(i, j) * (1 - f) + g(i + 1, j) * f) * (1 - k) + (g(i, j + 1) * (1 - f) + g(i + 1, j + 1) * f) * k) / 100 - 10; },
-    fest(x, z, y) { const q = ist(x, z, y); return q === undefined ? blocked(x, z) : (art[q] & 1) === 1; },
-    decke(x, z, y) { const q = ist(x, z, y); if (q === undefined || art[q] & 2) return null; const o = groundAt(x, z); return o === null ? null : o - .32; } };
+    fest(x, z, y) { const r = ist(x, z, y); return r ? (r[0].art[r[1]] & 1) === 1 : blocked(x, z); },
+    decke(x, z, y) { const r = ist(x, z, y); if (!r) return null; const n = nrBei(x, z); for (let i = L.indexOf(r[0]) + 1; i < L.length; i++) { const k = L[i].m.get(n); if (k !== undefined) return L[i].y(k) - .32; } if (r[0].art[r[1]] & 2) return null; const o = groundAt(x, z); return o === null ? null : o - .32; } };
 }
 
 // ---------- Freischneiden: alles, was im Durchgang steckt, wird an seinen Kanten sauber abgeschnitten ----------

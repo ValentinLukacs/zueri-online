@@ -262,3 +262,16 @@ function gleisfeld({ P, vier, kiste, stab, zug, dreh, rahmen, rv, rk, bau, topf,
 /** Vieleck (gewölbt, Punkte u v) ohne die Rechtecke der Treppen, als Dreiecke */
 function ohneLoch(E, L) { let S = [E]; for (const [u0, u1, v0, v1] of L || []) S = S.flatMap(p => { let b = [1e9, -1e9, 1e9, -1e9]; for (const q of p) b = [min(b[0], q[0]), max(b[1], q[0]), min(b[2], q[1]), max(b[3], q[1])]; if (b[0] >= u1 || b[1] <= u0 || b[2] >= v1 || b[3] <= v0) return [p]; const O = []; for (const [k, w, s] of [[0, u0, 1], [0, u1, -1], [1, v0, 1], [1, v1, -1]]) { const halb = (P, s) => { const o = []; P.forEach((a, i) => { const c = P[(i + 1) % P.length], x = (w - a[k]) * s, y = (w - c[k]) * s; if (x >= 0) o.push(a); if (x * y < 0) { const f = x / (x - y); o.push([a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f]); } }); return o; }, aus = halb(p, s); if (aus.length > 2) O.push(aus); p = halb(p, -s); if (p.length < 3) break; } return O; });
   return S.flatMap(p => p.slice(2).map((q, i) => [p[0], p[i + 1], q])); }
+
+/** Boden, wo neben den Gleisen alte Bauten wegfielen und die Bodendaten darunter ein Loch haben. Liegt 5 cm unter dem übrigen Boden, Treppen bleiben offen */
+const FLICKEN = [[189, 390, -30, -9.2], [174, 202, -10, -8.3], [226, 390, 125.5, 160]];
+export function flicken(M, groundAt) {
+  const P = [], N = [], I = [], S = 1.5, y = (u, v) => { const [x, z] = M.lage.welt(u, v); return groundAt(x, z); };
+  for (const [u0, u1, v0, v1] of FLICKEN) for (let u = u0; u < u1; u += S) for (let v = v0; v < v1; v += S) {
+    const h = y(u + S / 2, v + S / 2); if (h === null || h > 9.6) continue;
+    for (const Q of ohneLoch([[u, v], [u + S, v], [u + S, min(v1, v + S)], [u, min(v1, v + S)]], M.loch)) {
+      const n = P.length / 3; for (const [a, b] of Q) { const [x, z] = M.lage.welt(a, b), g = y(a, b); P.push(x * 128, (min(g ?? h, h + .5) - .05 - 30) * 128, z * 128); const d = clampN((y(a + .5, b) ?? h) - (y(a - .5, b) ?? h)), e = clampN((y(a, b + .5) ?? h) - (y(a, b - .5) ?? h)), [x1, z1] = M.lage.welt(a - d, b - e), l = hypot(d, 1, e); N.push((x1 - x) / l, 1 / l, (z1 - z) / l); }
+      for (let i = 1; i + 1 < Q.length; i++) { const f = i2 => [P[(n + i2) * 3], P[(n + i2) * 3 + 2]], A = f(0), B = f(i), C = f(i + 1), auf = (B[1] - A[1]) * (C[0] - A[0]) - (B[0] - A[0]) * (C[1] - A[1]) > 0; I.push(n, ...(auf ? [n + i, n + i + 1] : [n + i + 1, n + i])); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setIndex(I); g.computeBoundingSphere(); return g;
+}
+const clampN = a => max(-.6, min(.6, a));
