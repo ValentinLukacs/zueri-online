@@ -6,6 +6,8 @@ import * as STIL from './stil.js';
 import { begegnungen, MASS } from './begegnung.js';
 import { quartierBei, artVon, belebt } from './quartier.js';
 import { lese } from './bau.js';
+import { verkehr } from './verkehr.js';
+import { verkehrsbild } from './verkehrsbild.js';
 import { nimm } from './vorrat.js';
 import { wohnhaeuser } from './wohnen.js';
 import { ARTEN, autoArt } from './fahren.js';
@@ -139,7 +141,11 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
   const wege = D.fahrt.map(l => { l = aufStrasse(l, bodenBei || groundAt); const n = l.length / 3, d = [0]; for (let i = 1; i < n; i++) d.push(d[i - 1] + Math.hypot(l[i * 3] - l[i * 3 - 3], l[i * 3 + 2] - l[i * 3 - 1])); return { l, d, L: d[n - 1] }; }), wagen = [];
   wege.forEach((w, i) => { const n = Math.max(1, Math.round(w.L / 330)); for (let j = 0; j < n; j++) wagen.push({ w, s: (j + zufall(i * 9 + j) * .6) * w.L / n, v: 7, id: wagen.length, x: 0, y: 0, z: 0, dx: 1, dz: 0, nick: 0 }); });
   const punkt = (w, s, o) => { s = Math.max(0, Math.min(w.L, s)); let a = 0, b = w.d.length - 1; while (b - a > 1) { const m = a + b >> 1; w.d[m] <= s ? a = m : b = m; } const f = (s - w.d[a]) / (w.d[b] - w.d[a] || 1); for (let i = 0; i < 3; i++) o[i] = w.l[a * 3 + i] * (1 - f) + w.l[b * 3 + i] * f; return o; }, A = [0, 0, 0], B = [0, 0, 0];
-  function fahre(dt) {
+  let RG = null, fernT = 0; const strasse = [[], []]; /* Verkehr mit Regeln, kommt mit den Fahrzeugen; bis dahin fährt der einfache */
+  function fahre(dt, cam) { if (!RG) return fahreEinfach(dt); const h = strasse[1]; strasse[1] = strasse[0]; strasse[0] = h; h.length = 0; const wo = ich.ort, zuFuss = wo && !ich.fahrt && Math.abs(wo.y - ((bodenBei || groundAt)(wo.x, wo.z, wo.y) ?? -1e3)) < 1.7 && !ich.unten;
+    RG.V.step(dt, { trams: RG.trams(), tramVor: RG.tramVor(), ich: zuFuss ? wo : null, fahrt: ich.fahrt || ich.abgestellt || null, leute: strasse[1], cam }); for (const [c, x] of RG.V.zaehler.huper) RG.hupe(c, x); }
+  ich.regeln = o => { const V = verkehr({ R: o.R, wege, wagen, punkt, zufall, blocked: o.blocked }), masse = o.masse; RG = { ...o, V, bild: verkehrsbild({ scene, V, signale: o.signale, fest: o.fest, formen: n => G['auto_' + n], wagen, art: i => autoArt(i + 40), masse, U, mobil }) }; return RG; };
+  function fahreEinfach(dt) {
     const hind = []; for (const m of trams()) { const e = m.elements; if (e[15] && (e[0] || e[2])) hind.push([e[12], e[14], e[0], e[2], 3.6, undefined, e[13]]); } for (const c of wagen) hind.push([c.x, c.z, c.dx, c.dz, 1.6, c.id, c.y]);
     // Autos halten auch vor der Spielfigur
     const wo = ich.ort; if (wo && Math.abs(wo.y - ((bodenBei || groundAt)(wo.x, wo.z, wo.y) ?? -1e3)) < 1.7) hind.push([wo.x, wo.z, 0, 0, .8, 'ich', wo.y]);
@@ -177,7 +183,7 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
   const BG = begegnungen({ boden: (x, z, y) => ich.boden ? ich.boden(x, z, y) : groundAt(x, z), laenge: c => C[c].n / C[c].fps, sagt: (m, s) => ich.sagt?.(m, s) }), HALT_ = { geh_handy: 'handy', geh_telefon: 'telefon', geh_schirm: 'steh_schirm' }; ich.nahe = []; ich.begegnung = BG;
   /** Welche zwei Bewegungen gerade überblendet werden: gehen und stehen, dazu eine Geste oder die kleinen Schritte beim Umdrehen */
   const ueber = (m, f, cw, tw, cs, ts, steh, gr = 1) => m && m.gw > 0 && m.ge ? [steh > .5 ? cs : cw, steh > .5 ? ts : tw, m.ge, m.gt, m.gw] : m && m.tr > .04 && steh > .98 ? [cs, ts, 'geh1', zyklus(f, 'geh1', gr, m.df), m.tr] : [cw, tw, cs, ts, steh];
-  const merkeNah = (f, x, y, z) => { if (ich.ort && Math.abs(x - ich.ort.x) < 3 && Math.abs(z - ich.ort.z) < 3) naheN.push([f, x, y, z]); }; let sichtbar_ = [], sichtbarN = [], naheN = [], dt_ = 0;
+  const merkeNah = (f, x, y, z) => { if (RG && Math.abs(x - kam.x) < 110 && Math.abs(z - kam.z) < 110) strasse[0].push(x, y, z); if (ich.ort && Math.abs(x - ich.ort.x) < 3 && Math.abs(z - ich.ort.z) < 3) naheN.push([f, x, y, z]); }; let sichtbar_ = [], sichtbarN = [], naheN = [], dt_ = 0;
   const denktF = (p, x, z, dt) => dt > 0 && dt < .2 && ich.ort && !ich.unten && Math.hypot(ich.ort.x - x, ich.ort.z - z) < (p.m && Math.hypot(p.m.sx, p.m.sz) > .02 ? 40 : 12) || (p.m = null, false);
   function gehen(t, dt, cam) { const R = WEIT; kam = cam; const da = !!ich.ort && !ich.fahrt && !ich.steht && !ich.unten, o_ = ich.ort || cam; BG.beginne(dt, { x: o_.x, y: o_.y, z: o_.z, da, tut: ich.tut || null }); ich.t = t; ich.nahe = naheN; naheN = []; sichtbar_ = sichtbarN; sichtbarN = []; dt_ = dt;
     gehn.forEach((g, i) => { if (Math.hypot(cam.x - g.mx, cam.z - g.mz) > g.r + R) { g.w = null; g.neu = true; g.m = null; return; } let m = g.m;
@@ -231,7 +237,7 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
     /** Wer im Bahnhof wartet: schaut her und lässt sich ansprechen. fest: seine eigene Nummer, falls er wirklich steht und nicht auf der Rolltreppe fährt */
     wartend(i, x, y, z, a, clip, t, fest) { const f = nim(LEUTE, i + 17); if (!fest || !(dt_ > 0 && dt_ < .2) || !ich.ort || Math.hypot(ich.ort.x - x, ich.ort.z - z) > 10 || Math.abs(ich.ort.y - y) > 2) { mensch(f, x, y, z, a, clip, t, kleid(i + 8000, f)); return; }
       const m = steherU.get(fest) || (steherU.set(fest, BG.person('steht')), steherU.get(fest)); m.f = f; m.y = y; BG.steher(m, x, z, y, a, dt_); merkeNah(f, m.X, y, m.Z); sichtbarN.push([m, f, m.X, y, m.Z, { c: clip }]); const U_ = ueber(m, f, 'geh1', 0, clip, t, 1); V_.schau(m.kopf); if (U_[0] === 'geh1') mensch(f, m.X, y, m.Z, m.w, clip, t, kleid(i + 8000, f)); else mensch(f, m.X, y, m.Z, m.w, U_[0], U_[1], kleid(i + 8000, f), 1, U_[2], U_[3], U_[4]); }, gast(i, cam, B, clip, t) { const f = nim(FAHRER, i + 40), e = B.elements; fahrgast(i, f, e, clip); V_.setze(kam, f, e[12], e[13], e[14], 0, 1, clip, t + i, kleid(i + 6100, f), null, 0, 0, B); }, fahrer(i, x, y, z, B) { const f = nim(FAHRER, i + 12); V_.setze(kam, f, x, y, z, 0, 1, 'auto', .5, kleid(i + 5200, f), null, 0, 0, B); }, stufe(S) { k = S.k; WEIT = S.leute; alt.set(1e9, 0, 0); }, neuZeichnen() { alt.set(1e9, 0, 0); }, farben: { ober: [...F.ober, ...F.jacke], hose: [...F.hose, ...F.anzug], haar: [...F.haar, ...F.haarAlt], tasche: F.tasche }, fest, gehn, spiel, wagen, fahr: fahre, step(dt, t, cam, neu) {
-    const p = cam.position; kam = p; ich.fz?.leeren(); { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; blick = { x: -e[8] / l, z: -e[10] / l }; } fahre(Math.min(dt, .1));
+    const p = cam.position; kam = p; ich.fz?.leeren(); { const e = cam.matrixWorld.elements, l = Math.hypot(e[8], e[10]) || 1; blick = { x: -e[8] / l, z: -e[10] / l }; } fahre(Math.min(dt, .1), p); RG?.bild.zeichne(p, t);
     if (erst || neu || p.distanceTo(alt) > 7) { erst = false; alt.copy(p); for (const { liste, R: R1, xi, zi, f } of ruhend) { if (liste === D.auto) continue; const R = R1 * k; for (let i = 0; i < liste.length; i++) { const q = liste[i], dx = q[xi] - p.x, dz = q[zi] - p.z; const e = dx * dx + dz * dz; if (e < R * R && p.y - 8 < R && (e < 900 || sicht.hoch(q[xi], q[zi]))) f(q, i); } } for (const n of RN) S[n].fertig(); }
     const RA = 225 * k; D.auto.forEach((q, i) => { const dx = q[0] - p.x, dz = q[2] - p.z; const e = dx * dx + dz * dz; if (e < RA * RA && (e < 900 || sicht.tief(q[0], q[2]))) ruhend[0].f(q, i, e); });
     for (const c of wagen) { const e = Math.hypot(c.x - p.x, c.z - p.z); if (e < 420 && (sicht.tief(c.x, c.z) || e < 30)) { const a = 'auto_' + autoArt(c.id + 40), f = nim(F.auto, c.id + 500); c.dt = dt; lage(c.x, c.y, c.z, Math.atan2(-c.dz, c.dx), 1, 1, 1, c.nick); if (!ich.fz?.fein(e * e, c.id, M, a.slice(5), f, c)) S[a].setze(M, f); } }

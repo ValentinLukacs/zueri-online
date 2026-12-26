@@ -1,0 +1,100 @@
+// Verkehrsregeln der Autos, ohne Grafik (prüfbar mit node): Ampeln, Haltelinien, Fussgängerstreifen, Vortritt, Abstand, Blinker, Hupen, Ausweichen.
+// Die Orte der Regeln kommen aus data/regeln.txt (pipeline/verkehrsregeln.py). Wege in Metern, Winkel im Plan (x nach Osten, −z nach Norden).
+export const MASS = {
+  HALB: 2.35, ABSTAND: 1.9, /** Anfahren, ruhiges Bremsen, Notbremse (m/s²) */ AN: 2.1, BREMS: 2.5, NOT: 7.5,
+  /** Ampel in Sekunden: Grün der Hauptrichtung, Grün quer, Gelb, alles Rot, höchste Verlängerung für ein Tram */
+  GRUEN: 17, QUER: 13, GELB: 3, RAEUM: 2, TRAM: 14, FUSS: 9,
+  /** So lange wartet ein Auto hinter der Spielfigur, bis es hupt, und bis es ausweicht */ HUPT: 2.6, WEICHT: 5, GEDULD: 13 };
+const ZELLE = 8, NX = 220, NZ = 280, MAX = 6000;
+/** Farbe einer Ampelanlage für eine Fahrtrichtung (Winkel im Plan) */
+export const phaseVon = (anlage, w) => Math.abs(Math.cos(w - anlage[2])) > .707 ? 0 : 1;
+export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }) {
+  const M = MASS, kopf = new Int32Array(NX * NZ), nach = new Int32Array(MAX), OX = new Float32Array(MAX), OZ = new Float32Array(MAX), OY = new Float32Array(MAX), OR = new Float32Array(MAX), VX = new Float32Array(MAX), VZ = new Float32Array(MAX), WER = new Int32Array(MAX); let nO = 0;
+  const TRAM = -1, MENSCH = -2, ICH = -3, kl = (a, b, x) => x < a ? a : x > b ? b : x, P = [0, 0, 0], Q = [0, 0, 0], T0 = [0, 0, 0];
+  const zelle = (x, z) => kl(0, NZ - 1, Math.floor(z / ZELLE) + NZ / 2) * NX + kl(0, NX - 1, Math.floor(x / ZELLE) + NX / 2);
+  const dazu = (x, z, y, r, vx, vz, wer) => { if (nO >= MAX) return; const k = zelle(x, z), i = nO++; OX[i] = x; OZ[i] = z; OY[i] = y; OR[i] = r; VX[i] = vx; VZ[i] = vz; WER[i] = wer; nach[i] = kopf[k]; kopf[k] = i; };
+  const koerper = c => { for (const u of [-1.5, 0, 1.5]) dazu(c.x + c.dx * u, c.z + c.dz * u, c.y, .95, c.dx * c.v, c.dz * c.v, c.id); };
+  const richtung = (w, s) => { punkt(w, s - 2, P); punkt(w, s + 2, Q); return Math.atan2(-(Q[2] - P[2]), Q[0] - P[0]); };
+  // Je Weg: Halte mit Phase, Kreuzungen der Reihe nach
+  const weg = wege.map((w, i) => { const r = R.weg[i] || { h: [], v: [], b: [] }; return { h: r.h.map(([s, art, n]) => ({ s, art, n, ph: art ? 0 : phaseVon(R.anlage[n], richtung(w, s)) })), v: r.v, b: r.b, z: [] }; });
+  const zonen = R.zone.map((z, n) => { const e = z[3], m = e.length, K = new Uint8Array(m * m); for (let i = 0; i < z[4].length; i += 2) K[z[4][i] * m + z[4][i + 1]] = K[z[4][i + 1] * m + z[4][i]] = 1; e.forEach((q, j) => weg[q[0]]?.z.push({ n, e: j, a: q[1], b: q[2], rang: q[3], w: q[4], dreh: q[5] })); return { K, m, da: [] }; });
+  for (const w of weg) w.z.sort((a, b) => a.a - b.a);
+  // ---------- Ampeln: zwei Phasen, ein nahendes Tram bekommt Grün oder behält es
+  const ampel = R.anlage.map((a, i) => ({ ph: zufall(i + 3) < .5 ? 0 : 1, t: zufall(i + 7) * 12, st: 0, quer: a[3], neu: true, will: -1, rand: a[4] + 34 })); // st: 0 grün, 1 gelb, 2 alles rot
+  const farbe = (n, ph) => { const a = ampel[n]; return a.ph !== ph ? 2 : a.st; };
+  function schalte(dt, tramVor) {
+    for (const a of ampel) a.will = -1;
+    for (const q of tramVor) for (let i = 0; i < ampel.length; i++) { const A = R.anlage[i], dx = A[0] - q.x, dz = A[1] - q.z, d = Math.hypot(dx, dz); if (d < ampel[i].rand && (dx * q.dx + dz * q.dz > -12)) ampel[i].will = phaseVon(A, Math.atan2(-q.dz, q.dx)); }
+    for (let i = 0; i < ampel.length; i++) { const a = ampel[i]; a.t += dt; a.neu = false; const lang = a.ph ? a.quer ? M.QUER : M.FUSS : M.GRUEN + (a.quer ? 0 : 8);
+      if (a.st === 0) { if (a.will >= 0 && a.will !== a.ph && a.t > 5 || a.t > lang + (a.will === a.ph ? M.TRAM : 0)) { a.st = 1; a.t = 0; a.neu = true; } }
+      else if (a.st === 1) { if (a.t > M.GELB) { a.st = 2; a.t = 0; a.neu = true; } }
+      else if (a.t > M.RAEUM) { a.ph = 1 - a.ph; a.st = 0; a.t = 0; a.neu = true; } }
+  }
+  // ---------- Vortritt: Rang der Strasse, sonst Rechtsvortritt, Linksabbieger warten auf Gegenverkehr
+  const winkel = w => Math.atan2(Math.sin(w), Math.cos(w));
+  const vorher = (o, c) => { if (o.rang !== c.rang) return o.rang > c.rang; const d = winkel(o.w - c.w); if (Math.abs(d) > 2.3) { const l = c.dreh > .6, m = o.dreh > .6; if (l !== m) return l; return null; } if (Math.abs(d) < .5) return null; return d > 0; }; // Fahrtrichtung um +90° gedreht heisst: kommt von rechts
+  const zaehler = { stau: 0, huper: [], weicht: 0, notbremse: 0, haelt: 0 };
+  function hupt(c, x) { if ((c.hupZeit || 0) > 0) return; c.hupZeit = 4 + zufall(c.id + 5) * 4; zaehler.huper.push([c, x]); }
+  /** Freie Fahrt neben einem Hindernis: links vorbei, wenn dort nichts ist und nichts entgegenkommt */
+  function vorbei(c, q) { for (let u = 1; u < 36; u += 1.5) { punkt(c.w, c.s + u, P); punkt(c.w, c.s + u + 1, Q); const l = Math.hypot(Q[0] - P[0], Q[2] - P[2]) || 1, nx = (Q[2] - P[2]) / l, nz = -(Q[0] - P[0]) / l, x = P[0] + nx * q, z = P[2] + nz * q; if (u < 16 && blocked(x + nx * .9, z + nz * .9)) return false; if (naechstes(c, x, z, P[1], 1.25, u > 15) >= 0) return false; } return true; }
+  /** Gegenverkehr streift die eigene Spur: so weit nach rechts, wie nötig und frei */
+  function rechts(c, p, o, zeit) { const lat = (OX[o] - p[0]) * c.dz - (OZ[o] - p[2]) * c.dx, mehr = Math.min(1.35, .95 + OR[o] + .12 - lat); if (lat < -.3 || mehr <= .05) return; for (const s of [mehr, mehr * .6, mehr * .3]) { const e = s + 1; if (blocked(p[0] - c.dz * e, p[2] + c.dx * e) || blocked(c.x + c.dx * 3 - c.dz * e, c.z + c.dz * 3 + c.dx * e)) continue; if (!(c.ausZeit > 0) || -s < c.aus) c.aus = -s; c.ausZeit = zeit; return; } }
+  /** Erstes Ding, das den Punkt berührt, sonst −1. gegen: nur, was sich bewegt */
+  function naechstes(c, x, z, y, r, nurFahrend) { const i0 = kl(0, NX - 1, Math.floor((x - 2.6) / ZELLE) + NX / 2), i1 = kl(0, NX - 1, Math.floor((x + 2.6) / ZELLE) + NX / 2), j0 = kl(0, NZ - 1, Math.floor((z - 2.6) / ZELLE) + NZ / 2), j1 = kl(0, NZ - 1, Math.floor((z + 2.6) / ZELLE) + NZ / 2);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let o = kopf[j * NX + i]; o >= 0; o = nach[o]) { if (WER[o] === c.id || Math.abs(OY[o] - y) > 2.6) continue; const dx = OX[o] - x, dz = OZ[o] - z, e = r + OR[o]; if (dx * dx + dz * dz < e * e && (!nurFahrend || Math.abs(VX[o]) + Math.abs(VZ[o]) > .5)) return o; } return -1; }
+  /** w: { trams: [[x,z,dx,dz,y]…], tramVor: [{x,z,dx,dz,v,y,l}], ich: {x,y,z}|null, fahrt, leute: [x,y,z,…], cam } */
+  function step(dt, w) {
+    if (!(dt > 0)) return; schalte(dt, w.tramVor); kopf.fill(-1); nO = 0; zaehler.huper.length = 0;
+    for (const m of w.trams) for (let u = -2; u <= 2; u++) dazu(m[0] + m[2] * u * 1.35, m[1] + m[3] * u * 1.35, m[4], 1.45, m[2] * m[5], m[3] * m[5], TRAM);
+    // Wo das Tram in den nächsten Sekunden ist: Querende warten schon vorher
+    for (const q of w.tramVor) if (q.v > .4) for (const p of q.vor) dazu(p[0], p[2], p[1], 1.6, q.dx * q.v, q.dz * q.v, TRAM);
+    const L = w.leute; for (let i = 0; i < L.length; i += 3) dazu(L[i], L[i + 2], L[i + 1], .28, 0, 0, MENSCH);
+    if (w.ich) dazu(w.ich.x, w.ich.z, w.ich.y, .45, 0, 0, ICH); const f = w.fahrt; if (f) for (const u of [-.65, 0, .65]) dazu(f.x + f.dx * u * f.l, f.z + f.dz * u * f.l, f.y ?? w.ich?.y ?? 0, f.b, f.dx * f.v, f.dz * f.v, ICH);
+    for (const c of wagen) if (!c.weg) koerper(c);
+    // Wer ist an welcher Kreuzung
+    for (const z of zonen) z.da.length = 0; for (const c of wagen) { if (c.weg) continue; const Z = weg[c.wi].z; let i = c.zi || 0; if (i >= Z.length || i && c.s - M.HALB < Z[i - 1].b) i = 0; while (i < Z.length && c.s - M.HALB > Z[i].b) i++; c.zi = i; const z = Z[i]; c.z0 = null; if (z && z.a - c.s < 48) { c.z0 = z; c.drin = c.s + M.HALB > z.a; zonen[z.n].da.push(c); } }
+    for (const c of wagen) fahre(c, dt, w);
+  }
+  function fahre(c, dt, w) {
+    const W = weg[c.wi]; if (c.weg) { punkt(c.w, 3, P); if (naechstes(c, P[0], P[2], P[1], 6) >= 0) return; c.weg = false; c.s = 0; c.v = 6; c.b = 0; lege(c); koerper(c); }
+    c.hupZeit = Math.max(0, (c.hupZeit || 0) - dt); c.ausZeit = Math.max(0, (c.ausZeit || 0) - dt); c.schleich = Math.max(0, (c.schleich || 0) - dt); const vorn = c.s + M.HALB, bw = c.v * c.v / (2 * M.BREMS); let D = 99, vVor = 0, grund = 0, soll = (W.v[Math.min(W.v.length - 1, Math.floor(c.s / 4 + .5))] ?? 80) / 10; soll *= .93 + zufall(c.id * 3 + 1) * .12;
+    const halt = (d, g) => { if (d < D) { D = d; grund = g; vVor = 0; } };
+    // 1. Was auf dem eigenen Weg steht oder fährt
+    const weit = Math.min(38, bw + 9); let vor = null; for (let u = 1.2; u < weit; u += u < 2 ? 1.15 : 1.4) { punkt(c.w, c.s + u, P); let x = P[0], z = P[2]; if (Math.abs(c.q || 0) > .05) { x += c.dz * c.q; z -= c.dx * c.q; }
+      let o = naechstes(c, x, z, P[1], .92); if (o < 0) continue; const id = WER[o], vq = VX[o] * c.dx + VZ[o] * c.dz, vg = Math.hypot(VX[o], VZ[o]);
+      if (id >= 0) { const b = wagen[id], cs = b.dx * c.dx + b.dz * c.dz; if (cs < -.3) { c.eng = .6; continue; } if (c.schleich > 0 && cs < .8) continue; if ((cs < .75 || u < 3.8 && b.dx * (c.x - b.x) + b.dz * (c.z - b.z) > 0) && b.sperrt === c.id && c.id < id) continue; vor = b; c.sperrtN = id; halt(u - M.HALB - (cs > .6 ? M.ABSTAND : .8), 1); if (cs > .5) vVor = Math.max(0, vq); }
+      else if (id === TRAM) { punkt(c.w, c.s + u + 1.2, Q); const lx = Q[0] - P[0], lz = Q[2] - P[2], ll = Math.hypot(lx, lz) || 1, cs = vg > .3 ? (lx * VX[o] + lz * VZ[o]) / ll / vg : 0; if (cs < -.75) { c.eng = .6; rechts(c, P, o, 3.6); continue; } if (cs > .8 && u > 14 && vg > c.v) continue; halt(u - M.HALB - 1.6, 2); if (cs > .75) vVor = Math.max(0, vq); }
+      else { if (c.schleich > 0 && id === MENSCH) continue; halt(u - M.HALB - 1.7, id === ICH ? 3 : 4); if (vq > .5) vVor = vq; }
+      break; }
+    
+    const stockt = vor && vor.v < 1.2 ? c.s + D + M.HALB + M.ABSTAND : 1e9; // hintere Kante des stehenden Vordermanns
+    // 2. Haltelinien: Ampel und Fussgängerstreifen
+    for (const h of W.h) { const d = h.s - vorn; if (d < -.7) continue; if (d > bw + 12) break;
+      if (h.art === 0) { const F = farbe(h.n, h.ph); if (F === 2 || F === 1 && d > c.v * c.v / (2 * 3.2)) { halt(Math.max(0, d), 5); c.rot = true; } }
+      else { const p = streifen[h.n]; if (p.leute && !(c.schleich > 0) && d > c.v * c.v / (2 * 4) - 1) halt(Math.max(0, d), 6); else if (stockt < h.s + 4 + M.HALB * 2) halt(Math.max(0, d), 7); } }
+    // 3. Kreuzung: Vortritt, und nur einfahren, wenn dahinter Platz ist
+    const z = c.z0; if (z && !c.drin) { const d = z.a - vorn - .5; if (d < bw + 14 && d > c.v * c.v / (2 * 4.5) - 1.5) { let warte = stockt < z.b + M.HALB * 2 + .5; const Z = zonen[z.n], meine = (z.b - vorn + 4) / Math.max(c.v, 3.4);
+      if (!warte) for (const o of Z.da) { if (o === c || !Z.K[z.e * Z.m + o.z0.e]) continue; if (o.drin) { warte = true; break; } if (o.grund === 5 || o.grund === 6 || o.grund === 7) continue; const e = (o.z0.a - o.s - M.HALB) / Math.max(o.v, 1.6); if (e > meine + 1.2) continue; const V = vorher(o.z0, z); if (V === true || V === null && (o.an ?? 0) < (c.an ?? 0)) { if (o.zwart > 2.5 && c.zwart > 2.5 && (c.an ?? 0) < (o.an ?? 0)) continue; warte = true; break; } }
+      if (z.rang === -2 && !c.stopp) { if (c.v < .15 && d < 1.5) c.stopp = true; else warte = true; }
+      if (warte && !(c.schleich > 0)) halt(Math.max(0, d), 8); } } else c.stopp = false;
+    c.zwart = grund === 8 && c.v < .4 ? (c.zwart || 0) + dt : 0; if (z) c.an ??= c.zeit || 0; else c.an = undefined; c.zeit = (c.zeit || 0) + dt; c.grund = grund; c.sperrt = grund === 1 && vor ? vor.id : -1; c.reiht = grund > 1 || grund === 1 && !!vor.reiht; /* wartet in einer Reihe, die vorne einen Grund hat */
+    // 4. Hinter der Spielfigur: hupen, dann links vorbei
+    if (grund === 3 && c.v < .5) { c.ichZeit = (c.ichZeit || 0) + dt; if (c.ichZeit > M.HUPT) hupt(c, 0); if (c.ichZeit > M.WEICHT && !c.qSoll && vorbei(c, 2.75)) { c.qSoll = 2.75; c.qBis = c.s + 19; zaehler.weicht++; } } else if (c.v > 1) { if (grund === 3 && D < c.v * c.v / 9 && c.v > 3) { hupt(c, 1); zaehler.notbremse++; } c.ichZeit = 0; }
+    if (c.qSoll && c.s > c.qBis) c.qSoll = 0; { const q = c.q || 0, ziel = c.qSoll || (c.ausZeit > 0 ? c.aus : 0), k = Math.min(Math.abs(ziel - q), dt * Math.max(.15, Math.min(c.v, 4) * .42)); c.q = q + Math.sign(ziel - q) * k; if (c.qSoll && Math.abs(c.q) < 2 && c.v < 2.4) { D = Math.max(D, grund === 3 ? .9 : 0); } }
+    // 5. Tempo
+    c.eng = Math.max(0, (c.eng || 0) - dt); if (c.eng > 0) soll = Math.min(soll, 6.5); if (c.qSoll) soll = Math.min(soll, 4.5); if (c.schleich > 0) soll = Math.min(soll, 2.6);
+    const frei = D < 98 ? D > .15 ? Math.sqrt(2 * M.BREMS * (D - .15) + vVor * vVor) : vVor * kl(0, .9, 1 + (D - .15) * .55) : 99; let a = kl(-M.NOT, M.AN, (Math.min(soll, frei) - c.v) / Math.max(dt, .12)); if (a < 0 && frei > c.v) a = Math.max(a, -2.2); if (D < .1 && c.v < .8 && vVor < .3) a = -c.v / Math.max(dt, .05);
+    c.b = (c.b || 0) + (a - (c.b || 0)) * Math.min(1, dt * (a < -3 ? 14 : 6)); const va = c.v; c.v = Math.max(0, c.v + (a < 0 ? Math.min(a, c.b) : Math.min(a, Math.max(c.b, .1))) * dt); if (c.v < .03 && a <= 0) c.v = 0; c.bremst = c.v < .3 || c.b < -.55;
+    if (c.v < .2 && (grund === 1 ? !c.reiht : grund > 3 && grund !== 5)) { c.steht = (c.steht || 0) + dt; if (c.steht > M.GEDULD + zufall(c.id) * 5) { c.steht = 0; c.schleich = 3; zaehler.stau++; } } else if (c.v > 1.5) c.steht = 0;
+    c.s += (va + c.v) / 2 * dt; if (c.s > c.w.L) { c.weg = true; c.x = c.z = 1e6; c.zi = 0; c.q = 0; c.qSoll = 0; return; }
+    lege(c); let bl = 0; for (const b of W.b) if (c.s > b[0] && c.s < b[1]) bl = b[2]; if (c.qSoll && Math.abs(c.q - c.qSoll) > .4) bl = 1; else if (!c.qSoll && c.q > .4 && c.v > .5) bl = -1; c.blink = bl;
+  }
+  function lege(c) { punkt(c.w, c.s - 1.35, P); punkt(c.w, c.s + 1.35, Q); const l = Math.hypot(Q[0] - P[0], Q[2] - P[2]) || 1, wa = Math.atan2(-c.dz, c.dx); c.dx = (Q[0] - P[0]) / l; c.dz = (Q[2] - P[2]) / l; c.nick = Math.atan2(Q[1] - P[1], l) + kl(-.022, .022, (c.b || 0) * .0055); c.x = (P[0] + Q[0]) / 2; c.y = (P[1] + Q[1]) / 2; c.z = (P[2] + Q[2]) / 2;
+    if (c.q) { c.x += c.dz * c.q; c.z -= c.dx * c.q; const s = kl(-.3, .3, ((c.qSoll || (c.ausZeit > 0 ? c.aus : 0)) - c.q) * .25) * Math.min(1, c.v / 2), x = c.dx; c.dx = x * Math.cos(s) + c.dz * Math.sin(s); c.dz = c.dz * Math.cos(s) - x * Math.sin(s); }
+    punkt(c.w, c.s + 3.2, T0); const w = winkel(Math.atan2(-(T0[2] - c.z), T0[0] - c.x) - Math.atan2(-c.dz, c.dx)); c.lenk = (c.lenk || 0) + (kl(-1, 1, c.q ? 0 : -w * 2.2) - (c.lenk || 0)) * .2; }
+  // Wer steht am Streifen? Mitten auf der Fahrbahn zählt immer, am Rand nur, wer eben gekommen ist oder läuft
+  const streifen = R.streifen.map(s => ({ s, leute: 0, alt: 0, rand: 0 }));
+  function schauStreifen(dt, w) { const L = w.leute; for (const q of streifen) { const s = q.s; q.leute = 0; if (Math.hypot(s[0] - w.cam.x, s[1] - w.cam.z) > 130) { q.rand = 0; continue; } let mitte = 0, rand = 0; const schau = (x, z) => { const dx = x - s[0], dz = z - s[1], a = Math.abs(dx * s[2] + dz * s[3]), b = Math.abs(dx * s[3] - dz * s[2]); if (b > 2.3 || a > s[4] + 1.1) return; if (a < s[4] - .15) mitte++; else rand++; }; for (let i = 0; i < L.length; i += 3) schau(L[i], L[i + 2]); if (w.ich && !w.fahrt) schau(w.ich.x, w.ich.z); q.rand = rand ? q.rand + dt : Math.max(0, q.rand - dt * 2); if (q.rand > 14) q.rand = 14; q.leute = mitte || rand && q.rand < 7 ? 1 : 0; } }
+  wagen.forEach((c, i) => { c.wi = wege.indexOf(c.w); c.q = 0; lege(c); if (wagen.slice(0, i).some(o => Math.hypot(o.x - c.x, o.z - c.z) < 9)) { c.weg = true; c.x = c.z = 1e6; } }); // nie zwei Autos am selben Fleck
+  return { step(dt, w) { schauStreifen(dt, w); step(dt, w); }, ampel, farbe, zaehler, weg, zonen, streifen, anlage: R.anlage };
+}
