@@ -62,7 +62,7 @@ export function begegnungen({ boden, laenge, sagt = () => { } }) {
     // Hinschauen: wer nahe vorbeikommt, bekommt einen Blick; wer etwas aufführt, viele
     if (hier && ich.tut && ich.seit > .5 && d < 9 && !m.gemerkt) { m.gemerkt = 1; if (zufall() < (/tanz|jubeln/.test(ich.tut) ? .85 : /winken/.test(ich.tut) ? .8 : .25)) { m.schau = 4; antwort(m, d); } } if (!ich.tut) m.gemerkt = 0;
     m.schau -= dt; m.dreh -= dt; m.takt -= dt; if (hier && d < 3.2 && m.takt < 0) { m.takt = 5 + zufall() * 6; if (m.neugier > .45) m.schau = Math.max(m.schau, .7 + m.neugier); }
-    const hin = Math.atan2(-dz, dx), rel = winkel(hin - w), z_ = hier && m.schau > 0 && Math.abs(rel) < 1.9 ? klemm(-1.05, 1.05, rel) : 0; m.kz = zu(m.kz, z_, 1 - Math.exp(-dt * 7)); m.kopf = zu(m.kopf, m.kz, 1 - Math.exp(-dt * 9)); return { d, hier, hin, rel }; }
+    const hin = Math.atan2(-dz, dx), rel = winkel(hin - w), z_ = hier && m.schau > 0 && Math.abs(rel) < 1.9 ? klemm(-1.05, 1.05, rel) : m.um || 0; m.kz = zu(m.kz, z_, 1 - Math.exp(-dt * 7)); m.kopf = zu(m.kopf, m.kz, 1 - Math.exp(-dt * 9)); return { d, hier, hin, rel }; }
 
   /** Was jemand tut, wenn die eigene Figur winkt, tanzt, klatscht */
   function antwort(m, d) { const t = .35 + zufall() * .9; if (/winken/.test(ich.tut)) m.spaeter = [t, zufall() < .65 ? 'winken' : 'nicken', zufall() < .4 ? 'gruezi' : null]; else if (/tanz|jubeln|klatsch/.test(ich.tut)) { m.halt = Math.max(m.halt, 6 + zufall() * 6); m.dreh = m.schau = m.halt; m.spaeter = [t + zufall() * 2.5, zufall() < .75 ? 'klatschen' : 'nicken', d < 6 && zufall() < .3 ? 'tanz' : null]; } }
@@ -73,14 +73,15 @@ export function begegnungen({ boden, laenge, sagt = () => { } }) {
     const nx = -uz, nz = ux; if (m.nx !== undefined && dt > 0) { m.sx += (m.nx - nx) * m.q; m.sz += (m.nz - nz) * m.q; } m.nx = nx; m.nz = nz; /* an einer Ecke des Wegs bleibt der Ort derselbe */ let X = x + nx * m.q + m.sx, Z = z + nz * m.q + m.sz; const w0 = Math.atan2(-uz, ux); if (m.w === null) m.w = w0; const L = leib(m, X, Z, y, m.w, dt); if (dt <= 0) { m.X = X; m.Z = Z; return m; }
     const mitte = g.breit ? .33 : 0, dick = g.breit ? .33 : 0; let ks = 1, naechst = 1e9, soll = null, wer = null;
     for (const o of da) { if (o.wer === m || Math.abs(o.y - y) > 1.6) continue; const dx = o.x - X, dz = o.z - Z, f = dx * ux + dz * uz; if (f < -.35 || f > 8) continue; const l = dx * nx + dz * nz - mitte; if (Math.abs(l) > 2.6) continue; const vf = o.vx * ux + o.vz * uz, vl = o.vx * nx + o.vz * nz, cl = v - vf, selbst = o.wer === ich, need = (selbst ? MASS.platzIch : MASS.platzLeute) + dick + (o.dick || 0) - (m.wart > 5 ? .22 : 0);
-      if (f > 0 && f < (g.starr ? 2.1 : 1.5) && Math.abs(l) < need * .62 && !(m.wart > 4 && !selbst)) { ks = Math.min(ks, klemm(0, 1, (f - (g.starr ? 1.35 : .8)) / .7)); if (!wer) wer = o.wer; }
-      if (cl < .08) { if (f > 0 && f < 1.3 && Math.abs(l) < .5) ks = Math.min(ks, klemm(0, 1, vf / Math.max(.05, v))); continue; }
+      if (f > 0 && f < (g.starr ? 2.1 : 1.5) && Math.abs(l) < need * .62 && !(m.wart > (o.wer.wo ? .8 : 4) && !selbst)) { ks = Math.min(ks, klemm(0, 1, (f - (g.starr ? 1.35 : .8)) / .7)); if (!wer) wer = o.wer; }
+      if (cl < .08) { if (v > .15 && !(m.wart > (o.wer.wo ? .8 : 4) && !selbst) && f > 0 && f < 1.3 && Math.abs(l) < .5) ks = Math.min(ks, klemm(0, 1, vf / Math.max(.05, v))); continue; }
       const t = Math.max(0, f - .5) / cl; if (t > MASS.voraus || t > naechst) continue; const lt = l + vl * Math.min(t, 1.4); if (Math.abs(lt) >= need) continue; naechst = t; wer = o.wer;
       let s = m.grund === o.wer && m.seite ? m.seite : Math.abs(lt) < .14 ? 1 : lt > 0 ? -1 : 1; const geht = s => { const q = m.q + lt + s * need; return Math.abs(q) <= MASS.spur && passt(X + nx * (q - m.q) + nx * s * (.25 + (s > 0 ? mitte + dick : 0)) + ux * .4, Z + nz * (q - m.q) + nz * s * (.25 + (s > 0 ? mitte + dick : 0)) + uz * .4, y); };
       if (!geht(s)) { s = -s; if (!geht(s)) s = 0; } m.grund = o.wer; m.seite = s; soll = s ? m.q + lt + s * need : m.q; }
     if (soll !== null) { m.soll = soll; m.ruhe = .5; } else if ((m.ruhe -= dt) < 0) { m.soll = 0; m.seite = 0; m.grund = null; }
     // Warten, wenn jemand im Weg steht und es keinen Platz daneben gibt: erst schauen, dann fragen, zuletzt umkehren
     m.halt -= dt; if (m.halt > 0) ks = 0; const blockiert = ks < .3 && m.halt <= 0; m.wart = blockiert ? m.wart + dt : Math.max(0, m.wart - dt * 2); if (blockiert && wer === ich) { m.schau = Math.max(m.schau, .5); if (m.wart > 1.5 && !m.fragte) { m.fragte = 1; sag(m, 'dörf'); geste(m, 'schulter'); } if (m.wart > 7.5) { m.kehrt = true; m.wart = 0; m.fragte = 0; sag(m, 'zrugg'); } } else if (!blockiert && m.wart <= 0) m.fragte = 0;
+    /* Strassenrand: davor stehen bleiben, siehe fussgang.js */ if (g.frei < 1.6 && m.halt <= 0) ks = Math.min(ks, g.frei <= .45 ? 0 : klemm(.35, 1, Math.sqrt(g.frei - .45))); else if (g.eilt && ks === 1) ks = 1.22; m.um = g.kopf || 0;
     m.k = zu(m.k, ks, 1 - Math.exp(-dt * (ks < m.k ? 6 : 3))); if (m.k < .02) m.k = 0; m.verz += dt * (1 - m.k);
     const eile = soll !== null ? MASS.seit : .32, zv = m.halt > 0 ? 0 : klemm(-eile, eile, (m.soll - m.q) * 2.4); m.qv = zu(m.qv, zv, 1 - Math.exp(-dt * 6)); if (Math.abs(m.qv) > .01) { const s = Math.sign(m.qv), q = m.qv * dt; if (passt(X + nx * (q + s * .22), Z + nz * (q + s * .22), y)) m.q += q; else m.qv = 0; }
     { const l = Math.hypot(m.sx, m.sz); if (l > 0 && m.halt <= 0 && !m.vx) { const k = Math.max(0, 1 - dt * .35 / l); m.sx *= k; m.sz *= k; } }
@@ -97,5 +98,7 @@ export function begegnungen({ boden, laenge, sagt = () => { } }) {
 
   /** Ansprechen. lage: { stunde, regen, eilig, telefon, kind } */
   function gruesse(m, lage) { wieOft++; const l = m.wut > .3 ? 'verzeih' : lage.kind ? 'chind' : lage.telefon ? 'telefon' : lage.eilig ? 'eilig' : m.sitzt ? 'sitzt' : lage.regen ? 'räge' : lage.stunde < 10 && lage.stunde > 4 ? 'morge' : lage.stunde >= 18 || lage.stunde <= 4 ? 'abig' : 'gruezi'; if (l === 'verzeih') { m.wut = 0; m.danach = null; } m.schau = 4; m.dreh = 3.5; m.takt = 9; m.halt = Math.max(m.halt, lage.eilig ? .9 : 3); m.spaeter = [.25, l === 'verzeih' ? 'nicken' : lage.eilig ? 'schulter' : eins(['winken', 'nicken', 'winken']), null]; sag(m, l, .5); }
-  return { ich, person, beginne, geher, steher, gruesse, geste, prall() { const p = ich.prall; ich.prall = null; return p; }, get da() { return neu; } };
+  /** Stehendes Fahrzeug als Hindernis für dieses Bild: drei Kreise längs */
+  const ding = (wer, x, y, z, dx, dz) => { for (const u of [-1.5, 0, 1.5]) da.push({ x: x + dx * u, z: z + dz * u, vx: 0, vz: 0, y, wer, dick: .42 }); };
+  return { ding, ich, person, beginne, geher, steher, gruesse, geste, prall() { const p = ich.prall; ich.prall = null; return p; }, get da() { return neu; } };
 }
