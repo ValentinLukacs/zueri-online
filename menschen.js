@@ -102,6 +102,7 @@ function werkstoff(U, bild, kn, nb, zeit, kne) {
         vec3 fa=fb.rgb; if(vTon.x>=0.&&mk>0.){ float li=dot(fa,vec3(.2126,.7152,.0722)); fa=mix(fa,min(vTon*li,vec3(.92)),mk); } if(tl==11.)diffuseColor.a=min(1.,fb.a*1.25);
         if(tl==6.)fa=vTon*.8; else if(tl==7.)fa=vec3(.012,.014,.018); else if(tl==8.||tl==9.)fa=vec3(.03); else if(tl==10.)fa=vec3(.86,.84,.80); diffuseColor.rgb=fa;`)
       .replace('#include <normal_fragment_maps>', `if(!ding&&tl!=5.){ vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vBi),s1=dFdy(vBi); vec3 N_=normal,a_=cross(q1,N_),b_=cross(N_,q0),T_=a_*s0.x+b_*s1.x,B2=a_*s0.y+b_*s1.y; float dt=max(dot(T_,T_),dot(B2,B2)); if(dt>0.){ float sk=inversesqrt(dt); vec2 r=(nb_.xy*2.-1.004)*(haarig>.5?.9:1.15); r.y=-r.y; normal=normalize(T_*r.x*sk+B2*r.y*sk+N_*sqrt(max(.05,1.-dot(r,r)))); } }`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n if(gl_FragColor.a>.9)gl_FragColor.a=2.;') // Merkmal für die Glättung, siehe bild.js
       .replace('#include <roughnessmap_fragment>', 'float glz=ding?0.:nb_.b; float roughnessFactor=tl==5.?.06:tl==7.?.10:tl==9.?.15:tl==10.?.6:tl==8.?.45:tl==6.?.7:mix(mix(clamp(.88-glz*1.1,.28,.9),clamp(.60-glz*.75,.36,.62),hautig),.46,haarig);')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         // Haut: Licht dringt ein, die Schattengrenze wird weich und warm; Haar: breiter Glanzstreifen, sonst gedämpft
