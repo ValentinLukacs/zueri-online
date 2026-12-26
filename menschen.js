@@ -37,7 +37,7 @@ function entpacke(b, zeilen, spalten) { const o = new Int16Array(zeilen * spalte
 function knochenbild(J, B) {
   for (const k in FUEHRUNG) { const c = FUEHRUNG[k], b = J.clips[c.auf]; c.n ??= b.n; c.fps ??= b.fps; c.ab = b.ab; c.bn = b.n; c.schritt = b.schritt; }
   // Vorwärtskinematik je Figur und Bild; Füsse werden auf den Boden gestellt
-  const nb = J.knochen.length, n0 = J.zeilen, nz = n0 + [...Object.values(RITT), ...Object.values(FUEHRUNG)].reduce((a, c) => a + c.n + 1, 0), nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, QG = J.dreh.map(o => entpacke(new Uint8Array(B, o, n0 * nb * 8), n0, nb * 4)), HG = J.huefte.map(o => new Float32Array(B, o, n0 * 3)), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
+  const nb = J.knochen.length, n0 = J.bildzeilen ?? J.zeilen, nq = J.zeilen, nz = n0 + [...Object.values(RITT), ...Object.values(FUEHRUNG)].reduce((a, c) => a + c.n + 1, 0), nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, QG = J.dreh.map(o => entpacke(new Uint8Array(B, o, nq * nb * 8), nq, nb * 4)), HG = J.huefte.map(o => new Float32Array(B, o, nq * 3)), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
   const R = new Float32Array(nb * 9), P = new Float32Array(nb * 3), E = J.eltern, art = []; for (const k in J.clips) { const c = J.clips[k]; for (let i = 0; i <= c.n; i++) art[c.ab + i] = c; }
   { let z = n0; for (const k in RITT) { const c = RITT[k]; J.clips[k] = { ab: z, n: c.n, fps: c.fps, schritt: [0, 0], art: 'fahr', ding: 0 }; z += c.n + 1; } for (const k in FUEHRUNG) { const c = FUEHRUNG[k]; J.clips[k] = { ab: z, n: c.n, fps: c.fps, schritt: c.schritt, art: 'gefuehrt', ding: 0, auf: c.auf }; z += c.n + 1; } }
   // Drehung, die Richtung a auf b legt, dazu ein Drall um b; zeilenweise 3x3
@@ -48,11 +48,11 @@ function knochenbild(J, B) {
     const q = QG[f.g], hu = HG[f.g], H = f.kopf, d = (a, b) => Math.hypot(H[a][0] - H[b][0], H[a][1] - H[b][1], H[a][2] - H[b][2]); f.bein = d(I.LeftUpLeg, I.LeftLeg) + d(I.LeftLeg, I.LeftFoot);
     // Bodenpunkte: Ferse, Ballen, Spitze je Fuss
     const FP = ['Left', 'Right'].flatMap((s, k) => { const a = I[s + 'Foot'], b = I[s + 'ToeBase'], z = f.zehe[k]; return [[a, H[a][0] - .055, 0, H[a][2]], [b, H[b][0], 0, H[b][2]], [b, z[0], 0, z[2]]]; });
-    const tief = f.tief = new Float32Array(nz), lage = r => {
+    const tief = f.tief = new Float32Array(Math.max(nz, nq)), lage = r => {
       for (let b = 0; b < nb; b++) { const o = (r * nb + b) * 4; let x = q[o] / 32767, y = q[o + 1] / 32767, z = q[o + 2] / 32767, w = q[o + 3] / 32767; const l = Math.hypot(x, y, z, w) || 1; x /= l; y /= l; z /= l; w /= l; const m = b * 9;
         R[m] = 1 - 2 * (y * y + z * z); R[m + 1] = 2 * (x * y - z * w); R[m + 2] = 2 * (x * z + y * w); R[m + 3] = 2 * (x * y + z * w); R[m + 4] = 1 - 2 * (x * x + z * z); R[m + 5] = 2 * (y * z - x * w); R[m + 6] = 2 * (x * z - y * w); R[m + 7] = 2 * (y * z + x * w); R[m + 8] = 1 - 2 * (x * x + y * y);
         const e = E[b], p = b * 3; if (e < 0) { P[0] = hu[r * 3] * f.bein; P[1] = H[0][1]; P[2] = hu[r * 3 + 2] * f.bein; } else { const g = e * 9, dx = H[b][0] - H[e][0], dy = H[b][1] - H[e][1], dz = H[b][2] - H[e][2]; for (let k = 0; k < 3; k++) P[p + k] = P[e * 3 + k] + R[g + k * 3] * dx + R[g + k * 3 + 1] * dy + R[g + k * 3 + 2] * dz; } } };
-    for (let r = 0; r < n0; r++) { lage(r); let m = 9; for (const [b, x, y, z] of FP) { const dx = x - H[b][0], dy = y - H[b][1], dz = z - H[b][2]; m = Math.min(m, P[b * 3 + 1] + R[b * 9 + 3] * dx + R[b * 9 + 4] * dy + R[b * 9 + 5] * dz); }
+    for (let r = 0; r < nq; r++) { lage(r); let m = 9; for (const [b, x, y, z] of FP) { const dx = x - H[b][0], dy = y - H[b][1], dz = z - H[b][2]; m = Math.min(m, P[b * 3 + 1] + R[b * 9 + 3] * dx + R[b * 9 + 4] * dy + R[b * 9 + 5] * dz); }
       tief[r] = m; if (art[r].art === 'lauf') tief[r] = m; }
     for (const k in J.clips) { const c = J.clips[k]; if (c.art !== 'lauf') continue; let m = 9, y0 = 9; for (let i = 0; i <= c.n; i++) y0 = Math.min(y0, hu[(c.ab + i) * 3 + 1]); for (let i = 0; i <= c.n; i++) m = Math.min(m, tief[c.ab + i] + (hu[(c.ab + i) * 3 + 1] - y0) * f.bein); for (let i = 0; i <= c.n; i++) tief[c.ab + i] = m - (hu[(c.ab + i) * 3 + 1] - y0) * f.bein; }
     const ort = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], ab = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], ruhe = (a, b) => ab(H[b], H[a]);
@@ -81,18 +81,21 @@ function knochenbild(J, B) {
   const t = new THREE.DataTexture(D, W, nz, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.userData = { QG, HG }; return t;
 }
 
-function werkstoff(U, bild, kn, nb, zeit, kne) {
+function werkstoff(U, bild, kn, nb, zeit, kne, hals) {
   const dazu = k => ({ uKn: { value: k }, uKg: { value: new THREE.Vector2(1 / k.image.width, 1 / k.image.height) }, uUhr: zeit }), uA = dazu(kn), uE = dazu(kne);
   const kopf = `#include <common>
-    attribute vec4 knIx,knGw,bew,normal4; attribute float teil; attribute vec3 tA,tB,tC,tD; uniform highp sampler2D uKn; uniform vec2 uKg; uniform float uUhr; varying vec3 vTon; varying vec2 vBi; varying float vTl; flat varying float vEb;
+    attribute vec4 knIx,knGw,bew,normal4; attribute float teil; attribute vec4 tA; attribute vec3 tB,tC,tD; uniform highp sampler2D uKn; uniform vec2 uKg; uniform float uUhr; varying vec3 vTon; varying vec2 vBi; varying float vTl; flat varying float vEb;
     mat4 knM(float k,float z){ float x=(mod(bew.w,32.)*${nb}.+k)*3.; vec2 s=uKg; float y=(z+.5)*s.y; vec4 a=texture2D(uKn,vec2((x+.5)*s.x,y)),b=texture2D(uKn,vec2((x+1.5)*s.x,y)),c=texture2D(uKn,vec2((x+2.5)*s.x,y)); return mat4(a.x,b.x,c.x,0.,a.y,b.y,c.y,0.,a.z,b.z,c.z,0.,a.w,b.w,c.w,1.); }
     mat4 haltung(float z){ return knM(knIx.x,z)*knGw.x+knM(knIx.y,z)*knGw.y+knM(knIx.z,z)*knGw.z+knM(knIx.w,z)*knGw.w; }
     mat4 skM; float tl0; void stelle(){ tl0=mod(teil,16.); skM=haltung(bew.x); if(bew.z>.01)skM=skM*(1.-bew.z)+haltung(bew.y)*bew.z; float d=floor(bew.w/32.); if((tl0>8.5&&tl0<9.5&&d!=1.)||(tl0>9.5&&tl0<10.5&&d!=2.))skM*=0.; }
+    // Kopf zum Gegenüber drehen: um die Achse des Halses, unten im Hals weich auslaufend
+    vec2 kdr; vec3 hals; void kopf_(){ float g=0.; for(int i=0;i<4;i++){ float k=knIx[i]; g+=knGw[i]*(k==20.?1.:k==17.?.62:k==12.?.30:0.); } float w=tA.w*g; kdr=vec2(cos(w),sin(w)); mat4 m=knM(12.,bew.x); if(bew.z>.01)m=m*(1.-bew.z)+knM(12.,bew.y)*bew.z; hals=(m*vec4(${hals.map(v => v.toFixed(4)).join()},1.)).xyz; }
+    vec3 kd(vec3 p){ return vec3(kdr.x*p.x+kdr.y*p.z,p.y,kdr.x*p.z-kdr.y*p.x); }
     // Lidschlag alle paar Sekunden, Mundbewegung beim Reden
-    vec3 miene(vec3 p){ float h=fract(dot(tA+tB*1.7+tD,vec3(3.1,5.7,9.2))+bew.w*.37),t=fract(uUhr/(2.6+h*2.4)+h),lid=max(0.,1.-abs(t-.5)*26.); if(normal4.w>.02)p+=vec3(.0015,-.0098,0.)*normal4.w*min(1.,lid*1.6); else if(normal4.w<-.02&&floor(bew.w/32.)==3.)p+=vec3(-.002,-.0075,0.)*-normal4.w*max(0.,sin(uUhr*9.+h*40.)*sin(uUhr*3.7+h*9.)); return p; }`;
+    vec3 miene(vec3 p){ float h=fract(dot(tA.xyz+tB*1.7+tD,vec3(3.1,5.7,9.2))+bew.w*.37),t=fract(uUhr/(2.6+h*2.4)+h),lid=max(0.,1.-abs(t-.5)*26.); if(normal4.w>.02)p+=vec3(.0015,-.0098,0.)*normal4.w*min(1.,lid*1.6); else if(normal4.w<-.02&&floor(bew.w/32.)==3.)p+=vec3(-.002,-.0075,0.)*-normal4.w*max(0.,sin(uUhr*9.+h*40.)*sin(uUhr*3.7+h*9.)); return p; }`;
   const patch = (s, tiefe, u) => { Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', kopf).replace('#include <begin_vertex>', `${tiefe ? 'stelle();' : ''} vec3 transformed=(skM*vec4(miene(position),1.)).xyz; vTl=tl0; vEb=floor(teil/16.); vBi=uv; vTon=tl0==1.?tA:tl0==2.?tB:tl0==3.||tl0==4.||tl0==11.?tD:tl0==6.?tC:vec3(-1.);`);
-    if (!tiefe) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'stelle(); vec3 objectNormal=mat3(skM)*normal4.xyz;'); };
+    s.vertexShader = s.vertexShader.replace('#include <common>', kopf).replace('#include <begin_vertex>', `${tiefe ? 'stelle();' : ''} vec3 transformed=(skM*vec4(miene(position),1.)).xyz; if(tA.w!=0.){ kopf_(); transformed=hals+kd(transformed-hals); } vTl=tl0; vEb=floor(teil/16.); vBi=uv; vTon=tl0==1.?tA.xyz:tl0==2.?tB:tl0==3.||tl0==4.||tl0==11.?tD:tl0==6.?tC:vec3(-1.);`);
+    if (!tiefe) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'stelle(); vec3 objectNormal=mat3(skM)*normal4.xyz; if(tA.w!=0.){ kopf_(); objectNormal=kd(objectNormal); }'); };
   const bau = (B_, u) => { const m = new THREE.MeshStandardMaterial({ roughness: .85, alphaTest: .30, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = s => { patch(s, false, u); s.uniforms.uFarb = { value: B_.farb }; s.uniforms.uNorm = { value: B_.norm }; s.uniforms.uNight = U.uNight; s.uniforms.tLicht = U.tLicht; s.uniforms.uTor = U.uTor; s.uniforms.uTorB = U.uTorB; s.uniforms.uTief = U.uTief ??= { value: 1 }; s.uniforms.uUnten = U.uUnten ??= { value: 0 };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl;').replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
@@ -118,10 +121,10 @@ export async function menschen({ scene, U, daten, renderer, mobil = false, max =
   for (const k of ['red1', 'red2', 'sitz_red']) J.clips[k].ding = 3; // beim Reden bewegt sich der Mund
   const FERN = FERN_NAMEN.map(n => J.figuren.findIndex(f => f.name === n)), bild = leutebild(renderer, J.figuren, { mobil }), erste = [...new Set([...zuerst, ...FERN])], bilder = bild.lade(erste), rest = () => bilder.then(() => bild.lade([...J.figuren.keys()].filter(i => !erste.includes(i)))); // zuerst die Grundfiguren; der Rest kommt nach dem Menü und wird bis dahin von ihnen vertreten
   const ED = new Float32Array(J.knochen.length * 3 * 4 * 4), kne = new THREE.DataTexture(ED, J.knochen.length * 3, 4, THREE.RGBAFormat, THREE.FloatType); kne.needsUpdate = true; // eigene Figur: je gezeichnetes Bild eine Zeile Knochen
-  const mat = werkstoff(U, bild, kn, J.knochen.length, zeit, kne), HA = haltung(J, kn.userData.QG, kn.userData.HG), ROH = [], lies = (T, o, n) => new T(A, o, n);
+  const mat = werkstoff(U, bild, kn, J.knochen.length, zeit, kne, J.figuren[0].kopf[J.knochen.indexOf('Neck')]), HA = haltung(J, kn.userData.QG, kn.userData.HG), ROH = [], lies = (T, o, n) => new T(A, o, n);
   /** Feinste Stufe einer Person, für die eigene Figur */
   const roh = i => ROH[i] ||= (() => { const s = J.figuren[i].stufen[0], p = lies(Int16Array, s.v[0], s.n * 3), no = lies(Int8Array, s.v[1], s.n * 4), uv = lies(Uint16Array, s.v[2], s.n * 2), o = { pos: Float32Array.from(p, v => v * J.pos), no: new Float32Array(s.n * 3), zu: new Float32Array(s.n), uv: Float32Array.from(uv, v => v / 65535), teil: lies(Uint8Array, s.v[3], s.n), ix: lies(Uint8Array, s.v[4], s.n * 4), gw: lies(Uint8Array, s.v[5], s.n * 4), idx: new Uint16Array(A, s.i, s.d), kopf: J.figuren[i].kopf.flat() }; for (let j = 0; j < s.n; j++) { for (let a = 0; a < 3; a++) o.no[j * 3 + a] = no[j * 4 + a] / 127; o.zu[j] = no[j * 4 + 3] / 127; } return o; })();
-  const netz = (g, m, w, schatten, tw = mat[1]) => { const I = Object.fromEntries([['tA', 3], ['tB', 3], ['tC', 3], ['tD', 3], ['bew', 4]].map(([k, c]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(m * c), c); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); return [k, b]; }));
+  const netz = (g, m, w, schatten, tw = mat[1]) => { const I = Object.fromEntries([['tA', 4], ['tB', 3], ['tC', 3], ['tD', 3], ['bew', 4]].map(([k, c]) => { const b = new THREE.InstancedBufferAttribute(new Float32Array(m * c), c); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, b); return [k, b]; }));
     const o = new THREE.InstancedMesh(g, w, m); o.customDepthMaterial = tw; o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = schatten; o.receiveShadow = true; o.userData.regt = true; o.layers.enable(1); scene.add(o); return { o, I, n: 0, m }; };
   const S = J.figuren.map((f, fi) => f.stufen.map((s, st) => { if (st === 2 && !FERN.includes(fi)) return null;
     const g = new THREE.InstancedBufferGeometry(), p = lies(Int16Array, s.v[0], s.n * 3), P = new Float32Array(p.length); for (let i = 0; i < p.length; i++) P[i] = p[i] * J.pos; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal4', new THREE.BufferAttribute(lies(Int8Array, s.v[1], s.n * 4), 4, true));
@@ -149,9 +152,11 @@ export async function menschen({ scene, U, daten, renderer, mobil = false, max =
   const gemischt = (c1, t1, c2, t2, m) => { ausBild(c1, t1, mA); if (c2 && m > .001) { ausBild(c2, t2, mB); for (let i = 0; i < mA.length; i++) mA[i] += (mB[i] - mA[i]) * m; } return mA; };
   /** Haltung der eigenen Figur rechnen, danach setze mit haltung = true. L: Schichten { c, t, w, arm }; Clips mit geführten Armen (tragen) nehmen ihre Arme aus dem Knochenbild */
   function stelleEigen(L, W) { const gef = L.filter(q => C[q.c].auf), m = HA.rechne(J.figuren[EG.nr], L.map(q => C[q.c].auf ? { ...q, c: C[q.c].auf } : q), W); if (gef.length) { const [a, b] = gef; gemischt(a.c, a.t, b?.c, b?.t, b ? b.w : 0); holM(m, HA.spine, mT).multiply(holM(mA, HA.spine, mU).invert()); for (const i of HA.ARM) { const e = holM(mA, i, mU).premultiply(mT).elements; for (let z = 0; z < 3; z++) for (let s = 0; s < 4; s++) m[i * 12 + z * 4 + s] = e[s * 4 + z]; } } eigen = m; return m; }
-  let nah_ = [], vorher = [], bewegt = [];
+  let schauW = 0, nah_ = [], vorher = [], bewegt = [];
   return { J, roh, clips: C, knochen, stelleEigen, halt: HA, figuren: [...J.figuren, EG], N, EIGEN, gestalte, bilder, rest, bild, zeit, schritt: (f, c) => C[c].schritt[J.figuren[spalte(f)].g] * J.figuren[spalte(f)].bein, // N: Zahl der Personen ohne die eigene
 
+    /** Kopfdrehung (links positiv) für den nächsten Aufruf von setze */
+    schau(w) { schauW = Math.max(-1.25, Math.min(1.25, w)); },
     /** Natürliches Tempo einer Gangart (m/s) */
     tempo: (f, c) => { const k = J.figuren[spalte(f)], q = C[c]; return q.schritt[k.g] * k.bein / (q.dauer ? q.dauer[k.g] : q.n / q.fps); },
     /** steil, quer: Steigung unter der Figur längs und quer, die Füsse folgen ihr. Eigene Figur: quer = true nimmt die Haltung aus stelleEigen.
@@ -159,7 +164,7 @@ export async function menschen({ scene, U, daten, renderer, mobil = false, max =
     setze(cam, f, x, y, z, a, g, clip, t, k, clip2, t2, mix = 0, lage = null, steil = 0, quer = 0) {
       const e = Math.hypot(cam.x - x, cam.y - y - 1, cam.z - z); let st = e < STUFE[0] ? 0 : e < STUFE[1] ? 1 : 2, h = st === 2 ? fernzu[f] : f; if (f === EIGEN) { st = 0; h = f; if (!fertig_) return; } else if (bild.da[h] !== 1) { h = fernzu[f]; if (bild.da[h] !== 1) return; } if (e < 16 && !lage && f !== EIGEN) nah_.push([f, x, y, z, e]); const s = S[h][st]; if (s.n >= s.m) return; const i = s.n++, c = Math.cos(a) * g, q = Math.sin(a) * g, E = s.o.instanceMatrix.array, o = i * 16;
       E[o] = c; E[o + 1] = steil * g; E[o + 2] = -q; E[o + 3] = 0; E[o + 4] = 0; E[o + 5] = g; E[o + 6] = 0; E[o + 7] = 0; E[o + 8] = q; E[o + 9] = quer * g; E[o + 10] = c; E[o + 11] = 0; E[o + 12] = x; E[o + 13] = y; E[o + 14] = z; E[o + 15] = 1;
-      if (lage) lage.toArray(E, o); const F_ = h === EIGEN ? EG : J.figuren[h]; const fremd = h !== f && J.figuren[f].bunt; ton(F_, 'ober', k[0] || fremd && fremd.ober, s.I.tA.array, i * 3); ton(F_, 'hose', k[1] || fremd && fremd.hose, s.I.tB.array, i * 3); k[2].toArray(s.I.tC.array, i * 3); ton(F_, 'haar', k[3] || fremd && fremd.haar, s.I.tD.array, i * 3); const b = s.I.bew.array; const ding = 32 * (clip2 && mix > .5 ? C[clip2].ding : C[clip].ding);
+      if (lage) lage.toArray(E, o); const F_ = h === EIGEN ? EG : J.figuren[h]; const fremd = h !== f && J.figuren[f].bunt; ton(F_, 'ober', k[0] || fremd && fremd.ober, s.I.tA.array, i * 4); s.I.tA.array[i * 4 + 3] = f === EIGEN || st === 2 ? 0 : schauW; schauW = 0; ton(F_, 'hose', k[1] || fremd && fremd.hose, s.I.tB.array, i * 3); k[2].toArray(s.I.tC.array, i * 3); ton(F_, 'haar', k[3] || fremd && fremd.haar, s.I.tD.array, i * 3); const b = s.I.bew.array; const ding = 32 * (clip2 && mix > .5 ? C[clip2].ding : C[clip].ding);
       if (h === EIGEN) { ED.set(quer === true ? eigen : gemischt(clip, t, clip2, t2, mix), i * nb * 12); kne.needsUpdate = true; b[i * 4] = i; b[i * 4 + 1] = b[i * 4 + 2] = 0; b[i * 4 + 3] = ding; if (quer === true) E[o + 1] = E[o + 9] = 0; else eigen = null; return; }
       b[i * 4] = zeile(C[clip], t); b[i * 4 + 1] = clip2 ? zeile(C[clip2], t2) : 0; b[i * 4 + 2] = mix; b[i * 4 + 3] = spalte(h) + ding; },
     /** Die nächsten Personen und ihr Weg seit dem letzten Bild, damit die Glättung sie nicht verwischt */
