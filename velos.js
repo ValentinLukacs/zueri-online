@@ -1,5 +1,6 @@
 // Velofahrende auf den Strassen, ohne Grafik: rechts am Rand fahren, an der Kolonne vorbei nach vorne, bei Rot und am Streifen halten, Vortritt geben, Handzeichen vor dem Abbiegen.
 // Sie fahren auf den Wegen der Autos. Wie weit rechts Platz ist, steht in data/velospur.txt (pipeline/velospur.py). Rechnet nach verkehr.js im selben Bild.
+import { FERN } from './verkehr.js';
 export const MASS = {
   /** Ein Velo je so viele Meter Fahrweg */ JE: 330, HALB: .9,
   /** Anfahren, ruhig bremsen, Notbremse (m/s²) */ AN: 1.1, BREMS: 2.2, NOT: 5,
@@ -44,5 +45,5 @@ export function velofahrer({ V, wege, punkt, spur, zufall, anteil = 1 }) {
     ort(c.w, c.s, c.q, P); const w0 = Math.atan2(-c.dz, c.dx), w1 = Math.atan2(-P[4], P[3]) - Math.atan2(dq, Math.max(1.5, c.v)), w2 = c.neu ? w1 : w0 + winkel(w1 - w0) * Math.min(1, dt * 9), dreh = c.neu || !(dt > 0) ? 0 : winkel(w2 - w0) / dt; c.neu = false; c.dx = Math.cos(w2); c.dz = -Math.sin(w2); c.x = P[0]; c.y = P[1]; c.z = P[2]; c.nick = Math.atan(P[5]);
     c.lenk += (kl(-.7, .7, -dreh * 1.05 / Math.max(1, c.v)) - c.lenk) * Math.min(1, dt * 6); c.roll += (kl(-.3, .3, -dreh * c.v / 9.8) - c.roll) * Math.min(1, dt * 5); c.halt = kl(0, 1, c.halt + dt * (c.v > .7 ? -4 : 3)); const tritt = c.halt > .3 || a < -.6 || P[5] < -.05 ? 0 : kl(.5, 1.4, c.v / 4.6); c.tritt += (tritt - c.tritt) * Math.min(1, dt * 6); c.k = (c.k + dt * 6.28319 * c.tritt) % 6.28319; if (c.halt > .3 && c.tritt < .1) c.k += Math.min(((5.783 - c.k) % 6.28319 + 6.28319) % 6.28319, 5 * dt); c.rad = (c.rad + c.v * dt / .345) % 6.28319; c.hand += kl(-dt * 3.2, dt * 3.2, c.zeigt - c.hand);
   }
-  return { velos, klingeln, /** Weit weg genügt jedes vierte Bild */ step(dt, cam) { klingeln.length = 0; bild++; if (dt > 0) for (const c of velos) { c.dt += dt; if (Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) > 240 && (c.id + bild) % 4 && c.dt < .15) continue; fahre(c, c.dt); c.dt = 0; } } };
+  return { velos, klingeln, /** Weit weg genügt jedes vierte Bild */ step(dt, cam) { klingeln.length = 0; bild++; if (dt > 0) for (const c of velos) { c.dt += dt; if (Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) > FERN && (c.id + bild) % 4 && c.dt < .15) { if (!c.weg) { c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; } continue; } fahre(c, c.dt); c.dt = 0; } } };
 }

@@ -5,6 +5,7 @@ export const MASS = {
   /** Ampel in Sekunden: Grün der Hauptrichtung, Grün quer, Gelb, alles Rot, höchste Verlängerung für ein Tram */
   GRUEN: 17, QUER: 13, GELB: 3, RAEUM: 2, TRAM: 14, FUSS: 9,
   /** So lange wartet ein Auto hinter der Spielfigur, bis es hupt, und bis es ausweicht */ HUPT: 2.6, WEICHT: 5, GEDULD: 13 };
+/** Ab hier rechnen Fahrzeuge nur jedes vierte Bild (m, Summe beider Achsen) */ export const FERN = 200;
 const ZELLE = 8, NX = 220, NZ = 280, MAX = 6000;
 /** Farbe einer Ampelanlage für eine Fahrtrichtung (Winkel im Plan) */
 export const phaseVon = (anlage, w) => Math.abs(Math.cos(w - anlage[2])) > .707 ? 0 : 1;
@@ -33,7 +34,7 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
   // ---------- Vortritt: Rang der Strasse, sonst Rechtsvortritt, Linksabbieger warten auf Gegenverkehr
   const winkel = w => Math.atan2(Math.sin(w), Math.cos(w));
   const vorher = (o, c) => { if (o.rang !== c.rang) return o.rang > c.rang; const d = winkel(o.w - c.w); if (Math.abs(d) > 2.3) { const l = c.dreh > .6, m = o.dreh > .6; if (l !== m) return l; return null; } if (Math.abs(d) < .5) return null; return d > 0; }; // Fahrtrichtung um +90° gedreht heisst: kommt von rechts
-  const zaehler = { stau: 0, huper: [], weicht: 0, notbremse: 0, haelt: 0 };
+  let bild = 0; const zaehler = { stau: 0, huper: [], weicht: 0, notbremse: 0, haelt: 0 };
   function hupt(c, x) { if ((c.hupZeit || 0) > 0) return; c.hupZeit = 4 + zufall(c.id + 5) * 4; zaehler.huper.push([c, x]); }
   /** Freie Fahrt neben einem Hindernis: links vorbei, wenn dort nichts ist und nichts entgegenkommt */
   function vorbei(c, q) { for (let u = 1; u < 36; u += 1.5) { punkt(c.w, c.s + u, P); punkt(c.w, c.s + u + 1, Q); const l = Math.hypot(Q[0] - P[0], Q[2] - P[2]) || 1, nx = (Q[2] - P[2]) / l, nz = -(Q[0] - P[0]) / l, x = P[0] + nx * q, z = P[2] + nz * q; if (u < 16 && blocked(x + nx * .9, z + nz * .9)) return false; if (naechstes(c, x, z, P[1], 1.25, u > 15) >= 0) return false; } return true; }
@@ -54,7 +55,8 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     for (const c of w.velos || []) if (!c.weg) for (const u of [-.5, .5]) dazu(c.x + c.dx * u, c.z + c.dz * u, c.y, .33, c.dx * c.v, c.dz * c.v, -10 - c.id);
     // Wer ist an welcher Kreuzung
     for (const z of zonen) z.da.length = 0; for (const c of wagen) { if (c.weg) continue; const Z = weg[c.wi].z; let i = c.zi || 0; if (i >= Z.length || i && c.s - M.HALB < Z[i - 1].b) i = 0; while (i < Z.length && c.s - M.HALB > Z[i].b) i++; c.zi = i; const z = Z[i]; c.z0 = null; if (z && z.a - c.s < 48) { c.z0 = z; c.drin = c.s + M.HALB > z.a; zonen[z.n].da.push(c); } }
-    for (const c of wagen) fahre(c, dt, w);
+    // Ausser Sichtnähe genügt jedes vierte Bild; dazwischen rollt der Wagen geradeaus weiter, damit er in der Ferne nicht ruckt
+    bild++; for (const c of wagen) { c.offen = (c.offen || 0) + dt; if (w.cam && (c.id + bild) % 4 && c.offen < .15 && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > FERN) { if (!c.weg) { c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; } continue; } const d = c.offen; c.offen = 0; fahre(c, d, w); }
   }
   function fahre(c, dt, w) {
     const W = weg[c.wi]; if (c.weg) { punkt(c.w, 3, P); if (naechstes(c, P[0], P[2], P[1], 6) >= 0) return; c.weg = false; c.s = 0; c.v = 6; c.b = 0; lege(c); koerper(c); }
