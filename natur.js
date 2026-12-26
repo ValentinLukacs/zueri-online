@@ -81,5 +81,5 @@ export async function natur({ sicht, scene, U, buf, daten, baeume, farbe, normal
       const h = groundAt(x, zz); if (h === null) continue; const hx = ((groundAt(x + .5, zz) ?? h) - (groundAt(x - .5, zz) ?? h)), hz = ((groundAt(x, zz + .5) ?? h) - (groundAt(x, zz - .5) ?? h)), k = v[3] === 2 ? 2 : (i * 7 + j * 13 >> 1) & 1; if (Math.abs(hx) > .7 || Math.abs(hz) > .7 || n[k] >= O[k].instanceMatrix.count) continue; const dr = Math.floor(z(i * 3.1 + j * 7.7) * 4) * Math.PI / 2, e = M.elements, cs = Math.round(Math.cos(dr)), sn = Math.round(Math.sin(dr));
       M.set(cs, 0, sn, x, cs * hx - sn * hz, 1, sn * hx + cs * hz, h, -sn, 0, cs, zz, 0, 0, 0, 1); O[k].setMatrixAt(n[k]++, M); }
       O.forEach((o, i) => { o.count = n[i]; o.visible = n[i] > 0; o.instanceMatrix.needsUpdate = true; }); }
-  }, info: () => ({ nah: stand, wiese: [...RA_, HO].map(o => o.count) }) };
+  }, buesche: D.busch, hecken: D.hecke, info: () => ({ nah: stand, wiese: [...RA_, HO].map(o => o.count) }) };
 }

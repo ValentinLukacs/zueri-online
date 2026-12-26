@@ -51,6 +51,7 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     const L = w.leute; for (let i = 0; i < L.length; i += 3) dazu(L[i], L[i + 2], L[i + 1], .28, 0, 0, MENSCH);
     if (w.ich) dazu(w.ich.x, w.ich.z, w.ich.y, .45, 0, 0, ICH); const f = w.fahrt; if (f) for (const u of [-.65, 0, .65]) dazu(f.x + f.dx * u * f.l, f.z + f.dz * u * f.l, f.y ?? w.ich?.y ?? 0, f.b, f.dx * f.v, f.dz * f.v, ICH);
     for (const c of wagen) if (!c.weg) koerper(c);
+    for (const c of w.velos || []) if (!c.weg) for (const u of [-.5, .5]) dazu(c.x + c.dx * u, c.z + c.dz * u, c.y, .33, c.dx * c.v, c.dz * c.v, -10 - c.id);
     // Wer ist an welcher Kreuzung
     for (const z of zonen) z.da.length = 0; for (const c of wagen) { if (c.weg) continue; const Z = weg[c.wi].z; let i = c.zi || 0; if (i >= Z.length || i && c.s - M.HALB < Z[i - 1].b) i = 0; while (i < Z.length && c.s - M.HALB > Z[i].b) i++; c.zi = i; const z = Z[i]; c.z0 = null; if (z && z.a - c.s < 48) { c.z0 = z; c.drin = c.s + M.HALB > z.a; zonen[z.n].da.push(c); } }
     for (const c of wagen) fahre(c, dt, w);
@@ -64,6 +65,7 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
       let o = naechstes(c, x, z, P[1], .92); if (o < 0) continue; const id = WER[o], vq = VX[o] * c.dx + VZ[o] * c.dz, vg = Math.hypot(VX[o], VZ[o]);
       if (id >= 0) { const b = wagen[id], cs = b.dx * c.dx + b.dz * c.dz; if (cs < -.3) { c.eng = .6; continue; } if (c.schleich > 0 && cs < .8) continue; if ((cs < .75 || u < 3.8 && b.dx * (c.x - b.x) + b.dz * (c.z - b.z) > 0) && b.sperrt === c.id && c.id < id) continue; vor = b; c.sperrtN = id; halt(u - M.HALB - (cs > .6 ? M.ABSTAND : .8), 1); if (cs > .5) vVor = Math.max(0, vq); }
       else if (id === TRAM) { punkt(c.w, c.s + u + 1.2, Q); const lx = Q[0] - P[0], lz = Q[2] - P[2], ll = Math.hypot(lx, lz) || 1, cs = vg > .3 ? (lx * VX[o] + lz * VZ[o]) / ll / vg : 0; if (cs < -.75) { c.eng = .6; rechts(c, P, o, 3.6); continue; } if (cs > .8 && u > 14 && vg > c.v) continue; halt(u - M.HALB - 1.6, 2); if (cs > .75) vVor = Math.max(0, vq); }
+      else if (id <= -10) { /* Velo: dahinter bleiben, überholen, wenn links Platz ist */ const cs = vg > .3 ? vq / vg : 0; if (cs < -.5) { c.eng = .6; continue; } const lx = OX[o] - c.x, lz = OZ[o] - c.z, l = lx * c.dx + lz * c.dz; if (l < 2.1 || c.schleich > 0 && l > 3.4) continue; /* schon neben mir */ halt(Math.max(l - .9 - M.HALB - .8, u - M.HALB - 1.5), 9); if (vq > .4) vVor = vq; if (cs > .7 && u < 17 && !c.qSoll && !c.z0 && (c.veloT = (c.veloT || 0) + dt) > 1.2 && vorbei(c, 1.5)) { c.qSoll = 1.5; c.qBis = c.s + 26; c.veloT = 0; } }
       else { if (c.schleich > 0 && id === MENSCH) continue; halt(u - M.HALB - 1.7, id === ICH ? 3 : 4); if (vq > .5) vVor = vq; }
       break; }
     
@@ -82,7 +84,7 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     if (grund === 3 && c.v < .5) { c.ichZeit = (c.ichZeit || 0) + dt; if (c.ichZeit > M.HUPT) hupt(c, 0); if (c.ichZeit > M.WEICHT && !c.qSoll && vorbei(c, 2.75)) { c.qSoll = 2.75; c.qBis = c.s + 19; zaehler.weicht++; } } else if (c.v > 1) { if (grund === 3 && D < c.v * c.v / 9 && c.v > 3) { hupt(c, 1); zaehler.notbremse++; } c.ichZeit = 0; }
     if (c.qSoll && c.s > c.qBis) c.qSoll = 0; { const q = c.q || 0, ziel = c.qSoll || (c.ausZeit > 0 ? c.aus : 0), k = Math.min(Math.abs(ziel - q), dt * Math.max(.15, Math.min(c.v, 4) * .42)); c.q = q + Math.sign(ziel - q) * k; if (c.qSoll && Math.abs(c.q) < 2 && c.v < 2.4) { D = Math.max(D, grund === 3 ? .9 : 0); } }
     // 5. Tempo
-    c.eng = Math.max(0, (c.eng || 0) - dt); if (c.eng > 0) soll = Math.min(soll, 6.5); if (c.qSoll) soll = Math.min(soll, 4.5); if (c.schleich > 0) soll = Math.min(soll, 2.6);
+    c.eng = Math.max(0, (c.eng || 0) - dt); if (c.eng > 0) soll = Math.min(soll, 6.5); if (c.qSoll) soll = Math.min(soll, c.qSoll < 2 ? 9.5 : 4.5); if (c.schleich > 0) soll = Math.min(soll, 2.6);
     const frei = D < 98 ? D > .15 ? Math.sqrt(2 * M.BREMS * (D - .15) + vVor * vVor) : vVor * kl(0, .9, 1 + (D - .15) * .55) : 99; let a = kl(-M.NOT, M.AN, (Math.min(soll, frei) - c.v) / Math.max(dt, .12)); if (a < 0 && frei > c.v) a = Math.max(a, -2.2); if (D < .1 && c.v < .8 && vVor < .3) a = -c.v / Math.max(dt, .05);
     c.b = (c.b || 0) + (a - (c.b || 0)) * Math.min(1, dt * (a < -3 ? 14 : 6)); const va = c.v; c.v = Math.max(0, c.v + (a < 0 ? Math.min(a, c.b) : Math.min(a, Math.max(c.b, .1))) * dt); if (c.v < .03 && a <= 0) c.v = 0; c.bremst = c.v < .3 || c.b < -.55;
     if (c.v < .2 && (grund === 1 ? !c.reiht : grund > 3 && grund !== 5)) { c.steht = (c.steht || 0) + dt; if (c.steht > M.GEDULD + zufall(c.id) * 5) { c.steht = 0; c.schleich = 3; zaehler.stau++; } } else if (c.v > 1.5) c.steht = 0;
@@ -96,5 +98,6 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
   const streifen = R.streifen.map(s => ({ s, leute: 0, alt: 0, rand: 0 }));
   function schauStreifen(dt, w) { const L = w.leute; for (const q of streifen) { const s = q.s; q.leute = 0; if (Math.hypot(s[0] - w.cam.x, s[1] - w.cam.z) > 130) { q.rand = 0; continue; } let mitte = 0, rand = 0; const schau = (x, z) => { const dx = x - s[0], dz = z - s[1], a = Math.abs(dx * s[2] + dz * s[3]), b = Math.abs(dx * s[3] - dz * s[2]); if (b > 2.3 || a > s[4] + 1.1) return; if (a < s[4] - .15) mitte++; else rand++; }; for (let i = 0; i < L.length; i += 3) schau(L[i], L[i + 2]); if (w.ich && !w.fahrt) schau(w.ich.x, w.ich.z); q.rand = rand ? q.rand + dt : Math.max(0, q.rand - dt * 2); if (q.rand > 14) q.rand = 14; q.leute = mitte || rand && q.rand < 7 ? 1 : 0; } }
   wagen.forEach((c, i) => { c.wi = wege.indexOf(c.w); c.q = 0; lege(c); if (wagen.slice(0, i).some(o => Math.hypot(o.x - c.x, o.z - c.z) < 9)) { c.weg = true; c.x = c.z = 1e6; } }); // nie zwei Autos am selben Fleck
-  return { step(dt, w) { schauStreifen(dt, w); step(dt, w); }, ampel, farbe, zaehler, weg, zonen, streifen, anlage: R.anlage };
+  /** Für velos.js: was liegt um (x, z)? Kennung und Tempo, sonst null */ const wer_ = { id: 0 }, aus_ = [0, 0, 0, 0, 0], frag = (id, x, z, y, r) => { wer_.id = id; const o = naechstes(wer_, x, z, y, r); if (o < 0) return null; aus_[0] = WER[o]; aus_[1] = VX[o]; aus_[2] = VZ[o]; aus_[3] = OX[o]; aus_[4] = OZ[o]; return aus_; };
+  return { naechstes: frag, vorher, wagen, step(dt, w) { schauStreifen(dt, w); step(dt, w); }, ampel, farbe, zaehler, weg, zonen, streifen, anlage: R.anlage };
 }
