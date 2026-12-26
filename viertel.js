@@ -32,7 +32,7 @@ export function viertel({ daten: D, scene, W, H, pos, cam, ctl, U, block, setzeB
 
   // ---------- Einblendung
   const ban = $('viertel'), klein = $('kreis'); let jetzt = 0, kandidat = 0, seit = 0, weg = 0, randT = 0;
-  const zeige = q => { ban.innerHTML = `<small>Kreis ${kreisVon(q)}</small><b></b>`; ban.lastChild.textContent = nameVon(q); ban.style.setProperty('--k', TON[kreisVon(q)]); ban.classList.add('an'); weg = 4.2; };
+  const zeige = q => { if (document.querySelector('.fertig:not([hidden]):not(.weg)')) return; ban.innerHTML = `<small>Kreis ${kreisVon(q)}</small><b></b>`; ban.lastChild.textContent = nameVon(q); ban.style.setProperty('--k', TON[kreisVon(q)]); ban.classList.add('an'); weg = 4.2; };
   function step(dt) {
     matS.emissiveIntensity = .16 * U.uNight.value; const p = ctl.fly ? cam.position : pos, q = quartierBei(p.x, p.z); if (weg > 0 && (weg -= dt) <= 0) ban.classList.remove('an');
     if (q !== kandidat) { kandidat = q; seit = 0; } else seit += dt; if (q !== jetzt && seit > (jetzt ? 1.2 : 0)) { jetzt = q; klein.textContent = q ? `Kreis ${kreisVon(q)}, ${nameVon(q)}` : 'Zürichsee'; klein.style.setProperty('--k', q ? TON[kreisVon(q)] : '#4f9cc9'); if (q && !ctl.fly && !ctl.menu) zeige(q); }

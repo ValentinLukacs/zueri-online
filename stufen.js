@@ -1,10 +1,10 @@
 // Grafikstufen und ihre automatische Wahl. Eine Stufe ändert nur Auflösung, Weite und Feinheit, nie den Inhalt: Alle sehen dieselbe Stadt.
-/** px: Bildpunkte je Bild (Mio), bild: 1 Lichthof, 2 dazu Umgebungsverdeckung, k: Sichtweite für Kleines, rand: Randsteine und Geländer (m), kacheln: scharfe Dachbilder, gras: Halme, licht: Sekunden bis zum nächsten Sonnenstand */
+/** px: gezeichnete Bildpunkte (Mio), aus: Bildpunkte der Ausgabe nach dem Hochrechnen (Mio), bild: 1 Lichthof, 2 dazu Umgebungsverdeckung, k: Sichtweite für Kleines, rand: Randsteine und Geländer (m), kacheln: scharfe Dachbilder, gras: Halme, licht: Sekunden bis zum nächsten Sonnenstand */
 export const STUFEN = {
-  sparsam: { name: 'Sparsam', px: .75, glatt: 0, bild: 1, schatten: 1024, takt: 3, scheiben: 4, k: .55, rand: 140, kacheln: 4, gras: 9, baum: .6, leute: 70, spiegel: 0, licht: 10 },
-  mittel: { name: 'Mittel', px: 1.3, glatt: 2, bild: 1, schatten: 2048, takt: 2, scheiben: 4, k: .75, rand: 220, kacheln: 6, gras: 12, baum: .8, leute: 90, spiegel: 1, licht: 6 },
-  hoch: { name: 'Hoch', px: 2.6, glatt: 4, bild: 2, schatten: 3072, takt: 2, scheiben: 3, k: 1, rand: 320, kacheln: 14, gras: 18, baum: 1, leute: 115, spiegel: 1, licht: 3 },
-  ultra: { name: 'Ultra', px: 8.3, glatt: 4, bild: 2, schatten: 4096, takt: 1, scheiben: 3, k: 1.3, rand: 420, kacheln: 18, gras: 18, baum: 1.35, leute: 140, spiegel: 1, licht: 2.5 }
+  sparsam: { name: 'Sparsam', px: .75, aus: 1.5, glatt: 2, bild: 1, schatten: 1024, takt: 3, scheiben: 4, k: .55, rand: 140, kacheln: 4, gras: 9, baum: .6, leute: 70, spiegel: 0, licht: 10 },
+  mittel: { name: 'Mittel', px: 1.3, aus: 2.3, glatt: 2, bild: 1, schatten: 2048, takt: 2, scheiben: 4, k: .75, rand: 220, kacheln: 6, gras: 12, baum: .8, leute: 90, spiegel: 1, licht: 6 },
+  hoch: { name: 'Hoch', px: 2.6, aus: 3.7, glatt: 4, bild: 2, schatten: 3072, takt: 2, scheiben: 3, k: 1, rand: 320, kacheln: 14, gras: 18, baum: 1, leute: 115, spiegel: 1, licht: 3 },
+  ultra: { name: 'Ultra', px: 8.3, aus: 8.3, glatt: 4, bild: 2, schatten: 4096, takt: 1, scheiben: 3, k: 1.3, rand: 420, kacheln: 18, gras: 18, baum: 1.35, leute: 140, spiegel: 1, licht: 2.5 }
 };
 const lies = k => { try { return localStorage.getItem(k); } catch { return null; } }, merke = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
 

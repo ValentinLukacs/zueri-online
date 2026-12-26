@@ -12,11 +12,13 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
   // Weicher Kontaktschatten: hält die Figur am Boden, auch im Schatten der Häuser und nachts
   const fleck = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 3; m.layers.enable(1); scene.add(m); return m; })(), oben = new THREE.Vector3(0, 1, 0), nn = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
-  const V = volk.V_, FG = V.figuren, C = V.clips, wahl = { f: 0, ober: 1, hose: 0, haar: 0, tasche: 0 };
-  const leute = FG.map((f, i) => ({ i, name: f.name[0].toUpperCase() + f.name.slice(1), f })).filter(q => q.f.alter >= .4); // Kinder sind keine Spielfiguren
-  try { const g = JSON.parse(localStorage.getItem('figur') || 'null'); if (g) for (const k in wahl) if (Number.isInteger(g[k]) && g[k] >= 0) wahl[k] = g[k]; } catch { }
-  if (!leute.some(q => q.i === wahl.f)) wahl.f = leute[0].i;
-  const FARBE = volk.farben, kleid = () => ['ober', 'hose', 'tasche', 'haar'].map(k => FARBE[k][wahl[k] % FARBE[k].length]);
+  const V = volk.V_, FG = V.figuren, C = V.clips, wahl = { f: V.EIGEN, k: 3, g: 3, h: 3, ober: 0, hose: 0, haar: 0, haut: 0, tasche: 0, ding: 0, brille: 0 }; // f bleibt die Nummer der eigenen Figur; k Kleidung, g Gesicht, h Frisur. Farben: 0 = wie auf dem Bild
+  const leute = FG.map((f, i) => ({ i, name: f.name[0].toUpperCase() + f.name.slice(1), f })).filter(q => q.i < V.N && q.f.alter >= .4); // Kinder sind keine Spielfiguren
+  try { const g = JSON.parse(localStorage.getItem('figur2') || 'null'); if (g) for (const k in wahl) if (k !== 'f' && Number.isInteger(g[k]) && g[k] >= 0) wahl[k] = g[k]; } catch { }
+  for (const k of ['k', 'g', 'h']) if (!leute.some(q => q.i === wahl[k])) wahl[k] = leute[0].i;
+  const FARBE = volk.farben, kleid = () => ['ober', 'hose', 'tasche', 'haar'].map(k => k === 'tasche' ? FARBE[k][wahl[k] % FARBE[k].length] : wahl[k] ? FARBE[k][(wahl[k] - 1) % FARBE[k].length] : null);
+  const NR = Object.fromEntries(FG.map((f, i) => [f.name, i])), DINGE = [['nichts', null], ['Rucksack', 'dario'], ['Stofftasche', 'anna'], ['Handtasche', 'esther'], ['Mappe', 'ivo']], HAUT = [null, [.66, .37, .26], [.60, .30, .18], [.46, .215, .115], [.30, .125, .062], [.175, .07, .036], [.09, .038, .022]];
+  const gestalte = () => V.gestalte({ k: wahl.k, g: wahl.g, h: wahl.h, ton: HAUT[wahl.haut % HAUT.length], ding: wahl.ding % DINGE.length === 1 ? null : NR[DINGE[wahl.ding % DINGE.length][1]] ?? null, sack: wahl.ding % DINGE.length === 1, brille: wahl.brille ? NR.hanna : null }); const bereit = gestalte();
   const s = { ort: new THREE.Vector3(), a: 0, v: 0, phase: 0, tritte: 0, luft: 0, lt: 0, inLuft: false, steh: 0, p0: 'warten', p1: null, pm: 0, pt: 0, greif: -1, nr: 0, sichtbar: true, ego: false, dist: HAENDE.weit, h: null, fov: HAENDE.fov, schirm: 0 };
   const schritt = c => V.schritt(wahl.f, c);
 
@@ -64,6 +66,6 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
     const tief = !innen && unten(auge.x, auge.z, g), laub = !innen && !krone(dreh.x, dreh.y, dreh.z); let d = 0; for (; d < weit; d += .14) { const x = dreh.x + hin.x * d, y = dreh.y + hin.y * d, z = dreh.z + hin.z * d, b = boden(x, z, s.h); if (b !== null && y < b + .28) break; if (b === null && !innen && y < (tief ? 5.95 : 6.6)) break; if (tief) { const t = decke(x, z, s.h); if (t !== null && y > t - .2) break; } if (laub && krone(x, y, z)) { d -= .2; break; } if (zu(x, z, y)) { d -= innen ? .1 : .62; break; } } d = klemm(.25, weit, d);
     s.dist = nah(s.dist, d, 1 - Math.exp(-dt * (d < s.dist ? 26 : 3.2))); cam.position.copy(dreh).addScaledVector(hin, s.dist); cam.rotation.set(pitch, yaw, 0, 'YXZ'); s.sichtbar = s.dist > .75; return HAENDE.fov + hoch * 5 + klemm(0, 7, (s.v - 3.2) * 3); }
 
-  return { s, arm, wahl, leute, FARBE, kleid, ablauf, zeichne, kamera, greifen() { s.greif = 0; }, setze(k, v) { wahl[k] = v; try { localStorage.setItem('figur', JSON.stringify(wahl)); } catch { } }, gross: () => FG[wahl.f].hoehe, hat: k => FG[wahl.f].teile.has({ ober: 1, hose: 2, haar: 4, tasche: 6 }[k]),
+  return { s, arm, wahl, leute, FARBE, kleid, ablauf, zeichne, kamera, greifen() { s.greif = 0; }, bereit, DINGE, HAUT, setze(k, v) { const w = typeof k === 'object' ? k : { [k]: v }; Object.assign(wahl, w); if (Object.keys(w).some(q => ['k', 'g', 'h', 'haut', 'ding', 'brille'].includes(q))) gestalte(); try { localStorage.setItem('figur2', JSON.stringify(wahl)); } catch { } }, gross: () => FG[wahl.f].hoehe, hat: k => k === 'tasche' ? wahl.ding > 0 : (FG[k === 'haar' ? wahl.h : wahl.k].farbe[k] || 0) > (k === 'haar' ? .001 : .011),
     neu(a) { if (a !== undefined) s.a = a; s.h = null; s.v = 0; s.luft = 0; s.inLuft = false; s.dist = HAENDE.weit; s.phase = 0; s.q = undefined; } };
 }
