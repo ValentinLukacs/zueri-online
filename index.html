@@ -9,15 +9,18 @@
 </head><body class="laedt">
 <canvas id="c"></canvas>
 <div id="hud">
-  <div id="top" class="h"><button id="menuauf">Menü</button><button id="modus">Drohne</button><div id="geld" role="status" aria-label="Geldbeutel"><b></b><i aria-hidden="true"></i></div></div>
+  <div id="top" class="h"><button id="menuauf">Menü</button><button id="modus">Drohne</button><button id="handyauf">Handy<em class="zahl" hidden></em></button><div id="geld" role="status" aria-label="Geldbeutel"><b></b><i aria-hidden="true"></i></div></div>
   <div id="hilfe" class="h"></div>
   <button id="map" class="h" aria-label="Karte öffnen"><canvas width="528" height="352"></canvas></button>
   <div id="viertel" class="h" aria-live="polite"></div>
   <div id="stempel" class="h" hidden role="status"></div>
   <div id="wo" class="h"><div id="kreis"></div><div id="str"></div></div>
-  <div id="stick"><i></i></div><button id="hops" aria-label="Springen">Springen</button><button id="hupe" aria-label="Hupen">Hupe</button><button id="geste" aria-label="Gesten" aria-expanded="false" hidden>Geste</button><div id="akte" hidden role="toolbar" aria-label="Gesten"></div><div id="blasen" aria-live="polite"></div><button id="tun" hidden></button><div id="tafel" hidden></div><div id="auftrag" hidden></div><div id="ziel" hidden><i></i><span></span></div><button id="rede" hidden aria-live="polite"></button><div id="fertig" hidden role="status"></div><div id="tacho" hidden><b>0</b><span>km/h</span></div>
+  <div id="stick"><i></i></div><button id="hops" aria-label="Springen">Springen</button><button id="hupe" aria-label="Hupen">Hupe</button><button id="geste" aria-label="Gesten" aria-expanded="false" hidden>Geste</button><div id="akte" hidden role="toolbar" aria-label="Gesten"></div><div id="blasen" aria-live="polite"></div><button id="tun" hidden></button><div id="tafel" hidden></div><div id="auftrag" hidden></div><div id="ziel" hidden><i></i><span></span></div><button id="rede" hidden aria-live="polite"></button><div id="fertig" hidden role="status"></div><button id="radio" hidden aria-label="Radio, Sender wechseln"><i></i><div><b></b><span></span><p hidden></p></div><kbd>R</kbd></button><div id="tacho" hidden><b>0</b><span>km/h</span></div>
 </div>
-<div id="gross"><canvas></canvas><aside><h2>Zwölf Kreise</h2><canvas></canvas><p>Im weissen Rahmen liegt, was du heute betreten kannst. Der Rest folgt später.</p><p id="passtext"></p></aside><p>Klick auf die Karte bringt dich dorthin. M oder Esc schliesst.</p></div>
+<button id="smsbox" hidden aria-live="polite"></button>
+<div id="handy" hidden role="dialog" aria-label="Handy"><div class="leiste"><span></span><span></span><span></span></div><div class="kopf" hidden></div><div class="schirm"></div><button class="heim" aria-label="Startseite des Handys"></button></div>
+<div id="sucher" hidden><div class="rahmen"><span class="motiv" hidden></span></div><p></p><div class="zoom" role="group" aria-label="Zoom"><button>1×</button><button>2×</button><button>4×</button></div><div class="knoepfe"><button class="letztes" aria-label="Album öffnen"></button><button class="ausl" aria-label="Foto machen"></button><button class="dreh" aria-label="Kamera drehen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9a7.500 7.500 0 0 1 13.500-1.500M19 4v4h-4M19 15a7.500 7.500 0 0 1-13.500 1.500M5 20v-4h4"/></svg></button></div><button class="ende" aria-label="Kamera schliessen">Schliessen</button></div><div id="blitz"></div>
+<div id="gross"><canvas></canvas><aside><h2>Zwölf Kreise</h2><canvas></canvas><p>Im weissen Rahmen liegt, was du heute betreten kannst. Der Rest folgt später.</p><p id="passtext"></p></aside><p>Klick auf die Karte wählt ein Ziel. M oder Esc schliesst.</p><div id="hin" hidden><b></b><button>Weg zeigen</button><button>Direkt hin</button></div></div>
 <main id="start">
   <div id="bilder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <section id="titel">
