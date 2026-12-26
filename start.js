@@ -11,9 +11,13 @@ const uhr = h => `${Math.floor(h % 24)}:${String(Math.round(h % 1 * 60) % 60).pa
 
 document.title = NAME.join(' '); { const h = $('titel').querySelector('h1'); h.textContent = NAME[0]; h.append(document.createElement('br'), NAME[1]); $('unter').textContent = SPRUCH; }
 
+// Beim Laden schon zeigen, wie man spielt
+const TIPPS = matchMedia('(pointer:coarse)').matches
+  ? [['Gehen', 'Zieh links am Steuerkreis. Ganz nach aussen gezogen rennst du.'], ['Umsehen', 'Wische rechts über das Bild.'], ['Einsteigen', 'Neben Velo, Auto, Boot und Tram erscheint ein Knopf.'], ['Aufträge', 'Oben rechts steht, wer in der Nähe Hilfe braucht.']]
+  : [['Gehen', 'W A S D. Mit der Umschalttaste rennst du.'], ['Umsehen', 'Ein Klick ins Bild fängt die Maus, Esc gibt sie frei.'], ['Einsteigen', 'E neben Velo, Auto, Boot oder Tram.'], ['Drohne', 'F hebt ab und landet.'], ['Aufträge', 'Oben rechts steht, wer in der Nähe Hilfe braucht.']];
 /** Ladeanzeige: Mit dem Fortschritt wird es Abend. */
 export const ladung = (() => {
-  const b = [...$('bilder').children], bar = $('bar').firstChild; let hoch = 0; b[0].style.backgroundImage = 'url(data/titel1.webp)'; b[0].classList.add('an');
+  const b = [...$('bilder').children], bar = $('bar').firstChild; let hoch = 0, tn = -1; const tipp = () => { if ($('laden').hidden) return; const [k, t] = TIPPS[tn = (tn + 1) % TIPPS.length], e = $('tipp'), h = document.createElement('b'); h.textContent = k; e.replaceChildren(h, t); setTimeout(tipp, 4200); }; tipp(); b[0].style.backgroundImage = 'url(data/titel1.webp)'; b[0].classList.add('an');
   return a => { if (a <= hoch) return; hoch = a; bar.style.width = Math.min(100, a * 100) + '%'; $('ltxt').textContent = SAETZE[Math.min(SAETZE.length - 1, Math.floor(a * SAETZE.length))];
     [.22, .5, .76].forEach((s, i) => { const e = b[i + 1]; if (a > s && !e.dataset.da) { e.dataset.da = 1; const m = new Image(); m.onload = () => { e.style.backgroundImage = `url(${m.src})`; e.classList.add('an'); }; m.src = `data/titel${i + 2}.webp`; } }); };
 })();

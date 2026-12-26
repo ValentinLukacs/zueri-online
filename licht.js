@@ -14,7 +14,7 @@ export function lichtkarte({ lampen, fenster, block, groundAt }) {
     let g = groundAt(x, z); for (let a = 0; g === null && a < 6.3; a += .8) g = groundAt(x + Math.cos(a) * 2, z + Math.sin(a) * 2); if (g === null) g = y - 5; const h = Math.max(1.6, y - g);
     const i0 = Math.floor(x + 768), j0 = Math.floor(1024 - z);
     for (let j = Math.max(0, j0 - R); j <= Math.min(H - 1, j0 + R); j++) for (let i = Math.max(0, i0 - R); i <= Math.min(W - 1, i0 + R); i++) {
-      const X = i - 767.5, Q = 1023.5 - j, dx = X - x, dz = Q - z, d = Math.hypot(dx, dz); if (d > R) continue; let e = kraft * Math.pow(h * h / (h * h + d * d), 1.5) * (1 - d / R);
+      const X = i - 767.5, Q = 1023.5 - j, dx = X - x, dz = Q - z, dd = dx * dx + dz * dz; if (dd > R * R) continue; const d = Math.sqrt(dd), v = h * h / (h * h + dd); let e = kraft * v * Math.sqrt(v) * (1 - d / R);
       if (nx !== undefined) { const c = (dx * nx + dz * nz) / (d + .4); if (c <= 0) continue; e *= c; } if (e < .004) continue;
       const n = Math.ceil(d / .9); let frei = true; for (let k = 1; k < n && frei; k++) { const u = k / n; if (d * u > 1.3 && haus(x + dx * u, z + dz * u)) frei = false; } if (!frei) continue;
       const q = j * W + i; Z[q] += e; G[q] += g * e; S[q] += e; } };

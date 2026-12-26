@@ -21,13 +21,13 @@ export function regler({ renderer, mobil, anwenden }) {
   // Leiter von schön nach schnell. Die Automatik geht nur diese Sprossen, jede misslungene bleibt eine Weile gesperrt, damit das Bild nicht hin und her springt
   const LEITER = [...(mobil ? [] : [['hoch', 1], ['hoch', .85], ['hoch', .72]]), ['mittel', 1], ['mittel', .85], ['mittel', .72], ['sparsam', 1], ['sparsam', .85], ['sparsam', .72], ['sparsam', .6], ['sparsam', .5]], sucht = k => Math.max(0, LEITER.findIndex(l => l[0] === k));
   let platz = LEITER[lies('grafikPlatz')] ? +lies('grafikPlatz') : schaetze(gpu, mobil) === 'hoch' && /radeon(\(tm\))? (graphics|\d{3}m)|iris|intel/i.test(gpu) ? 1 : sucht(schaetze(gpu, mobil)), sperre = -1, bis = 0, pause = 6e4, werte = [], boden = LEITER.length - 1;
-  const ziel = mobil ? 1000 / 33 : 1000 / 56; let grenze = Number(lies('bilder')) || (mobil ? 60 : 0), z = [], ruhe = 0, gut = 0, jetzt = 0;
+  const ziel = mobil ? 1000 / 40 : 1000 / 56; let grenze = Number(lies('bilder')) || (mobil ? 60 : 0), z = [], ruhe = 0, gut = 0, jetzt = 0;
   const s = {
     gpu, STUFEN, get wahl() { return wahl; }, get grenze() { return grenze; }, get stufe() { return wahl === 'auto' ? LEITER[platz][0] : wahl; }, get mass() { return wahl === 'auto' ? LEITER[platz][1] : 1; },
     setze(w) { wahl = w; merke('grafik', w); z = []; werte = []; ruhe = 90; gut = 0; stell(); }, setzeGrenze(n) { grenze = n; merke('bilder', n); z = []; ruhe = 60; }, halt: false,
     /** ms seit dem letzten Bild, Zeit in ms. Fällt die Rate, erst Auflösung, dann Stufe; hält sie lange, langsam wieder hinauf */
     bild(ms, t) {
-      if (wahl !== 'auto' || s.halt || ms > 400) return; if (ruhe > 0) { ruhe--; return; } z.push(ms); if (z.length < 45) return; const q = z.slice().sort((a, b) => a - b)[34]; z = []; const soll = Math.max(ziel, grenze ? 1000 / grenze * 1.12 : 0);
+      if (wahl !== 'auto' || s.halt || ms > 400) return; if (ruhe > 0) { ruhe--; return; } z.push(ms); if (z.length < 45) return; const q = mobil ? z.reduce((a, b) => a + b, 0) / z.length : z.slice().sort((a, b) => a - b)[34]; z = []; /* Handy: Mittelwert, denn dort springt jedes knapp verpasste Bild gleich auf 33 ms */ const soll = Math.max(ziel, grenze ? 1000 / grenze * 1.12 : 0);
       werte[platz] = q;
       if (q > soll) { gut = 0; if (platz >= boden) { if (boden === LEITER.length - 1) { let b = platz; while (b > 0 && LEITER[b - 1][0] === 'sparsam' && werte[b - 1] <= q * 1.05) b--; boden = b; if (b !== platz) geh(b); } return; } // unten angekommen: so scharf bleiben, wie es ohne Verlust an Tempo geht
         if (t > bis) pause = Math.min(pause * 2, 18e5); sperre = platz; bis = t + pause; geh(Math.min(boden, platz + (q > soll * 1.9 ? 3 : q > soll * 1.35 ? 2 : 1))); }
