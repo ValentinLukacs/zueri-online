@@ -1,13 +1,15 @@
 // Nachtlicht der ganzen Stadt als Karte: Beim Start wird für jeden Quadratmeter berechnet, wie viel Licht von Laternen und
 // Schaufenstern ankommt. Häuser werfen dabei Schatten. Boden, Wände, Menschen und Bäume lesen dieselbe Karte.
 import * as THREE from 'three';
+import { packe, entpacke } from './vorrat.js';
 const W = 1536, H = 2048;
 // r Laternen, g Schaufenster (beide als Wurzel gespeichert), b Bodenhöhe der Lichtquelle in Metern mal 4
 export const GLSL_LICHT = `uniform sampler2D tLicht;
 vec3 lichtBei(vec3 p,vec3 n,float hoehe){ vec3 k=texture2D(tLicht,vec2((p.x+n.x*1.1+768.)/${W}.,(1024.-p.z-n.z*1.1)/${H}.)).rgb; float y=p.y-k.b*63.75; vec2 e=k.rg*k.rg*2.2; float v=mix(1.,smoothstep(9.,3.2,y),hoehe),w=mix(1.,smoothstep(4.6,1.2,y),hoehe); return vec3(1.,.60,.27)*e.x*v+vec3(1.,.74,.46)*e.y*w; }
 `;
 /** lampen: [x, y des Lichts, z, Stärke], fenster: [x, y, z, Blickrichtung, Breite] */
-export function lichtkarte({ lampen, fenster, block, groundAt }) {
+export function lichtkarte({ fertig, lampen, fenster, block, groundAt }) {
+  const bild = D => { const t = new THREE.DataTexture(D, W, H, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; if (fertig?.length === W * H * 3) return bild(entpacke(fertig, W));
   const L = new Float32Array(W * H), F = new Float32Array(W * H), G = new Float32Array(W * H), S = new Float32Array(W * H);
   const haus = (x, z) => { const i = Math.floor((x + 768) * 2), j = Math.floor((1024 - z) * 2); return i < 0 || j < 0 || i >= W * 2 || j >= H * 2 || block[j * W * 2 + i] > 230; };
   const quelle = (Z, x, y, z, kraft, R, nx, nz) => {
@@ -23,7 +25,7 @@ export function lichtkarte({ lampen, fenster, block, groundAt }) {
   // Höhe der Quelle auch in die Umgebung tragen, damit das Filtern an den Rändern nicht auf null zieht
   const D = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { const w = v => Math.min(255, Math.sqrt(v / 2.2) * 255); D[i * 4] = w(L[i]); D[i * 4 + 1] = w(F[i]); if (S[i]) D[i * 4 + 2] = Math.max(1, Math.min(255, G[i] / S[i] * 4)); D[i * 4 + 3] = 255; }
   for (let r = 0; r < 3; r++) { const A = D.slice(); for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) { const q = (j * W + i) * 4 + 2; if (A[q]) continue; let s = 0, n = 0; for (const o of [-4, 4, -W * 4, W * 4]) if (A[q + o]) { s += A[q + o]; n++; } if (n) D[q] = s / n; } }
-  const t = new THREE.DataTexture(D, W, H, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  if (window.__vorab) window.__licht = packe(D, W); return bild(D);
 }
 
 /** Seilleuchten: wo Gassen und Plätze dunkel sind, hängt eine Leuchte an einem Seil zwischen zwei Häusern, wie in der Altstadt üblich.

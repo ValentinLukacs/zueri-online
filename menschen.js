@@ -34,7 +34,7 @@ const FUEHRUNG = {
   renn_tragen: { auf: 'renn', hand: s => [.42, -.28, s * .35], elle: s => [-.35, -.8, s * .45], hd: s => [.80, .1, -s * .25] } };
 /** Drehungen liegen als Unterschiede von Bild zu Bild vor, je Zahlenreihe hintereinander, tiefes und hohes Byte getrennt (bau/leute.py, sparsam) */
 function entpacke(b, zeilen, spalten) { const o = new Int16Array(zeilen * spalten), n = o.length; for (let s = 0, i = 0; s < spalten; s++) for (let z = 0, v = 0; z < zeilen; z++, i++) { v = (v + (b[i] | b[n + i] << 8)) << 16 >> 16; o[z * spalten + s] = v; } return o; }
-function knochenbild(J, B) {
+function knochenbild(J, B, erste) {
   for (const k in FUEHRUNG) { const c = FUEHRUNG[k], b = J.clips[c.auf]; c.n ??= b.n; c.fps ??= b.fps; c.ab = b.ab; c.bn = b.n; c.schritt = b.schritt; }
   // Vorwärtskinematik je Figur und Bild; Füsse werden auf den Boden gestellt
   const nb = J.knochen.length, n0 = J.bildzeilen ?? J.zeilen, nq = J.zeilen, nz = n0 + [...Object.values(RITT), ...Object.values(FUEHRUNG)].reduce((a, c) => a + c.n + 1, 0), nf = J.figuren.length, W = nb * 3 * nf, D = new Uint16Array(W * nz * 4), half = THREE.DataUtils.toHalfFloat, QG = J.dreh.map(o => entpacke(new Uint8Array(B, o, nq * nb * 8), nq, nb * 4)), HG = J.huefte.map(o => new Float32Array(B, o, nq * 3)), I = Object.fromEntries(J.knochen.map((k, i) => [k, i]));
@@ -44,8 +44,10 @@ function knochenbild(J, B) {
   const ZW = new Float32Array(9), nn = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], pkt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   // Glied ausrichten: Richtung ra der Ruhehaltung nach d, Beugeachse der Ruhehaltung rb nach e
   const rahmen = (m, ra, rb, d, e) => { const a = nn(ra), n = nn(kreuz(a, rb)), b = kreuz(n, a), D = nn(d), N = nn(kreuz(D, e)), E = kreuz(N, D); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) R[m * 9 + i * 3 + j] = D[i] * a[j] + E[i] * b[j] + N[i] * n[j]; };
-  J.figuren.forEach((f, n) => {
-    const q = QG[f.g], hu = HG[f.g], H = f.kopf, d = (a, b) => Math.hypot(H[a][0] - H[b][0], H[a][1] - H[b][1], H[a][2] - H[b][2]); f.bein = d(I.LeftUpLeg, I.LeftLeg) + d(I.LeftLeg, I.LeftFoot);
+  const mass = f => (a, b) => Math.hypot(...[0, 1, 2].map(k => f.kopf[a][k] - f.kopf[b][k])); for (const f of J.figuren) { const d = mass(f); f.bein = d(I.LeftUpLeg, I.LeftLeg) + d(I.LeftLeg, I.LeftFoot); }
+  /** Eine Person rechnen. Beim Start nur, wer sofort gebraucht wird; die übrigen folgen nach dem Menü */
+  const rechne = n => { const f = J.figuren[n]; if (f.tief) return;
+    const q = QG[f.g], hu = HG[f.g], H = f.kopf, d = mass(f);
     // Bodenpunkte: Ferse, Ballen, Spitze je Fuss
     const FP = ['Left', 'Right'].flatMap((s, k) => { const a = I[s + 'Foot'], b = I[s + 'ToeBase'], z = f.zehe[k]; return [[a, H[a][0] - .055, 0, H[a][2]], [b, H[b][0], 0, H[b][2]], [b, z[0], 0, z[2]]]; });
     const tief = f.tief = new Float32Array(Math.max(nz, nq)), lage = r => {
@@ -77,8 +79,8 @@ function knochenbild(J, B) {
       return tief[r]; };
     const zeileRitt = []; for (const k in RITT) for (let i = 0; i <= RITT[k].n; i++) zeileRitt.push([RITT[k], i]); for (const k in FUEHRUNG) for (let i = 0; i <= FUEHRUNG[k].n; i++) zeileRitt.push([FUEHRUNG[k], i]);
     for (let r = 0; r < nz; r++) { let ab_ = 0; if (r < n0) { lage(r); ab_ = tief[r]; } else { const z = zeileRitt[r - n0]; if (z[0].auf) ab_ = fuehre(...z); else reite(...z); } for (let b = 0; b < nb; b++) { const g = b * 9, h = H[b]; for (let k = 0; k < 3; k++) { const o = (r * W + (n * nb + b) * 3 + k) * 4, a = R[g + k * 3], c = R[g + k * 3 + 1], e = R[g + k * 3 + 2]; D[o] = half(a); D[o + 1] = half(c); D[o + 2] = half(e); D[o + 3] = half(P[b * 3 + k] - (a * h[0] + c * h[1] + e * h[2]) - (k === 1 ? ab_ : 0)); } } }
-  });
-  const t = new THREE.DataTexture(D, W, nz, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.userData = { QG, HG }; return t;
+  }; for (const n of erste) rechne(n);
+  const t = new THREE.DataTexture(D, W, nz, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.userData = { QG, HG, rechne }; return t;
 }
 
 function werkstoff(U, bild, kn, nb, zeit, kne, hals) {
@@ -117,9 +119,9 @@ function werkstoff(U, bild, kn, nb, zeit, kne, hals) {
 }
 
 export async function menschen({ scene, U, daten, renderer, mobil = false, max = 60, zuerst = [] }) {
-  const B = daten.buffer.slice(daten.byteOffset, daten.byteOffset + daten.byteLength), n0 = new Uint32Array(B, 0, 1)[0], J = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, n0))), A = B.slice(4 + n0), kn = knochenbild(J, A), N = J.figuren.length, EIGEN = N, zeit = { value: 0 };
+  const B = daten.buffer.slice(daten.byteOffset, daten.byteOffset + daten.byteLength), n0 = new Uint32Array(B, 0, 1)[0], J = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, n0))), A = B.slice(4 + n0), FERN = FERN_NAMEN.map(n => J.figuren.findIndex(f => f.name === n)), erste = [...new Set([...zuerst, ...FERN])], kn = knochenbild(J, A, erste), N = J.figuren.length, EIGEN = N, zeit = { value: 0 };
   for (const k of ['red1', 'red2', 'sitz_red']) J.clips[k].ding = 3; // beim Reden bewegt sich der Mund
-  const FERN = FERN_NAMEN.map(n => J.figuren.findIndex(f => f.name === n)), bild = leutebild(renderer, J.figuren, { mobil }), erste = [...new Set([...zuerst, ...FERN])], bilder = bild.lade(erste), rest = () => bilder.then(() => bild.lade([...J.figuren.keys()].filter(i => !erste.includes(i)))); // zuerst die Grundfiguren; der Rest kommt nach dem Menü und wird bis dahin von ihnen vertreten
+  const bild = leutebild(renderer, J.figuren, { mobil }), bilder = bild.lade(erste), rest = async () => { await bilder; const l = [...J.figuren.keys()].filter(i => !erste.includes(i)); for (const i of l) { kn.userData.rechne(i); await new Promise(r => setTimeout(r, 25)); } kn.needsUpdate = true; await bild.lade(l); }; // zuerst die Grundfiguren; der Rest kommt nach dem Menü und wird bis dahin von ihnen vertreten
   const ED = new Float32Array(J.knochen.length * 3 * 4 * 4), kne = new THREE.DataTexture(ED, J.knochen.length * 3, 4, THREE.RGBAFormat, THREE.FloatType); kne.needsUpdate = true; // eigene Figur: je gezeichnetes Bild eine Zeile Knochen
   const mat = werkstoff(U, bild, kn, J.knochen.length, zeit, kne, J.figuren[0].kopf[J.knochen.indexOf('Neck')]), HA = haltung(J, kn.userData.QG, kn.userData.HG), ROH = [], lies = (T, o, n) => new T(A, o, n);
   /** Feinste Stufe einer Person, für die eigene Figur */
@@ -135,7 +137,7 @@ export async function menschen({ scene, U, daten, renderer, mobil = false, max =
   const EG = { ...J.figuren[0], name: 'eigen', nr: 0 }; S.push([netz(new THREE.InstancedBufferGeometry(), 4, mat[2], true, mat[3])]); let fertig_ = false, zuletzt = '';
   /** w: { k Kleidung, g Gesicht, h Frisur, ton Hautton oder null, ding Vorlage der Tasche, brille Vorlage der Brille } */
   async function gestalte(w) {
-    const sl = [w.k, w.g, w.h, w.ding, w.sack, w.brille].join(); if (sl !== zuletzt) { zuletzt = sl; const q = mische(roh, w.k, w.g, w.h, w), g = new THREE.InstancedBufferGeometry(), n = q.teil.length, no = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const l = Math.hypot(q.no[i * 3], q.no[i * 3 + 1], q.no[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) no[i * 4 + a] = q.no[i * 3 + a] / l * 127; no[i * 4 + 3] = q.zu[i] * 127; }
+    const sl = [w.k, w.g, w.h, w.ding, w.sack, w.brille].join(); if (sl !== zuletzt) { zuletzt = sl; if (!J.figuren[w.k].tief) { kn.userData.rechne(w.k); kn.needsUpdate = true; } const q = mische(roh, w.k, w.g, w.h, w), g = new THREE.InstancedBufferGeometry(), n = q.teil.length, no = new Int8Array(n * 4); for (let i = 0; i < n; i++) { const l = Math.hypot(q.no[i * 3], q.no[i * 3 + 1], q.no[i * 3 + 2]) || 1; for (let a = 0; a < 3; a++) no[i * 4 + a] = q.no[i * 3 + a] / l * 127; no[i * 4 + 3] = q.zu[i] * 127; }
       g.setAttribute('position', new THREE.Float32BufferAttribute(q.pos, 3)); g.setAttribute('normal4', new THREE.BufferAttribute(no, 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.uv, 2)); g.setAttribute('teil', new THREE.Float32BufferAttribute(q.teil, 1)); g.setAttribute('knIx', new THREE.BufferAttribute(Uint8Array.from(q.ix), 4)); g.setAttribute('knGw', new THREE.BufferAttribute(Uint8Array.from(q.gw), 4, true)); g.setIndex(q.idx);
       const s = S[EIGEN][0], alt = s.o.geometry; for (const k in s.I) g.setAttribute(k, s.I[k]); Object.assign(EG, J.figuren[w.k], { name: 'eigen', nr: w.k, teile: new Set(q.teil) }); s.neu = g; s.weg = alt; }
     const da = async fein => { if (!await bild.setzeZusammen(w.k, w.g, w.h, w.ton, fein)) return; const s = S[EIGEN][0]; if (s.neu) { s.o.geometry = s.neu; s.weg?.dispose(); s.neu = null; } fertig_ = true; };

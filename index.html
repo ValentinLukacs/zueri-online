@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1a2b">
 <link rel="preload" as="image" href="data/titel1.webp"><link rel="preload" as="font" type="font/woff2" href="schrift/archivo.woff2" crossorigin>
+<link rel="manifest" href="spielstart.webmanifest"><link rel="icon" href="data/icon-192.png"><link rel="apple-touch-icon" href="data/icon-192.png">
 <link rel="stylesheet" href="stil.css">
 </head><body class="laedt">
 <canvas id="c"></canvas>
@@ -22,12 +23,13 @@
   <section id="titel">
     <h1>Züri<br>Online</h1>
     <p id="unter">D Stadt ghört dir.</p>
-    <div id="laden" role="status"><p id="ltxt">Zürich erwacht</p><div id="bar"><i></i></div><p id="tipp"></p></div>
+    <div id="laden"><p id="wohin" role="status"></p><div id="bar"><i></i></div><p id="lz"><span id="ltxt">Zürich erwacht</span> <span id="proz"></span></p><p id="tipp"></p></div>
     <nav id="menu" aria-label="Hauptmenü" hidden></nav>
   </section>
   <section id="blatt" hidden aria-live="polite"></section>
   <footer id="fuss">Früher Spielstand</footer>
 </main>
+<script>performance.setResourceTimingBufferSize?.(3000);try{navigator.serviceWorker?.register('sw.js').catch(()=>{})}catch{}</script>
 <script type="importmap">{"imports":{"three":"./lib/three.js"}}</script>
 <script type="module" src="./main.js"></script>
 </body></html>

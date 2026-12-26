@@ -6,6 +6,7 @@ import * as STIL from './stil.js';
 import { begegnungen, MASS } from './begegnung.js';
 import { quartierBei, artVon, belebt } from './quartier.js';
 import { lese } from './bau.js';
+import { nimm } from './vorrat.js';
 import { ARTEN, autoArt } from './fahren.js';
 import { menschen } from './menschen.js';
 import { GLSL_LICHT } from './licht.js';
@@ -53,7 +54,9 @@ class Schwarm {
 }
 
 export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [], weg = () => false, gaenge = [], bodenBei, tunnel, velos = [], drin = () => false, loch = () => false, sitzend = [], sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, renderer, ziele = [], gassen, vogel, enten = [] }) {
-  const D = JSON.parse(new TextDecoder().decode(daten)), G = {}, mat = werkstoff(U); let k = mobil ? .6 : 1, WEIT = 115; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
+  const G = {}, mat = werkstoff(U); let k = mobil ? .6 : 1, WEIT = 115; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
+  // Was wo steht und geht, liegt in der Regel fertig vor (vorrat.js); sonst wird es hier aus den Rohdaten bereinigt
+  const D = nimm('leben', () => { const D = JSON.parse(new TextDecoder().decode(daten));
   for (const [n, r] of [['boot', 1.6], ['segel', 1.6], ['schwan', .8], ['sitz', .2], ['steht', .2], ['beet', .4], ['kuebel', .3], ['velo', .3]]) if (D[n]) D[n] = D[n].filter(q => !drin(q[0], q[2], r)); // der Uferweg ist frei
   D.segel = D.segel.filter(q => Math.hypot(q[0] + 93, q[1] - 785) > 34 + q[3]); // Platz für das Schiff am Bürkliplatz
   D.sitz.push(...sitzend); D.velo.push(...velos); if (tunnel) { D.fahrt = D.fahrt.map(l => umGruben(durchTunnel(l, tunnel), tunnel)); D.gang = D.gang.map(l => umGruben(l, tunnel, 2, .7)); for (const k of ['auto', 'velo', 'steht', 'sitz', 'kuebel', 'parkfeld']) if (D[k]) { const w = D[k].filter(q => q[1] < 5.71 && k === 'velo' || !inGrube(tunnel, q[0], k === 'parkfeld' ? q[1] : q[2], .6)); if (w.length < D[k].length) D[k] = w; } }
@@ -61,10 +64,12 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
   // Fusswege, die über einen Treppenabgang führen, enden davor
   D.gang = D.gang.map(l => { const teile = [[l[0], l[1]]]; for (let i = 2; i < l.length; i += 2) { const dx = l[i] - l[i - 2], dz = l[i + 1] - l[i - 1], n = Math.ceil(Math.hypot(dx, dz) * 2) || 1; for (let j = 0; j <= n; j++) if (loch(l[i - 2] + dx * j / n, l[i - 1] + dz * j / n)) { teile.push([]); break; } teile[teile.length - 1].push(l[i], l[i + 1]); } return teile.length < 2 ? l : teile.sort((a, b) => b.length - a.length)[0]; }).filter(l => l.length > 3);
   D.gang = D.gang.filter(l => { for (let i = 0; i < l.length; i += 2) if (weg(l[i], l[i + 1], 0)) return false; return true; }); D.markise = D.markise.filter(q => !weg(q[0], q[2], 1)); D.kasten = D.kasten.filter(q => !weg(q[0], q[2], 1)); D.kette = D.kette.filter(q => !weg(q[0], q[2], 1)); D.parkfeld = D.parkfeld.filter(q => !weg(q[0], q[1], 1)); for (const k in dazu) D[k].push(...dazu[k]);
+  return D; });
   const S = {}, schwarm = (n, max, sch) => S[n] ||= new Schwarm(scene, G[n], mat, max, sch), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Euler(), Q = new THREE.Quaternion(), EINS = new THREE.Vector3(1, 1, 1);
   const lage = (x, y, z, a, sx = 1, sy = 1, sz = 1, nick = 0, roll = 0) => M.compose(V.set(x, y, z), Q.setFromEuler(E.set(roll, a, nick, 'YXZ')), sx === 1 && sy === 1 && sz === 1 ? EINS : new THREE.Vector3(sx, sy, sz));
   const nim = (l, i) => l[Math.floor(zufall(i) * l.length) % l.length];
   // --- Figuren: wer trägt was. Farben passen zu Person und Kleid
+  const luft = () => new Promise(r => setTimeout(r, 0)); await luft();
   const V_ = await menschen({ scene, U, daten: figuren, renderer, mobil, max: mobil ? 30 : 48 }), FG = V_.figuren, NR = Object.fromEntries(FG.map((f, i) => [f.name, i])), nr = (...l) => l.map(n => NR[n]), KIND = nr('olivia', 'paul'), SITZER = nr('anna', 'beat', 'carla', 'esther', 'fredy', 'gabriel', 'hanna', 'ivo', 'kofi', 'mira', 'ravi', 'sofie', 'beat', 'lea');
   const LEUTE = nr('anna', 'beat', 'carla', 'dario', 'esther', 'fredy', 'gabriel', 'hanna', 'ivo', 'jin', 'kofi', 'lea', 'mira', 'ravi', 'sofie', 'tim', 'nora', 'aisha', 'leo', 'selin', 'marc', 'nils'), EIL = nr('ivo', 'esther', 'beat', 'kofi', 'aisha', 'marc'), GAST = nr('jin', 'ravi', 'dario', 'sofie', 'anna', 'tim', 'nora');
   // Jede Vorlage trägt ihre eigenen Kleider; etwa die Hälfte wird umgefärbt, damit sich niemand doppelt. null heisst: wie auf dem Bild
@@ -91,6 +96,7 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
   gruppe(D.cafe, 105, 0, 2, (p, i) => { const [x, y, z, a, f, sch, sd] = p, n = 2 + (sd % 3 > 0 ? 1 : 0); S.tisch2.setze(lage(x, y, z, a)); if (sch) S.schirm2.setze(lage(x + .12, y, z + .1, a), F.markise[f]);
     for (let j = 0; j < n; j++) { const w = a + (j - (n - 1) / 2) * (n === 2 ? Math.PI : 2.09) + (zufall(sd + j) - .5) * .4, cx = x + Math.cos(w) * .72, cz = z - Math.sin(w) * .72; S.stuhl2.setze(lage(cx, y, cz, w + Math.PI / 2)); } });
   // Altstadtgassen: Türen, Ladenfronten, Zunftzeichen, Laternen, Erker, Auslagen (scripts/gassen.py, bau/gassen_teile.py)
+  await luft();
   const Ga = gassen.daten, GN = [], teil = (n, max, sch) => { schwarm(n, max, sch); GN.push(n); };
   for (let i = 0; i < 5; i++) teil('tuer_' + i, 90); for (let i = 0; i < 2; i++) { teil('ladentuer_' + i, 60); teil('erker_' + i, 60); teil('erker_' + (i + 2), 24); } teil('stufe', 120); for (const n of ['pfeiler', 'pfeilerfuss', 'pfeilerkopf', 'sims', 'sockel']) teil(n, 420, n === 'sims'); teil('laterne', 90); for (const n of ['tafel', 'buchkiste', 'blumenstand', 'postkarten']) teil(n, 40);
   for (const n of new Set(Ga.zeichen.map(q => q[4]))) teil('zeichen_' + n, 40);
