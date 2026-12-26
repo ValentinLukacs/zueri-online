@@ -21,7 +21,7 @@ export function wege({ W, H, walk, block }) {
   return {
     /** Ziel setzen. Gleiches Ziel: nichts zu tun */
     ziel(z, von, auto = false) { if (!z) { feld = arbeit = null; return; } const g = arbeit?.z ?? feld?.z; if (g && Math.hypot(g.x - z.x, g.z - z.z) < 2 && g.auto === auto) return; feld = null; const q = { x: z.x, z: z.z, auto }; arbeit = { z: q, g: rechne(q, von, auto) }; },
-    /** Raster 1 m: 1 = Strasse, für Wege mit dem Auto */ set strasse(s) { strasse = s; },
+    /** Raster 1 m: 1 = Strasse, für Wege mit dem Auto */ set strasse(s) { strasse = s; }, get strasseR() { return strasse; },
     schritt(ms = 2.5) { if (!arbeit) return; const t = performance.now(); do { const r = arbeit.g.next(); if (r.done) { feld = r.value; arbeit = null; return; } } while (performance.now() - t < ms); },
     /** Punkte vom Standort zum Ziel, geglättet, mit Länge L in Metern, oder null */
     von(p) { if (!feld) return null; const { x0, y0, x1, y1, B, D } = feld, i = vonX(p.x), j = vonZ(p.z); let b = null, bd = 1e9; for (let a = -5; a <= 5; a++) for (let c = -5; c <= 5; c++) { const u = i + a, v = j + c; if (u < x0 || u > x1 || v < y0 || v > y1) continue; const e = D[(v - y0) * B + u - x0]; if (e < 65535 && e + Math.hypot(a, c) * 9 < bd) { bd = e + Math.hypot(a, c) * 9; b = [u, v]; } } if (!b) { feld = null; return null; }
