@@ -7,7 +7,7 @@ const el = (t, k, x) => { const e = document.createElement(t); if (k) e.classNam
 const ZEICHEN = { // eigene Zeichnungen, 24 × 24
   Karte: 'M9 4 3.5 6.2v13.6L9 17.6l6 2.2 5.5-2.2V4L15 6.2 9 4Zm0 0v13.6m6-11.4v13.6', Aufträge: 'M7 4h10v16.5l-5-3.4-5 3.4V4Zm3 5h4m-4 3.5h4', Nachrichten: 'M4 5h16v11h-8.5L7 20v-4H4V5Zm4 4h8m-8 3h5', Kamera: 'M3.500 8h4L9 5.500h6L16.500 8h4v11h-17V8Zm8.500 8.500a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600Z', Fotos: 'M4 5h16v14H4V5Zm0 11 5-5 4 4 2.500-2.500L20 16M15.500 9.500h.01', Radio: 'M4 9h16v11H4V9Zm2-.5L17 4M8.500 17.500a2.700 2.700 0 1 0 0-5.400 2.700 2.700 0 0 0 0 5.400ZM15 13h2.500M15 16h2.500' };
 /** Wer schreibt: Name, Figur für das Bild (Spalte in data/leute/vorschau.webp) */
-export const KONTAKTE = { nadja: ['Nadja', 'nora'], lea: ['Lea, Ansichtskarten', 'lea'], rosmarie: ['Rosmarie', 'hanna'], ruedi: ['Ruedi', 'fredy'], mira: ['Mira', 'mira'], stadt: ['Stadt Zürich', null], radio: ['Limmat FM', null] };
+export const KONTAKTE = { nadja: ['Nadja', 'nora'], lea: ['Lea, Ansichtskarten', 'lea'], rosmarie: ['Rosmarie', 'hanna'], ruedi: ['Ruedi', 'beat'], mira: ['Mira', 'mira'], stadt: ['Stadt Zürich', null], radio: ['Limmat FM', null] };
 
 /** w: siehe handyLaden in main.js */
 export function handy(w) {
