@@ -13,7 +13,7 @@ const LAMPEN = GLSL_LICHT + 'vec3 lampen(vec3 p,vec3 n){return lichtBei(p,n,step
 // Scheinwerfer am Fuss der Kirchen: hell unten, nach oben auslaufend, Fuss der Mauer bleibt dunkler
 const STRAHLER = 'float anstrahlung(vec3 p,vec3 n){float y=p.y-14.;return (.10+.62*smoothstep(-6.,6.,y)*exp(-max(y,0.)/42.))*(.55+.45*abs(n.x*.8+n.z*.6))*(.85+.3*bn(p.xz*.11+p.y*.05));}\n';
 // Kachelgrösse in Metern, Rauheit, Stärke der Normalen
-const STEIN = { putz: [2.5, 1, 1], sandstein: [2, 1, 1], haustein: [2.4, 1, 1.2], quader: [3, 1, 1], pflaster: [1.6, 1, 1], platten: [3, 1, 1], asphalt: [2, 1, 1], holz: [1, 1, 1], ziegel: [1.8, 1, 1], granit: [1.3, .85, .6, 'sandstein'], bord: [1.3, .85, .6, 'sandstein'], bogen: [2.56, 1, 1], kies: [1.5, 1, 1], rasen: [2, 1, 1], kirchstein: [3, 1, 1, 'quader'], altziegel: [1.8, 1, 1, 'ziegel'], werkstein: [2.1, .95, .55, 'putz'] };
+const STEIN = { putz: [2.5, 1, 1], sandstein: [2, 1, 1], haustein: [2.4, 1, 1.2], quader: [3, 1, 1], pflaster: [1.6, 1, 1], platten: [3, 1, 1], asphalt: [2, 1, 1], holz: [1, 1, 1], ziegel: [1.8, 1, 1], granit: [1.3, .85, .6, 'sandstein'], bord: [1.3, .85, .6, 'sandstein'], bogen: [2.56, 1, 1], kies: [1.5, 1, 1], rasen: [2, 1, 1], kirchstein: [3, 1, 1, 'quader'], altziegel: [1.8, 1, 1, 'ziegel'], werkstein: [2.1, .95, .55, 'putz'], quaderwerk: [2.1, .95, .5, 'putz'] };
 // Bodenbeläge des ganzen Zentrums: Material, Farbton
 /** Was einen Belag alt macht: ausgebesserte Flächen mit Teerfuge, Risse, Schachtdeckel, Kaugummi. p läuft der Strasse entlang, q ist die Lage in der Stadt, art 1 = Fahrbahn, sonst Trottoir */
 const ALTER = /* glsl */`
@@ -52,7 +52,7 @@ export function materialien(U, tex, licht) {
   // Kachelgrösse, Reliefstärke und Eigenheiten eines Belags sind Zahlen (Uniforms), kein eigener Shader: so teilen
   // sich 28 Werkstoffe 8 Programme. Unter Windows dauert das Übersetzen jedes Programms merklich lange.
   const patch = (m, art, kachel, st, stadt = '') => {
-    const uBau = { value: new THREE.Vector3(1 / kachel, st, stadt === 'mauer' ? 1 : 0) }, uArt = { value: new THREE.Vector4({ asphalt: 1, gehweg: .6, hof: .6 }[stadt] || 0, +(stadt === 'rasen'), +(stadt === 'treppe'), +(stadt === 'rasen' || kachel === 1.5)) };
+    const uBau = { value: new THREE.Vector3(1 / kachel, st, stadt === 'mauer' ? 1 : 0) }, uArt = { value: new THREE.Vector4({ asphalt: 1, gehweg: .6, hof: .6 }[stadt] || m.userData.lage || 0, +(stadt === 'rasen'), +(stadt === 'treppe'), +(stadt === 'rasen' || kachel === 1.5)) };
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U); s.uniforms.uBau = uBau; s.uniforms.uArt = uArt;
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;' + (stadt ? 'if(uBau.z>.5)vM=vec2(dot(vW.xz,normalize(vec2(normal.z,-normal.x)+1e-5)),vW.y);else{float wi=winkel*.15707963;vec2 en=vec2(vW.x+768.,1024.-vW.z);vM=vec2(-sin(wi)*en.x+cos(wi)*en.y,cos(wi)*en.x+sin(wi)*en.y);}' : 'vM=uv;') + 'vNW=normal;');
@@ -63,7 +63,9 @@ export function materialien(U, tex, licht) {
         ${art === 'boden' ? 'offneTuere(vW);' : ''} vec2 kuv=vM*uBau.x; vec4 kc=texture2D(map,kuv); float gr=bn(vM*.33+7.)*.55+bn(vM*1.1)*.3+bn(vM*3.7)*.15;
         diffuseColor.rgb*=kc.rgb;
         ${art === 'wand' || art === 'turm' ? `float hoch=vW.y-8.2; float lauf=bn(vec2(vM.x*2.3,vM.y*.16))*bn(vec2(vM.x*7.,vM.y*.3));
-        diffuseColor.rgb*=mix(1.,.95+.09*gr,.9)*(1.-.13*smoothstep(.35,.75,lauf))*(1.-.26*exp(-max(hoch,0.)*2.2)*(.5+.5*gr)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.95,.96,.93),smoothstep(.5,.8,gr)*.3);` : ''}
+        diffuseColor.rgb*=mix(1.,.95+.09*gr,.9)*(1.-.13*smoothstep(.35,.75,lauf))*(1.-.26*exp(-max(hoch,0.)*2.2)*(.5+.5*gr)); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.95,.96,.93),smoothstep(.5,.8,gr)*.3);
+        // Steinlagen: ungleich lange Quader, jeder etwas anders im Ton, feine Fugen, die in der Ferne verschwinden
+        if(uArt.x>.5){ float la=vM.y/.39,li=floor(la),br=.78+.34*bh(vec2(li,3.)),qx=vM.x/br+bh(vec2(li,9.))*7.,qi=floor(qx); float t=bh(vec2(qi,li)); vec2 pf=vec2(fwidth(qx),fwidth(la)); float na=1.-smoothstep(.10,.5,max(pf.x,pf.y)); vec2 fu=vec2(abs(fract(qx+.5)-.5)*br,abs(fract(la+.5)-.5)*.39),w=vec2(.006)+pf*vec2(br,.39)*.7; diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.90,.93,.94),vec3(1.09,1.01,.93),t)*(.92+.15*bh(vec2(li,qi+4.))),.30+.60*na); float fg=na*max(1.-smoothstep(w.x*.5,w.x*1.6,fu.x),1.-smoothstep(w.y*.5,w.y*1.6,fu.y))*min(1.,.019/w.y); diffuseColor.rgb*=1.-.34*fg; }` : ''}
         ${art === 'boden' ? (stadt ? 'diffuseColor.rgb*=.94+.12*gr;' : 'diffuseColor.rgb*=.86+.26*gr;') : ''}${stadt && art === 'boden' ? 'float fe=smoothstep(.004,.03,fwidth(vM.x)+fwidth(vM.y));vec2 gx=vW.xz;diffuseColor.rgb*=(.90+.20*bn(gx*.085+3.))*(.95+.10*bn(gx*.021));' : ''}
         ${stadt && art === 'boden' ? 'if(uArt.x>.5)diffuseColor.rgb*=belagsalter(vM,gx,uArt.x);if(uArt.y>.5)diffuseColor.rgb*=mix(vec3(.92,.98,.88),vec3(1.12,1.04,.94),bn(gx*.16));' : ''}
         ${stadt && art === 'boden' ? 'float sh=fract(vW.y/.165),sp=fwidth(vW.y/.165);diffuseColor.rgb*=mix(1.,mix(.92,mix(1.05,.55,smoothstep(.70,.74,sh)),1.-smoothstep(.12,.45,sp)),uArt.z);' : ''}
@@ -82,8 +84,8 @@ export function materialien(U, tex, licht) {
   };
   for (const [n, [k, r, st, von]] of Object.entries(STEIN)) {
     const f = tex[(von || n) + '_f'], nn = tex[(von || n) + '_n'];
-    const m = M[n] = new THREE.MeshStandardMaterial({ map: f, normalMap: nn, roughness: r, vertexColors: true }); if (n === 'holz') m.side = THREE.DoubleSide;
-    patch(m, ['pflaster', 'platten', 'asphalt'].includes(n) ? 'boden' : n === 'kirchstein' ? 'turm' : ['putz', 'sandstein', 'haustein', 'quader', 'werkstein'].includes(n) ? 'wand' : 'holz', k, st);
+    const m = M[n] = new THREE.MeshStandardMaterial({ map: f, normalMap: nn, roughness: r, vertexColors: true }); if (n === 'holz') m.side = THREE.DoubleSide; if (n === 'quaderwerk') m.userData.lage = 1;
+    patch(m, ['pflaster', 'platten', 'asphalt'].includes(n) ? 'boden' : n === 'kirchstein' ? 'turm' : ['putz', 'sandstein', 'haustein', 'quader', 'werkstein', 'quaderwerk'].includes(n) ? 'wand' : 'holz', k, st);
   }
   M.belag = {};
   for (const [n, [von, farbe, hell = 1]] of Object.entries(BELAG)) {

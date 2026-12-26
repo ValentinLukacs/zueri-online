@@ -46,7 +46,9 @@ vec3 wasser(vec2 p,float ufer,float fluss,vec3 V,float dn,float t){
   c=mix(c,grund*vec3(.62,1.,.80),exp(-d*mix(1.05,1.5,fluss))*.85); float sa=smoothstep(.55,.0,ufer+.22*sin(t*.9+p.x*.7+p.y*.9)+.25*vn(p*2.+t*.2)); return mix(c,vec3(.55,.60,.56),sa*.5); }`;
 export const GLSL_DACH = `
 vec3 ziegelTon(float h){return ${wahl(8, 'h', ZIEGEL)};}
-vec3 flachTon(float h){return ${wahl(6, 'h', FLACHDACH)};}`;
+vec3 flachTon(float h){return ${wahl(6, 'h', FLACHDACH)};}
+// Dachart berühmter Häuser: 0 Schiefer, 1 alte braune Biberschwänze, 2 Beton
+vec3 dachArt(float k){return k<.5?vec3(.085,.080,.082):k<1.5?vec3(.120,.086,.063):vec3(.36,.35,.335);}`;
 
 // Himmel: gemalter Verlauf mit grossen Haufenwolken über dem physikalischen Modell
 export const GLSL_HIMMEL = `
