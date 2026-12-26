@@ -97,7 +97,7 @@ body.redet #tun{display:none!important}
 #dunkel{position:fixed;inset:0;background:#07080a;opacity:0;pointer-events:none;z-index:5}
 
 /* Handy: Hinweis unter dem Auftrag statt dahinter */
-@media(max-width:700px){body:has(#auftrag:not([hidden])) #hilfe{top:168px}body:has(#rate:not([hidden])):has(#auftrag:not([hidden])) #hilfe{top:202px}}
+@media(max-width:700px){body:has(#auftrag:not([hidden])) #hilfe{top:192px}body:has(#rate:not([hidden])):has(#auftrag:not([hidden])) #hilfe{top:226px}}
 #geste{position:fixed;right:22px;bottom:26px;display:none;touch-action:manipulation}
 #akte{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:grid;grid-template-columns:repeat(4,auto);gap:6px;background:#0b1a2be8;border-radius:6px;padding:10px;z-index:3}#akte[hidden],#geste[hidden]{display:none!important}
 #akte button{display:flex;align-items:center;gap:10px;background:#ffffff14;padding:0 16px 0 8px;font-size:18px;justify-content:flex-start}#akte button.an{background:#ffffff30}#akte kbd{font:700 16px "Archivo Narrow",sans-serif;background:var(--licht);color:#0b1a2b;border-radius:3px;padding:3px 9px}
@@ -117,3 +117,11 @@ body.redet #tun{display:none!important}
 @media(max-height:480px) and (pointer:coarse){#akte{bottom:14px;right:210px;grid-template-columns:repeat(4,auto)}#akte button{font-size:16px;padding:0 10px}}
 .testlauf #geste,.testlauf #akte,.testlauf #blasen,.faehrt #geste{visibility:hidden}
 @media(max-width:700px){#viertel{top:max(236px,27%)}}
+
+/* Geldbeutel neben den Knöpfen oben links; nur da, wenn es um Geld geht */
+#geld{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;background:#0b1a2bd9;border-radius:4px;font-size:20px;color:#fff;opacity:0;transform:translateY(-8px);transition:opacity .25s,transform .25s;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}#geld.an{opacity:1;transform:none}
+#geld i{font-style:normal;font-weight:700;font-size:18px;position:absolute;left:100%;margin-left:-6px;opacity:0;text-shadow:0 1px 6px #071422}#geld{position:relative}#geld i.plus{color:#ffd23a;animation:dazu 2.6s ease-out}#geld i.minus{color:#ffb7a0;animation:dazu 2.6s ease-out}
+#geld.leer.an{animation:schuettel .4s}@keyframes schuettel{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}@keyframes dazu{0%{opacity:0;transform:translateX(-10px)}12%,70%{opacity:1;transform:translateX(12px)}100%{opacity:0;transform:translateX(12px)}}
+#ziel.geld i{background:#ffd23a}.auftraege h3{margin:26px 0 2px}
+@media(max-width:700px){#geld{font-size:17px;padding:0 10px}#geld i{top:100%;left:10px;margin:2px 0 0}}
+@media(prefers-reduced-motion:reduce){#geld i.plus,#geld i.minus{opacity:0}}

@@ -1,6 +1,8 @@
 // Belebte Plätze: Marroni, Grillstand, Flohmarkt, freie Stühle, Schach, Malerei, Seifenblasen, Wasserspiel, Stadtführungen, Reisende.
 // Standorte: pipeline/plaetze.py, Formen: bau/platz_teile.py. Markt und Kunst gibt es nur zu ihrer Zeit; Stände verschwinden und erscheinen nur weit weg von der Figur.
 import * as THREE from 'three';
+import { PREISE } from './arbeit.js';
+import { franken } from './geld.js';
 /** Name: Höchstzahl, Sichtweite, halbe Tiefe und Breite des festen Teils (0: nicht fest), offen von bis (null: immer) */
 const ART = { p_marroni: [4, 190, .86, 1.1, null], p_grill: [2, 200, .98, 1.55, null], p_stehtisch: [6, 90, .22, .22, null], p_floh_0: [8, 120, .42, 1, 'markt'], p_floh_1: [8, 120, .42, 1, 'markt'], p_floh_2: [8, 120, .42, 1, 'markt'], p_decke: [7, 90, 0, 0, 'markt'],
   p_stuhl: [130, 105, .16, .16, null], p_schach: [6, 90, .42, .42, null], p_staffelei: [3, 80, .2, .25, 'kunst'], p_bilder: [3, 90, .28, 1.1, 'kunst'], p_koffer_0: [8, 70, .12, .2, 'reise'], p_koffer_1: [10, 70, .1, .16, 'reise'], p_hut: [4, 45, 0, 0, 'kunst'], p_eimer: [2, 60, .14, .14, 'kunst'], p_duese: [20, 70, 0, 0, null] };
@@ -19,7 +21,7 @@ const SAGT = {
 const TOUR = [[['Das da isch de Alfred Escher. Sis Dänkmal staht sit 1889 da.', 'Das hier ist Alfred Escher. Sein Denkmal steht seit 1889 hier.'], ['Er hät d Gotthardbahn vorabracht.', 'Er hat die Gotthardbahn vorangebracht.'], ['Mir gönd jetzt d Bahnhofstrass abe.', 'Wir gehen jetzt die Bahnhofstrasse hinunter.']],
   [['S Fraumünschter gaht uf s Jahr 853 zrugg.', 'Das Fraumünster geht auf das Jahr 853 zurück.'], ['Die farbige Fänschter sind vom Marc Chagall.', 'Die farbigen Fenster sind von Marc Chagall.'], ['Uf em Platz sind lang Autos parkiert gsi.', 'Auf dem Platz waren lange Autos parkiert.']],
   [['Da obe händ scho d Römer es Kastell gha.', 'Hier oben hatten schon die Römer ein Kastell.'], ['Uf de andere Siite gsehnd Si s Niederdorf.', 'Auf der anderen Seite sehen Sie das Niederdorf.'], ['Und da wird jede Tag Schach gspillt.', 'Und hier wird jeden Tag Schach gespielt.']]];
-const WAS = { marroni: 'Marroni kaufen', wurst: 'Bürli und Most bestellen', blasen: 'Münze geben', musik: 'Münze geben', bild: 'Bild anschauen' };
+const WAS = Object.fromEntries(Object.entries({ marroni: 'Marroni kaufen', wurst: 'Bürli und Most', blasen: 'Münze geben', musik: 'Münze geben', bild: 'Bild anschauen' }).map(([k, t]) => [k, PREISE[k] ? `${t}, ${franken(PREISE[k])}` : t]));
 
 const VERT = /* glsl */`
 attribute vec4 saat; attribute vec4 ort; uniform float uTime,uNight,uRegen; uniform vec4 uMehr; varying vec2 vU; varying float vArt,vA,vS;
@@ -78,7 +80,8 @@ export function plaetze({ W, S, neu, frisch, gruppe, lage, zufall, stell, NR, ic
   const offen = h => h.wer && !h.wer.weg && h.wer.da !== false && (!h.wer.zeit || stunde() % 24 > h.wer.zeit[0] && stunde() % 24 < h.wer.zeit[1]) && (h.wer[9] || U.uRegen.value < .35);
   raus.nah = () => { vor = null; if (ctl.fly || ctl.menu || ich.fahrt || fig.s.sitz) return null; for (const h of W.handel) if (Math.hypot(h[1] - pos.x, h[2] - pos.z) < 1.45 && Math.abs(h[3] + 1.7 - pos.y) < 1 && offen(h)) { vor = h; return { was: WAS[h[0]], vor: h }; } return null; };
   raus.tun = () => { const h = vor; if (!h || h.t && performance.now() - h.t < 2500) return !!h; h.t = performance.now(); const k = h[0], w = h.wer; fig.s.dahin = Math.atan2(-(w[3] - pos.z), w[1] - pos.x);
-    redet(w, wechsel(SAGT[k])); if (k !== 'bild') { const q = { x: h[1], y: h[3] + .2, z: h[2], ref: 2 }; for (const [d, n] of [[.32, 2.9], [.41, 3.3], [.55, 3.1]]) ton()?.einmal('stein0', { ...q, g: .10, ton: n, spaet: d }); }
+    if (PREISE[k] && ich.geld && !ich.geld.zahle(PREISE[k])) { redet(w, k === 'blasen' || k === 'musik' ? ['Macht nüt, lose choscht nüt.', 'Macht nichts, zuhören kostet nichts.'] : ['Das langt nöd ganz. Chunsch halt spöter nomal.', 'Das reicht nicht ganz. Komm später nochmals.']); return true; }
+    redet(w, wechsel(SAGT[k]));
     if (k === 'marroni' || k === 'wurst') isst = 1.1; if (k === 'blasen') { mehr = 9; u.uMehr.value.set(h[1], 0, h[2], 1); } if (w.m && !w.m.sitzt && !w[9]) ich.begegnung?.geste(w.m, 'nicken'); return true; };
-  raus.W = W;
+  raus.amStand = () => !!vor && PREISE[vor[0]] > 0; raus.W = W;
 }
