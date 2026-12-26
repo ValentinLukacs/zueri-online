@@ -50,6 +50,20 @@ export function quailampen({ ufer, lampen, groundAt, frei }) {
   return O;
 }
 
+/** Kandelaber an Gehwegen, die sonst dunkel blieben: Parks, Seeufer, Plätze, Strassen mit offener Seite.
+ *  wege: [x, z, …]. frei(x, z): kein Hindernis, keine Fahrbahn, kein Gleis, kein Stamm. Gibt [x, Boden, z, Winkel] zurück. */
+export function wegleuchten({ wege, lampen, groundAt, frei }) {
+  const O = [], T = 24, Z = new Map(), fach = (v, w) => Math.floor(v / T) + ',' + Math.floor(w / T), in_ = (M, x, z) => { const k = fach(x, z); M.get(k)?.push([x, z]) ?? M.set(k, [[x, z]]); }, G = new Map();
+  const nah = (M, x, z, r) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of M.get(fach(x + a * T, z + b * T)) || []) if (Math.hypot(q[0] - x, q[1] - z) < r) return true; return false; };
+  for (const q of lampen) in_(Z, q[0], q[2]);
+  for (const l of wege) for (let i = 0; i + 3 < l.length; i += 2) { const L = Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]), n = Math.max(1, Math.round(L / .7)); for (let k = 0; k < n; k++) in_(G, l[i] + (l[i + 2] - l[i]) * k / n, l[i + 1] + (l[i + 3] - l[i + 1]) * k / n); }
+  // Erst mit grossem Abstand, danach die Lücken, wo ein Baum oder eine Fahrbahn im Weg war
+  for (const [luecke, abstand] of [[17, 23], [13, 17]]) for (const l of wege) for (let i = 0; i + 3 < l.length; i += 2) { const dx = l[i + 2] - l[i], dz = l[i + 3] - l[i + 1], L = Math.hypot(dx, dz); if (L < .2) continue; const n = Math.max(1, Math.round(L / 3));
+    for (let k = 0; k < n; k++) { const x = l[i] + dx * (k + .5) / n, z = l[i + 1] + dz * (k + .5) / n; if (nah(Z, x, z, luecke)) continue; const h = groundAt(x, z); if (h === null) continue;
+      suche: for (const d of luecke < 15 ? [1.5, 2.1, 2.8, 3.6, 4.6, 5.8] : [1.5, 2.1, 2.8, 3.6]) for (const v of [1, -1]) { const X = x - dz / L * v * d, Q = z + dx / L * v * d, g = groundAt(X, Q); if (g === null || Math.abs(g - h) > .5 || nah(Z, X, Q, abstand) || nah(G, X, Q, 1.1) || !frei(X, Q)) continue; in_(Z, X, Q); O.push([X, g, Q, Math.atan2(Q - z, x - X)]); break suche; } } }
+  return O;
+}
+
 /** Lichtpunkte aller Leuchten: auch aus der Ferne sichtbar, spiegeln sich im Wasser. lampen: [x, y, z, Stärke] */
 export function lichtpunkte(lampen, U) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(lampen.flatMap(q => [q[0], q[1], q[2]]), 3)); g.setAttribute('k', new THREE.Float32BufferAttribute(lampen.map(q => q[3]), 1));
