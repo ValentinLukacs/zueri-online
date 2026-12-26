@@ -139,3 +139,14 @@ body.redet #tun{display:none!important}
 @media(max-width:700px){.faehrt:not(.gejagt) #hilfe{top:122px}body.faehrt:not(.gejagt):has(#auftrag:not([hidden])) #hilfe{top:214px}}
 @media(min-width:701px) and (max-height:480px) and (pointer:coarse){#hilfe{left:180px;bottom:84px;max-width:calc(100vw - 420px);font-size:15px;padding:7px 12px}#streife small{font-size:15px}}
 .gejagt #viertel{visibility:hidden}
+/* Läden und Wohnung (raeume.js) */
+#blende{position:fixed;inset:0;background:#0a0d12;opacity:0;pointer-events:none;transition:opacity .22s;z-index:2}#blende.an{opacity:1}#blende.lang{transition-duration:.7s}
+.drinnen #auftrag,.drinnen #map,.drinnen #kreis,.drinnen #viertel{display:none!important}
+#handel{position:fixed;right:22px;top:50%;transform:translateY(-50%);width:372px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 40px);overflow:auto;background:#0b1a2bf2;color:#fff;border-radius:4px;padding:16px 14px 14px;z-index:4;overscroll-behavior:contain}
+#handel[hidden]{display:none}#handel h2{margin:0 6px 10px;font-size:26px;line-height:1.1;text-wrap:balance}
+#handel button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:14px;min-height:56px;margin:0;padding:7px 12px;border:0;border-radius:4px;background:none;color:#fff;font:inherit;font-size:19px;font-weight:700;line-height:1.2;text-align:left;cursor:pointer}
+#handel button.an{background:#ffffff1f;box-shadow:inset 4px 0 var(--licht)}#handel button:hover{background:#ffffff29}#handel small{display:block;margin-top:2px;font-size:15px;font-weight:500;color:#c9d3e0}#handel b{flex:none;font-size:17px;font-variant-numeric:tabular-nums;color:var(--licht)}
+#handel .zu{justify-content:center;margin-top:8px;min-height:46px;background:#ffffff14;font-size:17px}
+.handel #hops,.handel #stick,.handel #wo,.handel #geste,.menu #handel{display:none!important}
+@media(max-width:700px) and (orientation:portrait){#handel{left:10px;right:10px;top:auto;bottom:10px;transform:none;width:auto;max-height:56dvh;padding:12px 10px 10px}#handel h2{font-size:21px;margin-bottom:5px}#handel button{min-height:46px;padding:4px 10px;font-size:17px}#handel small{margin:0;font-size:14px}}
+@media(max-height:480px){#handel{top:8px;transform:none;max-height:calc(100dvh - 16px);width:320px;padding:9px 10px}#handel h2{font-size:20px;margin-bottom:5px}#handel button{min-height:46px;padding:4px 10px;font-size:17px}#handel small{font-size:14px}}

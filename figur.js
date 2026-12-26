@@ -31,7 +31,7 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
   /** Bewegungsablauf nachführen. ort: Füsse, v: Geschwindigkeit, vy: senkrecht, ziel: gewünschte Blickrichtung oder null */
   function ablauf(dt, ort, v, vy, ziel) {
     s.ort.copy(ort); s.dt = dt; const tempo = Math.hypot(v.x, v.z), g = boden(ort.x, ort.z, ort.y) ?? ort.y; s.v = nah(s.v, tempo, 1 - Math.exp(-dt * 14));
-    if (s.dahin !== undefined) { if (tempo > .6 || s.greif < 0) s.dahin = undefined; else ziel = s.dahin; } if (ziel === null && tempo > .4) ziel = Math.atan2(-v.z, v.x); if (ziel !== null) s.a = winkel(s.a + winkel(ziel - s.a) * (1 - Math.exp(-dt * (s.inLuft ? 3 : 11))));
+    if (s.dahin !== undefined) { if (tempo > .6 || s.greif < 0 && !s.halten) s.dahin = undefined; else ziel = s.dahin; } if (ziel === null && tempo > .4) ziel = Math.atan2(-v.z, v.x); if (ziel !== null) s.a = winkel(s.a + winkel(ziel - s.a) * (1 - Math.exp(-dt * (s.inLuft ? 3 : 11))));
     // Sprung: das Bild folgt der Steiggeschwindigkeit, nach der Landung läuft die Aufnahme aus
     const oben = vy > .5 || ort.y - g > (s.inLuft ? .05 : .4), c = C.sprung; if (oben) { s.inLuft = true; s.lt = klemm(0, 1, (4.6 - vy) / 9.2) * c.luft / c.fps; s.luft = Math.min(1, s.luft + dt * 11); }
     else { if (s.inLuft) { s.inLuft = false; s.lt = c.luft / c.fps; } if (s.luft > 0) { s.lt += dt; s.luft = Math.max(0, s.luft - dt * (s.v > 1 ? 6 : 2.6)); if (s.lt > (c.n - 2) / c.fps) s.lt = (c.n - 2) / c.fps; } }
@@ -46,7 +46,7 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
 
   /** Vor dem Zeichnen der Menschen aufgerufen, siehe leben.js */
   function zeichne(cam, setzeSchirm) {
-    fleck.visible = !!(s.sichtbar && s.cb); if (!fleck.visible) return;
+    fleck.visible = !!(s.sichtbar && s.cb); if (!s.cb || !s.sichtbar && !volk.ich.raum?.spiegelt) return;
     { const { x, y, z } = s.ort, g = boden(x, z, y) ?? y, h = Math.max(0, y - g), d = .3, f = (a, b) => (b ?? g) - (a ?? g); nn.set(-f(boden(x - d, z, y), boden(x + d, z, y)), 2 * d, -f(boden(x, z - d, y), boden(x, z + d, y))).normalize(); fleck.quaternion.copy(q1.setFromUnitVectors(oben, nn)).multiply(q2.setFromAxisAngle(oben, s.a)); fleck.position.set(x, g + .025, z); const w = 1 + s.v * .06 + h * .5; fleck.scale.set(.95 * w, 1, .72 * w); fleck.material.opacity = Math.max(.12, 1 - h * .8); }
     const zeit = c => s.phase * C[c].n / C[c].fps, k = kleid(), { x, y, z } = s.ort, t = s.pt;
     const hand = s.traegt === 'kopf', still = q => hand ? 'tragen' : s.traegt && ABGELENKT.test(q) ? 'warten' : s.schirm > .5 && ABGELENKT.test(q) ? 'warten2' : q, L = [];
@@ -60,6 +60,7 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
     const haupt = s.m > .5 || s.ca ? s.cb : s.p1 && s.pm > .5 ? s.p1 : s.p0, frei = !hand && !(s.v < .3 && ABGELENKT.test(haupt)) && !(s.akt && VOLL.test(s.akt.c)) && !(s.sitz && BANK[s.sitz.nr % 3] === 'bank3');
     V.stelleEigen(L, { x, y, z, a: s.a, v: s.v, dt: s.dt, luft: s.inLuft ? 1 : 0, boden, blick: frei ? s.schau ?? (s.gier ?? 0) + Math.PI / 2 : null, hoch: s.schau === undefined ? (s.kipp ?? 0) + .1 : .02, starr: hand }); s.hy = V.halt.z.y; s.pose = [L[0].c, L[0].t, L[1]?.c, L[1]?.t, L[1]?.w ?? 0];
     if (s.schirm > .5) { V.knochen(wahl.f, 'RightHandFinger1', 'warten', 0, M1); const h = FG[wahl.f].kopf[V.J.knochen.indexOf('RightHandFinger1')], co = Math.cos(s.a), si = Math.sin(s.a); hp.set(...h).applyMatrix4(M1); setzeSchirm(x + co * hp.x + si * hp.z, s.hy + hp.y - .08, z - si * hp.x + co * hp.z, s.a); }
+    volk.ich.raum?.hut();
     const halb = L[1] && L[1].w > .5 ? L[1].c : L[0].c; V.setze(cam, wahl.f, x, s.hy, z, s.a, 1, halb, 0, k, null, 0, 0, null, 0, true); }
 
   const dreh = new THREE.Vector3(), hin = new THREE.Vector3();
@@ -77,7 +78,7 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
     if (s.ego) { cam.position.set(auge.x, s.h + 1.66, auge.z); cam.rotation.set(pitch, yaw, 0, 'YXZ'); s.sichtbar = false; return 70; }
     const innen = eng(), sn = Math.sin(yaw), cs = Math.cos(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch); let q = innen ? .22 : HAENDE.seite;
     const zu = (x, z, y) => innen ? !innen.frei(x, z, y) : voll(x, z); while (q > 0 && zu(auge.x + cs * (q + .25), auge.z - sn * (q + .25), s.h + 1.5)) q -= .1; q = Math.max(0, q); s.q = nah(s.q ?? q, q, 1 - Math.exp(-dt * 9));
-    dreh.set(auge.x + cs * s.q, s.h + HAENDE.hoch, auge.z - sn * s.q); hin.set(sn * cp, -sp, cs * cp); const hoch = klemm(0, 1, (.9 - cam.aspect) * 3), weit = innen ? 1.9 : (HAENDE.weit + klemm(0, .7, (s.v - 3) * .3)) * (1 + hoch * .4); // im Hochformat weiter weg, sonst verdeckt die Figur die Strasse
+    dreh.set(auge.x + cs * s.q, s.h + HAENDE.hoch, auge.z - sn * s.q); hin.set(sn * cp, -sp, cs * cp); const hoch = klemm(0, 1, (.9 - cam.aspect) * 3), weit = innen ? innen.weit || 1.9 : (HAENDE.weit + klemm(0, .7, (s.v - 3) * .3)) * (1 + hoch * .4); // im Hochformat weiter weg, sonst verdeckt die Figur die Strasse
     const tief = !innen && unten(auge.x, auge.z, g), laub = !innen && !krone(dreh.x, dreh.y, dreh.z); let d = 0; for (; d < weit; d += .14) { const x = dreh.x + hin.x * d, y = dreh.y + hin.y * d, z = dreh.z + hin.z * d, b = boden(x, z, s.h); if (b !== null && y < b + .28) break; if (b === null && !innen && y < (tief ? 5.95 : 6.6)) break; if (tief) { const t = decke(x, z, s.h); if (t !== null && y > t - .2) break; } if (laub && krone(x, y, z)) { d -= .2; break; } if (zu(x, z, y)) { d -= innen ? .1 : .62; break; } } d = klemm(.25, weit, d);
     s.dist = nah(s.dist, d, 1 - Math.exp(-dt * (d < s.dist ? 26 : 3.2))); cam.position.copy(dreh).addScaledVector(hin, s.dist); cam.rotation.set(pitch, yaw, 0, 'YXZ'); s.sichtbar = s.dist > .75; return HAENDE.fov + hoch * 5 + klemm(0, 7, (s.v - 3.2) * 3); }
 

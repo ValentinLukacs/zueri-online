@@ -68,7 +68,7 @@ export function menue(s) {
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d && !e.target.matches('input')) { const l = [...(blatt.hidden ? nav : blatt).querySelectorAll('button')], i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length].focus(); e.preventDefault(); } e.stopPropagation(); }, true);
   { let x = null; const o = $('start'); o.addEventListener('pointerdown', e => { if (body.contains('figur') && !blatt.contains(e.target)) x = e.clientX; }); addEventListener('pointermove', e => { if (x !== null) { s.drehen((e.clientX - x) * .012); x = e.clientX; } }); addEventListener('pointerup', () => x = null); }
   $('menuauf').onclick = auf; nav.hidden = false; auf();
-  return { auf, spielen, begonnen: false,
+  return { auf, spielen, begonnen: false, /** Eine Seite direkt öffnen, etwa die Figur vor dem Spiegel */ zeige(n) { auf(); zeigBlatt(n, seiten[n]); },
     /** Die Welt steht: mehr = alles, was erst jetzt bekannt ist */
     async bereit(mehr) { Object.assign(s, mehr); fertig = true; const w = wunsch; wunsch = null; setTimeout(() => { body.add('bereit'); setTimeout(() => $('bilder').remove(), 1700); }, 120); if (w) await w(); if (!laeuft || !body.contains('wartet')) { const n = body.contains('wartet'); body.remove('wartet', 'laedt'); if (n) bau(); } } };
 }

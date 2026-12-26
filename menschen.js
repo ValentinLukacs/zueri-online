@@ -155,7 +155,7 @@ export async function menschen({ scene, U, daten, renderer, mobil = false, max =
   /** Haltung der eigenen Figur rechnen, danach setze mit haltung = true. L: Schichten { c, t, w, arm }; Clips mit geführten Armen (tragen) nehmen ihre Arme aus dem Knochenbild */
   function stelleEigen(L, W) { const gef = L.filter(q => C[q.c].auf), m = HA.rechne(J.figuren[EG.nr], L.map(q => C[q.c].auf ? { ...q, c: C[q.c].auf } : q), W); if (gef.length) { const [a, b] = gef; gemischt(a.c, a.t, b?.c, b?.t, b ? b.w : 0); holM(m, HA.spine, mT).multiply(holM(mA, HA.spine, mU).invert()); for (const i of HA.ARM) { const e = holM(mA, i, mU).premultiply(mT).elements; for (let z = 0; z < 3; z++) for (let s = 0; s < 4; s++) m[i * 12 + z * 4 + s] = e[s * 4 + z]; } } eigen = m; return m; }
   let schauW = 0, nah_ = [], vorher = [], bewegt = [];
-  return { J, roh, clips: C, knochen, stelleEigen, halt: HA, figuren: [...J.figuren, EG], N, EIGEN, gestalte, bilder, rest, bild, zeit, schritt: (f, c) => C[c].schritt[J.figuren[spalte(f)].g] * J.figuren[spalte(f)].bein, // N: Zahl der Personen ohne die eigene
+  return { /** Netz der eigenen Figur, um sie kurz auszublenden */ get eigenes() { return S[EIGEN][0].o; }, netze: f => S[f].filter(Boolean).map(s => s.o), J, roh, clips: C, knochen, stelleEigen, halt: HA, figuren: [...J.figuren, EG], N, EIGEN, gestalte, bilder, rest, bild, zeit, schritt: (f, c) => C[c].schritt[J.figuren[spalte(f)].g] * J.figuren[spalte(f)].bein, // N: Zahl der Personen ohne die eigene
 
     /** Kopfdrehung (links positiv) für den nächsten Aufruf von setze */
     schau(w) { schauW = Math.max(-1.25, Math.min(1.25, w)); },
