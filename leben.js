@@ -7,6 +7,7 @@ import { begegnungen, MASS } from './begegnung.js';
 import { quartierBei, artVon, belebt } from './quartier.js';
 import { lese } from './bau.js';
 import { nimm } from './vorrat.js';
+import { wohnhaeuser } from './wohnen.js';
 import { ARTEN, autoArt } from './fahren.js';
 import { menschen } from './menschen.js';
 import { GLSL_LICHT } from './licht.js';
@@ -212,7 +213,10 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
 
   for (const n of RN) S[n].o.userData.regt = false;
   let erst = true;
-  return { D, S, V_, ich, tueren: Ga.tuer, tuerG: G, tuerF: F.tuere, werk: mat, offen, F, neuerSchwarm: (g, m = 1) => new Schwarm(scene, g, mat, m), verz: i => passanten.get(i)?.m?.verz || 0, passant(i, x, y, z, a, weg, v = 0) { const p = passanten.get(i) || (() => { const f = nim(LEUTE, i + 17), q = { f, c: nim(['geh1', 'geh2', 'geh4', 'flott', 'geh3', 'geh5'], i), k: kleid(i + 8000, f) }; passanten.set(i, q); return q; })();
+  /** Teile der Wohnhäuser nachreichen */
+  const wohnen = async (daten, vorlagen, sperre, belegt) => { (await lese(vorlagen.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); const W = JSON.parse(new TextDecoder().decode(daten)); for (const n in W) if (n !== 'fassade') W[n] = W[n].filter(q => !belegt(q, n));
+    wohnhaeuser({ W, S, neu: (n, max, sch, von = n) => { G[n] ??= G[von]; schwarm(n, Math.ceil(max * (mobil ? .6 : 1)), sch); RN.add(n); }, gruppe, lage, zufall, sperre }); erst = true; return W; };
+  return { wohnen, D, S, V_, ich, tueren: Ga.tuer, tuerG: G, tuerF: F.tuere, werk: mat, offen, F, neuerSchwarm: (g, m = 1) => new Schwarm(scene, g, mat, m), verz: i => passanten.get(i)?.m?.verz || 0, passant(i, x, y, z, a, weg, v = 0) { const p = passanten.get(i) || (() => { const f = nim(LEUTE, i + 17), q = { f, c: nim(['geh1', 'geh2', 'geh4', 'flott', 'geh3', 'geh5'], i), k: kleid(i + 8000, f) }; passanten.set(i, q); return q; })();
       // Mit Tempo v: weicht aus und reagiert wie die Leute auf der Strasse
       const near = v && dt_ > 0 && dt_ < .2 && ich.ort && !ich.fahrt && Math.hypot(ich.ort.x - x, ich.ort.z - z) < (p.m ? 30 : 24) && Math.abs(ich.ort.y - y) < 3; if (!near) { if (p.m) { p.m.q *= .97; p.m.w = null; p.m.sx *= .97; p.m.sz *= .97; x += Math.sin(a) * p.m.q + p.m.sx; z += Math.cos(a) * p.m.q + p.m.sz; } mensch(p.f, x, y, z, a, p.c, zyklus(p.f, p.c, 1, Math.abs(weg)), p.k); return; }
       const m = p.m ??= BG.person('geht'), ux = Math.cos(a), uz = -Math.sin(a); if (m.ax !== undefined && m.ax * ux + m.az * uz < -.3) { m.nx = undefined; m.q = -m.q; m.soll = -m.soll; m.qv = -m.qv; m.seite = 0; } m.ax = ux; m.az = uz; m.f = p.f; BG.geher(m, x, z, y, ux, uz, v, dt_, {}); m.kehrt = false; m.y = y; merkeNah(p.f, m.X, y, m.Z); if (Math.hypot(kam.x - x, kam.z - z) < 26) sichtbarN.push([m, p.f, m.X, y, m.Z, p]);
