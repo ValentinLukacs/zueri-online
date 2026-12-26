@@ -490,7 +490,7 @@ const nah = (x, y) => tex(`data/nah/${x}_${y}.webp`);
 const pos = new V3(), camAlt = new V3(1e9, 0, 0), fuesse = new V3(), vorher = new V3(), lauf = new V3(); let fig = null, tuer = null, vorTuer = null, vorFz = null, vorTram = null, anprobe = null, druck = 1;
 function folgen(dt, ziel) {
   lauf.copy(pos).sub(vorher).divideScalar(Math.max(dt, .001)); if (lauf.length() > 12) lauf.set(0, 0, 0); vorher.copy(pos); fuesse.copy(pos); fuesse.y -= 1.7; { const h = tuer?.boden(pos.x, pos.z); if (h != null && fuesse.y < h + .12) fuesse.y = h; } if (!fig) { cam.position.copy(pos); cam.rotation.set(ctl.pitch, ctl.yaw, 0, 'YXZ'); camAlt.copy(pos); return; }
-  fig.ablauf(dt, fuesse, lauf, ctl.vy, ziel); ctl.schritte = fig.s.tritte; fig.s.sichtbar = true; const fov = fig.kamera(dt, cam, pos, ctl.yaw, ctl.pitch); if (Math.abs(fov - cam.fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse; volk.ich.hinten = !fig.s.ego; U.uSicht.value.set(fuesse.x, fuesse.y + 1.05, fuesse.z, fig.s.ego ? 0 : 1);
+  fig.s.schau = undefined; fig.ablauf(dt, fuesse, lauf, ctl.vy, ziel); ctl.schritte = fig.s.tritte; fig.s.sichtbar = true; const fov = fig.kamera(dt, cam, pos, ctl.yaw, ctl.pitch); if (Math.abs(fov - cam.fov) > .05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse; volk.ich.hinten = !fig.s.ego; U.uSicht.value.set(fuesse.x, fuesse.y + 1.05, fuesse.z, fig.s.ego ? 0 : 1);
 }
 const inHaltung = () => ctl.yaw + Math.PI / 2;
 /** Vorschau im Menü: Kamera steht vor der Figur, daneben liegt das Blatt mit der Auswahl */
@@ -503,7 +503,7 @@ function anproben(an) {
 }
 function anprobeBild(dt) {
   const hoch = innerWidth < 760 && innerHeight > innerWidth, h = fig.gross(), n = (anprobe.nah += (anprobe.soll - anprobe.nah) * (1 - Math.exp(-dt * 7))), d = h * (hoch ? 5.3 : 3.05) * (1 - n) + (hoch ? 2.3 : 1.45) * n, ah = 1.25 * (1 - n) + (h - .10) * n, zh = h * .5 * (1 - n) + (h - .15) * n, c = Math.cos(anprobe.a), s = -Math.sin(anprobe.a), fov = 26, th = Math.tan(fov * Math.PI / 360); fuesse.copy(pos); fuesse.y = bodenBei(pos.x, pos.z, pos.y - 1.7) ?? pos.y - 1.7; vorher.copy(pos);
-  fig.ablauf(dt, fuesse, lauf.set(0, 0, 0), 0, anprobe.a + (anprobe.w += (anprobe.dreh - anprobe.w) * (1 - Math.exp(-dt * 9)))); fig.s.sichtbar = true; cam.position.set(pos.x + c * d, fuesse.y + ah, pos.z + s * d); const blatt = Math.min(560, innerWidth) / innerWidth;
+  fig.s.schau = anprobe.a; fig.ablauf(dt, fuesse, lauf.set(0, 0, 0), 0, anprobe.a + (anprobe.w += (anprobe.dreh - anprobe.w) * (1 - Math.exp(-dt * 9)))); fig.s.sichtbar = true; cam.position.set(pos.x + c * d, fuesse.y + ah, pos.z + s * d); const blatt = Math.min(560, innerWidth) / innerWidth;
   cam.rotation.set(-Math.atan((ah - zh) / d) - (hoch ? Math.atan(th * .52) : 0), Math.atan2(c, s) + (hoch ? 0 : Math.atan(blatt * th * cam.aspect)), 0, 'YXZ'); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); } camAlt.copy(cam.position); volk.ich.ort = fuesse;
 }
 const key = {}, ctl = { yaw: 0, pitch: 0, fly: true, vy: 0, v: new V3(), jx: 0, jy: 0, idle: true, bob: 0 };

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 const { min, max, abs, hypot, floor, ceil, sin, cos, atan2, PI } = Math, mix = (a, b, t) => a + (b - a) * t, klemm = (x, a, b) => max(a, min(b, x));
 const zuf = i => { const s = sin(i * 127.1 + 311.7) * 43758.5453; return s - floor(s); };
-const STEHT = ['warten', 'handy', 'warten2', 'trinken', 'warten', 'red1', 'handy'];
+const STEHT = ['warten', 'handy', 'warten2', 'trinken', 'warten3', 'schauen', 'telefon', 'red1', 'handy'];
 
 export function untergrundleben({ scene, ug, volk, fest, mobil }) {
   const { J, W, uv, bei } = ug, LM = .85, MID = 3.45, bahnen = [], steher = [];

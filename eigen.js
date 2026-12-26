@@ -3,6 +3,7 @@
 import { gesichtAn, halsAn } from './leutebild.js';
 import { rucksack } from './rucksack.js';
 const KOPF = 20, FELDER = ['pos', 'no', 'uv', 'teil', 'ix', 'gw', 'zu'], BREIT = { pos: 3, no: 3, uv: 2, teil: 1, ix: 4, gw: 4, zu: 1 };
+const hinten = (Q, i) => Q.pos[i * 3] - Q.kopf[KOPF * 3] < .02; // Haargummi und Spangen liegen hinten am Kopf und gehören zur Frisur, nicht zum Gesicht
 const imKopf = v => v > 2 / 3, zuKopf = (u, v) => [u / .625, (v * 1.5 - 1) / .5]; // Bildlage im Ganzen (Höhe 1.5) auf Kopfbild 0..1
 
 /** roh(i): { pos, no, uv, teil, ix, gw, zu, idx, kopf } der feinsten Stufe einer Person */
@@ -21,10 +22,10 @@ export function mische(roh, k, g, h, { ding = null, sack = false, brille = null 
   const unten = e => e.every(i => hautKopf(H, i) && kp(H, i)[1] > .655);
   const misch = (p, w, s, x, y, von, zu) => { const m = (q, v, t) => { if (!q) return; for (let a = 0; a < 3; a++) { p.pos[a] += (q.p[a] + v[a] - p.pos[a]) * t; p.no[a] += (q.n[a] - p.no[a]) * t; } }; m(von(x, y), zu, w); if (s > 0) m(sk(x, y), [0, 0, 0], s); };
   const vGm = vG.map((v, a) => v + mit[a]), sh = suche(H), voll = (Q, i) => { const [x, y] = kp(Q, i); return gesichtAn(x, y) >= 1; }, frei = (Q, i) => { const [x, y] = kp(Q, i); return gesichtAn(x, y) <= 0; };
-  nimm(H, e => imKopf(H.uv[e[0] * 2 + 1]) && (H.teil[e[0]] === 4 || H.teil[e[0]] === 11 || H.teil[e[0]] === 3 && !unten(e) && !e.every(i => voll(H, i))), p => {
+  nimm(H, e => imKopf(H.uv[e[0] * 2 + 1]) && (H.teil[e[0]] === 4 || H.teil[e[0]] === 11 || H.teil[e[0]] === 0 && hinten(H, e[0]) || H.teil[e[0]] === 3 && !unten(e) && !e.every(i => voll(H, i))), p => {
     for (let a = 0; a < 3; a++) p.pos[a] += vH[a]; if (p.teil[0] === 3) { const [x, y] = zuKopf(p.uv[0], p.uv[1]); misch(p, gesichtAn(x, y), halsAn(x, y), x, y, sg, vGm); } p.uv[1] *= .75; });
   // Das Gesicht selbst mit Augen und Mund kommt unverändert von seiner Vorlage und läuft am Rand in die Kopfform aus
-  nimm(G, e => imKopf(G.uv[e[0] * 2 + 1]) && (G.teil[e[0]] === 5 || G.teil[e[0]] === 0 || G.teil[e[0]] === 3 && !e.some(i => frei(G, i))), p => {
+  nimm(G, e => imKopf(G.uv[e[0] * 2 + 1]) && (G.teil[e[0]] === 5 || G.teil[e[0]] === 0 && !hinten(G, e[0]) || G.teil[e[0]] === 3 && !e.some(i => frei(G, i))), p => {
     for (let a = 0; a < 3; a++) p.pos[a] += vGm[a]; if (p.teil[0] === 3) { const [x, y] = zuKopf(p.uv[0], p.uv[1]); misch(p, 1 - gesichtAn(x, y), halsAn(x, y), x, y, sh, vH); } p.uv[1] *= .75; });
   // 4. Dinge aus einer anderen Vorlage: von Knochen zu Knochen versetzt
   const leihe = (i, wahl, dazu = [0, 0, 0]) => { const Q = roh(i); nimm(Q, e => wahl(Q.teil[e[0]]), p => { let b = p.ix[0], m = 0; for (let j = 0; j < 4; j++) if (p.gw[j] > m) { m = p.gw[j]; b = p.ix[j]; } for (let a = 0; a < 3; a++) p.pos[a] += K.kopf[b * 3 + a] - Q.kopf[b * 3 + a] + dazu[a]; p.uv[1] *= .75; }); };

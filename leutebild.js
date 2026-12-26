@@ -14,7 +14,7 @@ uniform sampler2D kF,kN,gF,gN,hF,hN; uniform vec3 tK,tL,tG,tH,tZ; // Körper, Ge
 vec3 ton(vec4 f,vec4 n,vec3 t,float s){ return f.rgb*mix(vec3(1.),t,clamp(n.a*2.-1.,0.,1.)*s); }
 void main(){ vec2 p=vec2(q.x,q.y*2.); // Breite 1, Höhe 2: Körper, Kopf und Strähnen, darunter der Halsansatz der Kleidung
   if(p.y<1.){ vec2 u=vec2(p.x,p.y/1.5); vec4 f=texture(kF,u),n=texture(kN,u); oF=vec4(ton(f,n,tZ/tL,1.),f.a); oN=n; return; }
-  if(p.y>=1.5){ vec2 u=vec2(p.x,(p.y-.5)/1.5); vec4 f=texture(kF,u),n=texture(kN,u); oF=vec4(ton(f,n,tZ/tK,1.),f.a); oN=n; return; }
+  if(p.y>=1.5){ vec2 u=vec2(p.x,(p.y-.5)/1.5); vec4 f=texture(kF,u),n=texture(kN,u); float ha=smoothstep(.55,.75,f.a); /* aufgemalte Haare im Nacken: gehören zur alten Frisur, werden Haut */ oF=vec4(mix(ton(f,n,tZ/tK,1.),tZ*.92,ha),mix(f.a,.5,ha)); oN=mix(n,vec4(.502,.502,.15,1.),ha); return; }
   vec2 u=vec2(p.x,p.y/1.5); vec4 f=texture(hF,u),n=texture(hN,u); f.rgb=p.x<.625?ton(f,n,tZ/tH,1.):f.rgb;
   if(p.x<.625){ vec2 k=vec2(p.x/.625,(p.y-1.)/.5); bool auge=(k.x<.335&&k.y>.80)||(k.x<.2&&k.y>.62);
     float g=auge?1.:1.-smoothstep(1.,1.32,length(vec2((k.x-.5)/(.135+.03*smoothstep(.29,.40,k.y)),(k.y-.37)/(k.y>.37?.17:.155)))),h=auge?0.:smoothstep(.55,.61,k.y)*step(k.y,.69)*(1.-clamp(f.a*2.-1.,0.,1.));
