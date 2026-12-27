@@ -71,7 +71,7 @@ export function materialien(U, tex, licht) {
         ${stadt && art === 'boden' ? 'float sh=fract(vW.y/.165),sp=fwidth(vW.y/.165);diffuseColor.rgb*=mix(1.,mix(.92,mix(1.05,.55,smoothstep(.70,.74,sh)),1.-smoothstep(.12,.45,sp)),uArt.z);' : ''}
         #ifdef USE_COLOR_ALPHA
         #endif`)
-        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness*texture2D(normalMap,kuv).b;${art === 'boden' ? NASS : art === 'wand' || art === 'turm' ? 'diffuseColor.rgb*=1.-.22*uNass;roughnessFactor*=1.-.2*uNass;' : ''}`)
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness*texture2D(normalMap,kuv).b;${art === 'boden' ? NASS + 'schneeK=mix(1.,.34,step(.9,uArt.x));' : art === 'wand' || art === 'turm' ? 'diffuseColor.rgb*=1.-.22*uNass;roughnessFactor*=1.-.2*uNass;' : ''}`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>')
         .replace('#include <normal_fragment_maps>', /* glsl */`
         { vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vM),s1=dFdy(vM); vec3 S=normalize(normal),q1p=cross(q1,S),q0p=cross(S,q0); vec3 T=q1p*s0.x+q0p*s1.x,B=q1p*s0.y+q0p*s1.y; float dt=max(dot(T,T),dot(B,B)),sc=dt==0.?0.:inversesqrt(dt);

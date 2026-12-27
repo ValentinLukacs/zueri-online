@@ -62,7 +62,9 @@ export const GLSL_HIMMEL = `
   // Abendrot: nach Sonnenuntergang bleibt ein warmes Band am Horizont, am stärksten dort, wo die Sonne unterging
   { float rot=smoothstep(-.17,-.03,so)*(1.-smoothstep(.02,.16,so)),zu=.5+.5*dot(normalize(direction.xz+1e-4),normalize(vSunDirection.xz)); retColor=mix(retColor,mix(vec3(1.05,.30,.10),vec3(.95,.52,.34),smoothstep(.0,.2,hoch)),rot*exp(-hoch*5.5)*(.18+.62*zu*zu)*(1.-uRegen)); }
   retColor=mix(retColor,retColor*vec3(1.06,.90,.96)+vec3(.10,.05,.09)*tag*(1.-smoothstep(.0,.45,hoch)),uMorgen);
-  if(uRegen>.001){ vec2 q=direction.xz/(max(direction.y,0.)+.16)*.55+uTime*.006; float d=fb(q+vec2(fb(q*1.7),fb(q*1.7+4.))*.5); vec3 g=mix(vec3(.30,.34,.40),vec3(.72,.76,.81),smoothstep(.25,.75,d)*.8+.2*(1.-hoch)); g=mix(g,vec3(.52,.57,.63),1.-smoothstep(.0,.22,hoch)); retColor=mix(retColor,g*(.10+.90*tag)*mix(1.,.72,ab),uRegen); }`;
+  if(uNebel>.001){ float o=smoothstep(.02,.75,hoch); vec3 g=mix(vec3(.70,.74,.79),vec3(.80,.72,.68),ab*.5)*(.10+.90*tag); g*=1.+.22*o; g+=vec3(1.,.93,.80)*(pow(zs,24.)*.35+pow(zs,400.)*1.2)*tag; retColor=mix(retColor,g,uNebel*(1.-.12*o)); }
+  if(uRegen>.001){ vec2 q=direction.xz/(max(direction.y,0.)+.16)*.55+uTime*.006; float d=fb(q+vec2(fb(q*1.7),fb(q*1.7+4.))*.5); vec3 g=mix(vec3(.30,.34,.40),vec3(.72,.76,.81),smoothstep(.25,.75,d)*.8+.2*(1.-hoch)); g=mix(g,vec3(.52,.57,.63),1.-smoothstep(.0,.22,hoch)); retColor=mix(retColor,g*(.10+.90*tag)*mix(1.,.72,ab),uRegen); }
+  retColor+=vec3(.62,.68,1.)*uBlitz*(.35+.9*exp(-hoch*3.));`;
 
 // Stimmungen: Abweichungen vom Grundverlauf. Morgen kühl und rosig mit Nebel über der Limmat, blaue Stunde tief und klar, Regen grau und weich.
 export const LAUNE = {
@@ -71,14 +73,14 @@ export const LAUNE = {
   regen: { himmel: [.76, .84, .94], boden: [.52, .53, .55], dunst: [.44, .49, .55], nacht: [.050, .048, .064], nebel: 6.5 },
 };
 /** Sonne, Himmelslicht, Dunst und Belichtung. sa = Sinus der Sonnenhöhe, h = Uhrzeit, r = Regen von 0 bis 1. */
-export function stimmung(sa, h, r, { smooth, sun, hemi, fog, renderer, scene }) {
+export function stimmung(sa, h, r, { nebel = 0, winter = false, smooth, sun, hemi, fog, renderer, scene }) {
   const day = smooth(-.10, .12, sa), night = 1 - smooth(-.02, .10, sa), low = 1 - smooth(.08, .62, sa), S = LICHT.sonne, L = LAUNE, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
   const frueh = h < 12 && h > 3 ? 1 : 0, morgen = frueh * low * (1 - night * .6), blau = smooth(-.20, -.07, sa) * (1 - smooth(-.03, .06, sa)) * (1 - r), tief = low * low;
   if (sa > -.03) sun.color.setRGB(...mix(mix(S.hoch, S.tief, tief * (1.35 - .35 * low)), L.morgen.sonne, morgen * .7)); else sun.color.set(S.mond);
   sun.intensity = (sa > -.03 ? 5.4 * smooth(-.03, .20, sa) + .02 : .42 + .34 * smooth(-.10, -.30, sa)) * (1 - .95 * r);
   hemi.color.setRGB(...mix(mix(mix(mix(LICHT.himmel, [.30, .44, .95], night), L.morgen.himmel, morgen * .5), L.blau.himmel, blau * .8), L.regen.himmel, r * (1 - night * .5)));
   hemi.groundColor.setRGB(...mix(mix(LICHT.boden, [.40, .36, .42], night), L.regen.boden, r * (1 - night))); hemi.intensity = .62 * night + .55 * blau + .15 + 1.85 * day + r * day * .15;
-  const D = LICHT.dunst; let c = mix(mix(mix(D.tag, D.abend, tief * .72), L.morgen.dunst, morgen * .75), D.nacht, night); c = mix(c, L.blau.dunst, blau * .7); c = mix(c, mix(L.regen.dunst, L.regen.nacht, night), r); fog.color.setRGB(...c);
-  fog.density = (.000125 + low * .00005) * (1 + L.morgen.nebel * morgen + L.regen.nebel * r);
+  const D = LICHT.dunst; let c = mix(mix(mix(D.tag, D.abend, tief * .72), L.morgen.dunst, morgen * .75), D.nacht, night); c = mix(c, L.blau.dunst, blau * .7); c = mix(c, mix(L.regen.dunst, L.regen.nacht, night), r); c = mix(c, mix(mix([.70, .74, .79], [.80, .72, .68], tief * .5), [.075, .080, .10], night), nebel); if (winter) c = mix(c, [.80, .86, .95], .35 * day * (1 - nebel)); fog.color.setRGB(...c); sun.intensity *= 1 - .93 * nebel; hemi.intensity *= 1 + .25 * nebel * day; if (winter) { hemi.groundColor.lerp(sun.color.clone().setRGB(.80, .86, .98), .6 * day); }
+  fog.density = (.000125 + low * .00005) * (1 + L.morgen.nebel * morgen + L.regen.nebel * r + (winter ? 1.2 : 0)) + .0062 * nebel;
   renderer.toneMappingExposure = .66 + .24 * low * (1 - night) + .52 * night + .10 * r * day; scene.environmentIntensity = .12 + .24 * day; return { day, night, low, morgen, blau };
 }
