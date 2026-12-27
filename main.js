@@ -1,3 +1,4 @@
+import { fahrdraht } from './fahrdraht.js';
 import { ueberfuehrung, ueberFelder, ueberSicht } from './ueberfuehrung.js'
 import { imBand } from './ueberfuehrung_daten.js'
 import { ladeQuartiere, ladeAussen, quartierBei, ZIEL as KASTEN } from './quartier.js';
@@ -439,16 +440,19 @@ async function build() {
 // ---------- Schienen, Fahrdraht ----------
 function ribbon(list, off, w, lift) {
   const P = [];
-  for (const l of list) for (let i = 0; i + 5 < l.length; i += 3) { const [x, y, z, a, b, c] = l.slice(i, i + 6); if (z > 24 && z < 261 && inPoly(bau.weg_moebel, (x + a) / 2, (z + c) / 2)) continue; const d = Math.hypot(a - x, c - z) || 1, nx = -(c - z) / d, nz = (a - x) / d;
-    for (const s of [-off, off]) { const p = (X, Y, Z, k) => [X + nx * (s + k * w), Y + lift, Z + nz * (s + k * w)]; const A = p(x, y, z, -1), B = p(x, y, z, 1), D = p(a, b, c, -1), E = p(a, b, c, 1); P.push(...A, ...B, ...E, ...A, ...E, ...D); } }
+  for (const l of list) { const n = l.length / 3, N = []; // Normale je Ecke, damit in Kurven keine Fugen bleiben
+    for (let i = 0; i < n; i++) { const r = (a, b) => { const x = l[b * 3] - l[a * 3], z = l[b * 3 + 2] - l[a * 3 + 2], d = Math.hypot(x, z); return d < 1e-4 ? null : [-z / d, x / d]; }, A = i ? r(i - 1, i) : null, B = i + 1 < n ? r(i, i + 1) : null, a = A || B || [1, 0], b = B || a, x = a[0] + b[0], z = a[1] + b[1], q = x * x + z * z; N.push(q < .8 ? b : [2 * x / q, 2 * z / q]); }
+    for (let i = 0; i + 1 < n; i++) { const [x, y, z, a, b, c] = l.slice(i * 3, i * 3 + 6); if (z > 24 && z < 261 && inPoly(bau.weg_moebel, (x + a) / 2, (z + c) / 2)) continue;
+      for (const s of [-off, off]) { const p = (X, Y, Z, k, [nx, nz]) => [X + nx * (s + k * w), Y + lift, Z + nz * (s + k * w)]; const A = p(x, y, z, -1, N[i]), B = p(x, y, z, 1, N[i]), D = p(a, b, c, -1, N[i + 1]), E = p(a, b, c, 1, N[i + 1]); P.push(...A, ...B, ...E, ...A, ...E, ...D); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); const n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); return g;
 }
 let schienenArt = null; const schienen = (tram, bahn) => { const [steel, groove] = schienenArt, O = [], neu = (g, q) => { const o = new THREE.Mesh(g, q); o.receiveShadow = true; O.push(o); }; if (tram.length) { neu(ribbon(tram, .488, .048, .038), groove); neu(ribbon(tram, .5, .027, .046), steel); } if (bahn.length) neu(ribbon(bahn, .72, .05, .16), steel); return O; };
 function rails() {
+  for (const l of C.tram) for (let i = 0; i < l.length; i += 3) { const g = groundAt(l[i], l[i + 2]); if (g != null && Math.abs(l[i + 1] - g) > .35) l[i + 1] = g; } // unter Brücken lag das Gleis auf der alten Dammhöhe
   const steel = new THREE.MeshStandardMaterial({ color: 0xa4a6a6, roughness: .42, metalness: .55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }), groove = new THREE.MeshStandardMaterial({ color: 0x33312f, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 });
   for (const q of [steel, groove]) q.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', 'schneeK=0.;\n#include <lights_physical_fragment>'); }; // Räder und Schneepflug halten die Schienen blank
   schienenArt = [steel, groove]; add(ribbon(C.tram, .488, .048, .038), groove); add(ribbon(C.tram, .5, .027, .046), steel); add(ribbon(C.rail, .72, .05, .16), steel);
-  const P = []; for (const l of C.tram) for (let i = 0; i + 5 < l.length; i += 3) P.push(l[i], l[i + 1] + 5.7, l[i + 2], l[i + 3], l[i + 4] + 5.7, l[i + 5]);
+  const P = fahrdraht(C.tram, C.stuetze);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); scene.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x15171a, transparent: true, opacity: .75 })));
 }
 // Leuchten, Bänke, Ampeln: je Art ein Aufruf. Gezeigt wird, was nah genug ist, um es zu erkennen, und nicht hinter Häusern steht
