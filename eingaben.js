@@ -14,7 +14,7 @@ export function eingaben({ menue, ctl, karte, drohne }) {
   // Im Menü: Steuerkreuz oder Stick wählt, A bestätigt, B geht zurück
   let warte = 0; setInterval(() => { if (!ctl.menu || document.hidden) return; const p = pad(); if (!p) return; const y = p.buttons[12]?.pressed ? -1 : p.buttons[13]?.pressed ? 1 : Math.abs(p.axes[1]) > .6 ? Math.sign(p.axes[1]) : 0, x = p.buttons[14]?.pressed ? -1 : p.buttons[15]?.pressed ? 1 : Math.abs(p.axes[0]) > .6 ? Math.sign(p.axes[0]) : 0, e = document.activeElement;
     if (warte > 0) warte--; if (!x && !y) warte = 0; else if (!warte) { warte = 5; if (x && e?.matches?.('input[type=range]')) { x > 0 ? e.stepUp() : e.stepDown(); e.dispatchEvent(new Event('input')); } else taste(y > 0 || (!y && x > 0) ? 'ArrowDown' : 'ArrowUp'); }
-    const a = neu(p, 0), b = neu(p, 1) || neu(p, 9); vor = p.buttons.map(q => q.pressed); if (a && e?.click) e.click(); else if (b) taste('Escape'); }, 45);
+    if (document.body.classList.contains('figur') && Math.abs(p.axes[2]) > .3) taste(p.axes[2] < 0 ? 'ArrowLeft' : 'ArrowRight'); const a = neu(p, 0), b = neu(p, 1) || neu(p, 9); vor = p.buttons.map(q => q.pressed); if (a && e?.click) e.click(); else if (b) taste('Escape'); }, 45);
   const k = $('hops'); k.onpointerdown = e => { h.hops = true; ctl.idle = false; k.setPointerCapture(e.pointerId); }; k.onpointerup = k.onpointercancel = () => h.hops = false;
   const hu = $('hupe'); hu.onpointerdown = e => { h.hupe = true; hu.setPointerCapture(e.pointerId); }; hu.onpointerup = hu.onpointercancel = () => h.hupe = false;
   return h;

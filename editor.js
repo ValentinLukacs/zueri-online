@@ -18,6 +18,6 @@ export function figurEditor(e, s, knopf) {
   REITER.forEach(([n], i) => { const b = knopf(n, () => zeig(i)); b.setAttribute('role', 'tab'); leiste.append(b); });
   // Frau oder Mann steht über allem; beim Wechseln kommt das zuletzt gestaltete Aussehen zurück
   wer.setAttribute('role', 'group'); wer.setAttribute('aria-label', 'Frau oder Mann'); const sexe = [['Frau', 0], ['Mann', 1]].map(([t, n]) => { const b = knopf(t, () => { g.geschlecht(n); druck(sexe, b); zeig(offen); }); b.setAttribute('aria-pressed', g.sex === n); wer.append(b); return b; });
-  const w = el('div', 'reihe'); w.append(knopf('Zufall', () => { const r = n => Math.floor(Math.random() * n), nim = l => l[r(l.length)], l = g.von(g.sex); g.setze({ k: nim(l).i, g: nim(l.filter(p => !NICHT.g.includes(p.f.name))).i, h: nim(l).i, haut: 0, haar: r(3) ? 0 : 1 + r(g.FARBE.haar.length), ober: r(2) ? 0 : 1 + r(g.FARBE.ober.length), hose: r(2) ? 0 : 1 + r(g.FARBE.hose.length), ding: r(3) ? 0 : 1 + r(4), tasche: r(g.FARBE.tasche.length), brille: r(4) ? 0 : 1 }); zeig(offen); }), knopf('Drehen', () => s.drehen(.785)));
-  e.append(wer, leiste, feld, w); zeig(0);
+  wer.append(knopf('Zufall', () => { const r = n => Math.floor(Math.random() * n), nim = l => l[r(l.length)], l = g.von(g.sex); g.setze({ k: nim(l).i, g: nim(l.filter(p => !NICHT.g.includes(p.f.name))).i, h: nim(l).i, haut: 0, haar: r(3) ? 0 : 1 + r(g.FARBE.haar.length), ober: r(2) ? 0 : 1 + r(g.FARBE.ober.length), hose: r(2) ? 0 : 1 + r(g.FARBE.hose.length), ding: r(3) ? 0 : 1 + r(4), tasche: r(g.FARBE.tasche.length), brille: r(4) ? 0 : 1 }); zeig(offen); }, 'zufall'));
+  e.append(wer, leiste, feld); zeig(0);
 }
