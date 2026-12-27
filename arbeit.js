@@ -61,7 +61,7 @@ export const FUND = { dank: [['Mis Portemonnaie! Und s Gäld isch na dine. Ich g
 export const FENSTER = 420;
 export const offen = (i, zeit, anteil, salz) => zufall(i * 3.7 + Math.floor(zeit / FENSTER + zufall(i + salz)) * 17.3 + salz) < anteil;
 /** Ziel in passender Entfernung. adr: Liste, ort: Funktion Eintrag → [x, z] */
-export function zielWahl(adr, ort, von, min, max, keim) { let b = null, g = 1e9; const soll = min + (max - min) * zufall(keim); for (let n = 0; n < 60; n++) { const r = adr[Math.floor(zufall(keim + n * 1.31) * adr.length)], o = ort(r); if (!o) continue; const e = Math.hypot(o[0] - von.x, o[1] - von.z), f = Math.abs(e - soll) + (e < min || e > max ? 400 : 0); if (f < g) { g = f; b = r; } } return b; }
+export function zielWahl(adr, ort, von, min, max, keim) { let b = null, g = 1e9; const soll = min + (max - min) * zufall(keim); for (let n = 0; n < 150; n++) { const r = adr[Math.floor(zufall(keim + n * 1.31) * adr.length)], o = ort(r); if (!o) continue; const e = Math.hypot(o[0] - von.x, o[1] - von.z), f = Math.abs(e - soll) + (e < min || e > max ? 400 : 0); if (f < g) { g = f; b = r; } } return b; }
 
 // ---------- Was man geleistet hat
 export const LEER = { kurier: 0, taxi: 0, putzen: 0, fund: 0, wege: 0, verdient: 0, best: 0 };

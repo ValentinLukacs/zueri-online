@@ -3,7 +3,7 @@
 // (gerechnet mit pipeline/fahrplan.mjs, nach Änderungen an HALTE oder den Linien neu laufen lassen).
 export const HALTE = [['Bahnhofplatz', -138, -541], ['Bahnhofquai', 2, -536], ['Rennweg', -193, -136], ['Paradeplatz', -198, 319], ['Bürkliplatz', -28, 614], ['Bellevue', 242, 534], ['Helmhaus', 122, 314], ['Rathaus', 72, 107], ['Rudolf-Brun-Brücke', 68, -168], ['Central', 120, -436], ['Kunsthaus', 542, 304], ['Neumarkt', 452, 4], ['Opernhaus', 372, 764], ['Haldenegg', 242, -656]];
 /** Halte der Linie 7 südlich der Innenstadt, das Tram hält auf dem Hin- und auf dem Rückweg */
-export const SUED = [['Museum Rietberg', -745, 1420], ['Brunaustrasse', -708, 1817], ['Billoweg', -719, 2336], ['Renggerstrasse', -634, 3113], ['Morgental', -846, 3190], ['Butzenstrasse', -848, 3547], ['Wollishofen', -842, 3880]];
+export const SUED = [['Museum Rietberg', -763, 1308], ['Brunaustrasse', -708, 1826], ['Billoweg', -720, 2317], ['Bahnhof Wollishofen', -642, 2828], ['Renggerstrasse', -618, 3087], ['Morgental', -826, 3247], ['Butzenstrasse', -830, 3510], ['Wollishoferplatz', -818, 3780]];
 export const V = 9.5, A = 1.05, STEHT = 11, LANG = 42.8, TEILE = 7, TAKT = 540;
 export const ABFAHRT = [529,90,248,251,52,251,69,274,284,364,106,336,448,333];
 /** Abfahrten samt der Trams, die auf der langen Linie 7 gleichzeitig unterwegs sind: Weg 14 und 15 sind dieselbe Strecke wie 2, je einen Takt später */

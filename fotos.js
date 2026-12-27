@@ -1,9 +1,10 @@
-// Kamera im Handy: Sucher, Auslöser, Album auf dem Gerät und die neun Ansichtskarten-Motive. Die Bilder verlassen das Gerät nur, wenn man sie selbst teilt.
+// Kamera im Handy: Sucher, Auslöser, Album auf dem Gerät und die Ansichtskarten-Motive. Die Bilder verlassen das Gerät nur, wenn man sie selbst teilt.
 const $ = id => document.getElementById(id), HOECHSTENS = 60;
 /** Name, Mitte und Spitze (x, y, z), Breite in Metern, kürzeste und weiteste sinnvolle Entfernung. Höhen aus dem Oberflächenmodell */
 export const MOTIVE = [
   ['gross', 'Grossmünster', 147, 62, 236, 26, 40, 620], ['frau', 'Fraumünster', -35, 80, 288, 14, 40, 620], ['peter', 'St. Peter', -70, 62, 141, 14, 30, 600], ['prediger', 'Predigerkirche', 237, 85, -174, 10, 30, 620], ['eth', 'ETH mit Kuppel', 456, 88, -457, 60, 45, 800],
-  ['landes', 'Landesmuseum', -118, 54, -738, 60, 45, 520], ['hb', 'Hauptbahnhof', -150, 26, -606, 60, 35, 300], ['oper', 'Opernhaus', 382, 38, 832, 50, 40, 380], ['urania', 'Sternwarte Urania', -195, 56, -212, 12, 35, 420]
+  ['landes', 'Landesmuseum', -118, 54, -738, 60, 45, 520], ['hb', 'Hauptbahnhof', -150, 26, -606, 60, 35, 300], ['oper', 'Opernhaus', 382, 38, 832, 50, 40, 380], ['urania', 'Sternwarte Urania', -195, 56, -212, 12, 35, 420],
+  ['egg', 'Kirche auf der Egg', -660, 87, 3409, 16, 30, 620], ['fabrik', 'Rote Fabrik', -380, 42, 3204, 40, 25, 320], ['hafen', 'Hafen Wollishofen', -120, 16, 3610, 60, 25, 260], ['engekirche', 'Kirche Enge', -922, 93, 1098, 24, 45, 620]
 ];
 
 /** Album in IndexedDB; ist es gesperrt (privates Fenster), bleiben die Bilder bis zum Schliessen im Speicher */

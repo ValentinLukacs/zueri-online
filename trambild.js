@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { TEILE } from './tram.js';
 import { TRAMTYP } from './verkehr_mass.js';
 // Linie, Ziel und Bauart je Gleisweg. Die Zuordnung folgt den Halten im Ausschnitt, Farben nach dem Liniennetz
-export const LINIEN = [[9, 'Hirzenbach', 'flex'], [9, 'Heuried', 'cobra'], [7, 'Wollishofen', 'cobra'], [15, 'Klusplatz', 'flex'], [10, 'Flughafen', 'cobra'], [4, 'Tiefenbrunnen', 'flex'], [5, 'Laubegg', 'cobra'], [7, 'Wollishofen', 'flex'], [2, 'Tiefenbrunnen', 'cobra'], [17, 'Albisgüetli', 'flex'], [15, 'Bucheggplatz', 'cobra'], [13, 'Albisgüetli', 'flex'], [13, 'Frankental', 'flex'], [2, 'Schlieren', 'cobra'], [7, 'Wollishofen', 'cobra'], [7, 'Wollishofen', 'cobra'], [7, 'Stettbach', 'cobra']];
+export const LINIEN = [[9, 'Hirzenbach', 'flex'], [9, 'Heuried', 'cobra'], [7, 'Wollishoferplatz', 'cobra'], [15, 'Klusplatz', 'flex'], [10, 'Flughafen', 'cobra'], [4, 'Tiefenbrunnen', 'flex'], [5, 'Laubegg', 'cobra'], [7, 'Wollishofen', 'flex'], [2, 'Tiefenbrunnen', 'cobra'], [17, 'Albisgüetli', 'flex'], [15, 'Bucheggplatz', 'cobra'], [13, 'Albisgüetli', 'flex'], [13, 'Frankental', 'flex'], [2, 'Schlieren', 'cobra'], [7, 'Wollishofen', 'cobra'], [7, 'Wollishofen', 'cobra'], [7, 'Stettbach', 'cobra']];
 /** Zeile der Anzeige: Nach der Schleife in Wollishofen steht das andere Ziel darauf */
 const zeile = (i, r) => r.L > 5000 && r.jetzt?.s > r.kehr ? LINIEN.length - 1 : i;
 const FARBE = { 2: '#ee1d23', 4: '#48479d', 5: '#956438', 7: '#231f20', 9: '#48479d', 10: '#ee3897', 13: '#ffd503', 15: '#ee1d23', 17: '#8e224d' };
