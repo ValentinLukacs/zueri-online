@@ -114,7 +114,7 @@ export function streife(w) {
   let verbotT = 0, unfallT = 0, raser = null, letzteV = 0;
   const kmh = q => Math.round(Math.abs(q.v) * 3.6);
   function melde(art, rappen, stufe) { const n = F.verstoss(art, rappen, stufe); if (n) { const c = schicke(); if (!c) { F.ende(); F.schon = 0; return; } sage(stufe > 1 ? '<b>Streife</b>: Stehen bleiben!' : `<b>${P.NAME[art]}</b>. Hinter dir will jemand mit dir reden. Anhalten kostet weniger.`, 7); } return n; }
-  function pruefe(q, dt) { const v = kmh(q), p = { x: q.x, y: q.y, z: q.z };
+  function pruefe(q, dt) { if (volk.ich.rundi) { schild.hidden = true; return; } const v = kmh(q), p = { x: q.x, y: q.y, z: q.z };
     for (const b of stehen) if (ueber({ x: b.sx, z: b.sz, dx: b.dx, dz: b.dz }, q, 5.5, dt)) { if (b.art === 'tempo') { const s = P.tempoBusse(v, b.limit); if (s) { blitz(b, s.rappen, `${v} statt ${b.limit} km/h`); if (s.ueber > P.RASER) raser = { t: 4, v }; } } else if (RG.V.farbe(b.n, b.ph ??= phaseVon(RG.V.anlage[b.n], Math.atan2(-b.dz, b.dx))) === 2) blitz(b, P.ROT, 'Bei Rot über die Linie'); }
     if (F.phase !== 'kontrolle') for (const l of rote) if (ueber(l, q, 2.3, dt) && RG.V.farbe(l.n, l.ph) === 2 && zeuge(p)) melde('rot', P.ROT);
     if ((takt -= dt) < 0) { takt = .4; const L = limit(q.x, q.z, q.dx, q.dz); zeigLimit(L, v); if (L && v > L + 12) { const s = P.tempoBusse(v, L); if (s && zeuge(p)) melde('tempo', s.rappen); }

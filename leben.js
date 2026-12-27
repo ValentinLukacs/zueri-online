@@ -231,7 +231,7 @@ export async function leben({ frei = null, dazu = {}, wege2 = [], trottoir = [],
       else mensch(p[0], x, p[2], z, p[4], p[5], t + p[6], p[7], p[8]); }
     ich.platz?.zeichne?.(cam, t, dt);
     if (spiel && trocken) S.gitarre.setze(lage(spiel[0], spiel[1], spiel[2], spiel[3]));
-    ich.fz?.zeichne(cam, dt); ich.tram?.zeichne(cam, t); ich.zeichne?.(cam, (x, y, z, a) => S.schirm.setze(lage(x, y, z, a, 1, 1, 1, .10, 0), F.schirm[1])); ich.auftrag?.zeichne(cam); ich.raum?.zeichne(cam); ich.polizei?.zeichne(cam); V_.zeit.value = t; V_.fertig(); }
+    ich.fz?.zeichne(cam, dt); ich.tram?.zeichne(cam, t); ich.zeichne?.(cam, (x, y, z, a) => S.schirm.setze(lage(x, y, z, a, 1, 1, 1, .10, 0), F.schirm[1])); ich.auftrag?.zeichne(cam); ich.raum?.zeichne(cam); ich.polizei?.zeichne(cam); ich.rennen?.zeichne(cam); V_.zeit.value = t; V_.fertig(); }
   /** Wer in Reichweite vor einem steht. blick: Richtung der Kamera */
   ich.ansprechbar = b => { if (!ich.ort || ich.fahrt || ich.unten) return null; let r = null, w = 1.1; for (const q of sichtbar_) { const dx = q[2] - ich.ort.x, dz = q[4] - ich.ort.z, d = Math.hypot(dx, dz); if (d > 2.4 || Math.abs(q[3] - ich.ort.y) > 1 || q[5].weg !== undefined && q[5].weg !== null && Array.isArray(q[5])) continue; const c = (dx * b.x + dz * b.z) / (d || 1); if (c < .35 || q[0].takt > 5.5 && q[0].art_ === 1) continue; const s = d / 2.4 + (1 - c); if (s < w) { w = s; r = q; } } return r; };
   ich.gruess = q => { const [m, f, , , , o] = q, c = Array.isArray(o) ? o[5] : o.c; m.art_ = 1; BG.gruesse(m, { kind: FG[f].alter < .4, telefon: /telefon/.test(c), eilig: /eilig|renn/.test(c), regen: U.uRegen.value > .3, stunde: ich.stunde }); };
