@@ -11,7 +11,7 @@ const ZEICHEN = { // eigene Zeichnungen, 24 × 24
   Drohne: 'M9.500 10h5v4h-5v-4Zm0 .5L6 7.500m8.500 3L18 7.500m-8.500 6L6 16.500m8.500-3 3.500 3M3 7.500h6m6 0h6m-18 9h6m6 0h6', Figur: 'M12 11.500a3.700 3.700 0 1 0 0-7.400 3.700 3.700 0 0 0 0 7.400ZM4.800 20.500c.6-4 3.400-6.200 7.200-6.200s6.600 2.200 7.200 6.200' };
 const weite = d => d > 950 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(5, Math.round(d / 5) * 5) + ' m';
 /** Wer schreibt: Name, Figur für das Bild (Spalte in data/leute/vorschau.webp) */
-export const KONTAKTE = { nadja: ['Nadja', 'nora'], lea: ['Lea, Ansichtskarten', 'lea'], rosmarie: ['Rosmarie', 'hanna'], ruedi: ['Ruedi', 'beat'], mira: ['Mira', 'mira'], momo: ['Momo, Rote Fabrik', 'gabriel'], koebi: ['Köbi', 'fredy'], buenzli: ['Frau Bünzli', 'hanna'], stadt: ['Stadt Zürich', null], radio: ['Limmat FM', null], panne: ['Pannehilf', 'beat'], meteo: ['Meteo Üetliberg', null] };
+export const KONTAKTE = { vreni: ['Vreni Zeller', 'sofie'], keller: ['Frau Keller', 'selin'], nadja: ['Nadja', 'nora'], lea: ['Lea, Ansichtskarten', 'lea'], rosmarie: ['Rosmarie', 'hanna'], ruedi: ['Ruedi', 'beat'], mira: ['Mira', 'mira'], momo: ['Momo, Rote Fabrik', 'gabriel'], koebi: ['Köbi', 'fredy'], buenzli: ['Frau Bünzli', 'hanna'], stadt: ['Stadt Zürich', null], radio: ['Limmat FM', null], panne: ['Pannehilf', 'beat'], meteo: ['Meteo Üetliberg', null] };
 const WETTERWORT = { klar: 'Klar', nebel: 'Nebel', regen: 'Regen', schnee: 'Schneefall', gewitter: 'Gewitter' };
 
 /** w: siehe handyLaden in main.js */

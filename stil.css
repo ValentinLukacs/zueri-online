@@ -242,3 +242,5 @@ button:hover{background:#1d3550}button:focus-visible,input:focus-visible,a:focus
 /* Meteo im Handy */
 #handy .meteojetzt{display:flex;align-items:center;gap:18px}#handy .meteojetzt b{display:block;font-size:46px;line-height:1}#handy .meteojetzt span{font-size:18px}#handy .wz{flex:none;width:30px;height:30px;display:grid}#handy .wz svg{width:100%;fill:none;stroke:#dbe4ee;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}#handy .wz.sonne svg{stroke:var(--licht)}#handy .meteojetzt .wz{width:68px;height:68px}
 #handy .stunden{list-style:none;margin:0 0 10px;padding:0}#handy .stunden li{display:grid;grid-template-columns:54px 30px 1fr auto;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid #ffffff1f;font-size:17px}#handy .jahr button{flex:1}
+/* Blick auf ein Zifferblatt: nur Gespräch, Auftrag und Knopf bleiben */
+.schaut :is(#map,#hilfe,#stick,#hops,#hupe,#geste,#handyauf,#wo,#viertel,#radio){visibility:hidden}
