@@ -50,7 +50,7 @@ vec3 auslage(float k,vec2 p,vec2 d,vec2 gx,vec2 gy,out float tief){
   return da?textureGrad(tAusl,t,gx*sk,gy*sk).rgb:textureLod(tAusl,vec2((za.x+mix(.5,u.x,.85))/5.,1.-(za.y+1.-mix(.5,u.y,.85))/6.),5.).rgb*.8; // verdeckt: weich und dunkler
 }
 void facade(){
-  float W=vR0.x,eave=vR0.y,st=mod(vR0.z,16.),shop=floor(vR0.z/16.),seed=vR0.w; float lk=max(shop-2.,0.),lf=floor(lk/900.+1e-4),lab=mod(lk,900.),la=mod(lab,30.),lb=floor(lab/30.+1e-3); float gs=max(0.,st-7.); if(gs>.5)st=2.; // gs: Geschäftshaus, 1 Neurenaissance, 2 Warenhaus mit Pfeilern, 3 Muschelkalk
+  float W=vR0.x,eave=vR0.y,st=mod(vR0.z,16.),shop=floor(vR0.z/16.),seed=vR0.w; float lk=max(shop-2.,0.),lf=floor(lk/900.+1e-4),lab=mod(lk,900.),la=mod(lab,30.),lb=floor(lab/30.+1e-3); float gs=max(0.,st-7.); if(gs>.5)st=2.; float zg=step(3.5,gs),ohne=step(4.5,gs); if(zg>.5){gs=0.;st=3.;} // gs: Geschäftshaus, 1 Neurenaissance, 2 Warenhaus mit Pfeilern, 3 Muschelkalk
   vec3 base=unp(vR1.x)*.86; float hs=h21(vec2(floor(vR1.x/4096.),mod(vR1.x,4096.))); /* hs: fester Zufallswert je Haus */ float u=vF.x,v=vF.y;
   float px=max(fwidth(u),fwidth(v))+1e-4;
   float dirt=vn(vec2(u*.35+seed*91.,v*.12))*.5+vn(vec2(u*2.3,v*.7+seed*37.))*.3+vn(vF*9.)*.2*(1.-smoothstep(.02,.12,px));
@@ -85,7 +85,7 @@ void facade(){
     if(door){hh=min(2.35,gf-.5)*.5;wc.y=hh+.05;hw=.55;}
     bool tower=st>4.5&&st<5.5&&W<10.5&&eave>17.;
     if(tower){hh=1.9;wc.y=eave-3.4;hw=min(.8,cw*.28);}
-    float ex=(st>4.5&&st<5.5&&eave<8.)?0.:1.; if(hh<.2||hw<.2)ex=0.;
+    float ex=(st>4.5&&st<5.5&&eave<8.)?0.:1.; if(hh<.2||hw<.2||ohne>.5)ex=0.;
     float d=bx(q,wc,vec2(hw,hh));
     bool arch=(st>4.5&&st<5.5)||st>6.5||(gs<1.5&&st<2.5&&st>1.5&&fl<.5&&seed>.55&&!sf);
     if(arch){float ay=wc.y+hh-hw;if(q.y>ay)d=max(d,length(q-vec2(0.,ay))-hw);}
@@ -105,6 +105,9 @@ void facade(){
       if(fl<.5&&!sf){float j=abs(fract(v/.46)-.5)*.46;pat*=1.-.28*(1.-smoothstep(.012,.02+px,.23-j)); fN.y+=sign(fract(v/.46)-.5)*.95*(1.-smoothstep(.010,.034,.23-j))*nah;}
     }
     if(st>2.5&&st<4.5&&seed>.35){float j=min(fy,FH-fy);pat*=1.-.22*(1.-smoothstep(.01,.03+px,j));}
+    if(zg>.5){ float eg=1.-smoothstep(gf-.02,gf+.02,v),ro=floor(v/.077),br=h21(vec2(floor(u/.26+.5*mod(ro,2.))+hs*50.,ro)),jh=abs(fract(v/.077)-.5)*.077,jv=abs(fract(u/.26+.5*mod(ro,2.))-.5)*.26,fu=min(.0385-jh,.13-jv),nz=1.-smoothstep(.012,.05,px); /* Backstein: rot, das Erdgeschoss hell gestrichen, dazwischen ein Band */
+      vec3 zi_=mix(c*(.80+.40*br)*mix(vec3(1.),vec3(1.10,1.02,.92),step(.85,br)),vec3(.50,.49,.45)*(.86+.14*br)*(.80+.25*dirt),eg); pat=mix(mix(c,vec3(.47,.46,.42)*(.8+.25*dirt),eg),zi_,nz); pat=mix(pat,mix(vec3(.30,.27,.23),pat*.72,eg),(1.-smoothstep(.004,.004+px+.003,fu))*nz*.8); if(nah>0.)fN.y+=sign(fract(v/.077)-.5)*.5*(1.-smoothstep(.004,.012,.0385-jh))*nah;
+      float li=abs(mod(u,3.6)-1.8); if(v>gf&&li>1.62)pat*=1.10; pat=mix(pat,vec3(.44,.42,.37)*(.85+.2*dirt),1.-smoothstep(.16,.16+px,abs(v-gf))); if(eave-v<.55)pat=mix(pat,vec3(.36,.11,.07)*(.8+.3*step(.5,fract(u/.32))),nz*.8); fr=vec3(.23,.035,.03); }
     if(ex>.5){
       float sw=gs>1.5?(gs>2.5?.11:.03):st<1.5?.13:st<2.5?.2:st>4.5?.22:.05;
       pat=mix(pat,sur,(1.-smoothstep(sw,sw+px,d))*(sf?0.:1.));

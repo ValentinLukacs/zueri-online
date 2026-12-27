@@ -18,7 +18,7 @@ export function netz(B, { name, x, y, v: vn, t: tn, l: L }) {
     for (let i = 0, a = q.i, hw = 0; i < m; i++) { const v = hw - (B[a + i] | B[a + m + i] << 8 | B[a + 2 * m + i] << 16); I[to + i] = v + vo; if (v === hw) hw++; }
     vo += n; to += m;
   }
-  if (x === 0 || x === 5 || y === 0 || y === 7) I = randweg(P, I, x * 256 + 128 - W / 2, H / 2 - y * 256 - 128);
+  if (y >= 0 && (x === 0 || x === 5 || y === 0 || y === 7)) I = randweg(P, I, x * 256 + 128 - W / 2, H / 2 - y * 256 - 128);
   return { name, x, y, P, N, I, lo, hi };
 }
 function randweg(P, I, ox, oz) { // senkrechte Flächen genau am Kartenrand weglassen, sonst steht eine Mauer quer im See

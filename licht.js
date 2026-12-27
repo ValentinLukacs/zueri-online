@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { packe, entpacke } from './vorrat.js';
 const W = 1536, H = 2048;
 // r Laternen, g Schaufenster (beide als Wurzel gespeichert), b Bodenhöhe der Lichtquelle in Metern mal 4
-export const GLSL_LICHT = `uniform sampler2D tLicht;
-vec3 lichtBei(vec3 p,vec3 n,float hoehe){ vec3 k=texture2D(tLicht,vec2((p.x+n.x*1.1+768.)/${W}.,(1024.-p.z-n.z*1.1)/${H}.)).rgb; float y=p.y-k.b*63.75; vec2 e=k.rg*k.rg*2.2; float v=mix(1.,smoothstep(9.,3.2,y),hoehe),w=mix(1.,smoothstep(4.6,1.2,y),hoehe); return vec3(1.,.60,.27)*e.x*v+vec3(1.,.74,.46)*e.y*w; }
+export const GLSL_LICHT = `uniform sampler2D tLicht;uniform vec4 uLM;
+vec3 lichtBei(vec3 p,vec3 n,float hoehe){ vec3 k=texture2D(tLicht,(vec2(p.x+n.x*1.1,-p.z-n.z*1.1)+uLM.xy)*uLM.zw).rgb; float y=p.y-k.b*63.75; vec2 e=k.rg*k.rg*2.2; float v=mix(1.,smoothstep(9.,3.2,y),hoehe),w=mix(1.,smoothstep(4.6,1.2,y),hoehe); return vec3(1.,.60,.27)*e.x*v+vec3(1.,.74,.46)*e.y*w; }
 `;
 /** lampen: [x, y des Lichts, z, Stärke], fenster: [x, y, z, Blickrichtung, Breite] */
 export function lichtkarte({ fertig, lampen, fenster, block, groundAt }) {

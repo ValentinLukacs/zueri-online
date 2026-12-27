@@ -36,7 +36,7 @@ const EINFACH = { patina: { roughness: .72, metalness: .12 }, gold: { color: 0xd
 
 /** Hängt das Nachtlicht der Stadt an einen Werkstoff ohne eigenen Umbau. */
 export function beleuchtet(s, U) {
-  s.uniforms.tLicht = U.tLicht; s.uniforms.uNight = U.uNight;
+  s.uniforms.tLicht = U.tLicht; s.uniforms.uLM = U.uLM; s.uniforms.uNight = U.uNight;
   s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWl,vNl;').replace('#include <project_vertex>', `#include <project_vertex>
     { vec4 w=vec4(transformed,1.); vec3 n=objectNormal;
     #ifdef USE_INSTANCING

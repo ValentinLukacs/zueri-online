@@ -15,7 +15,7 @@ export class Topf { constructor() { this.a = [[], [], [], [], [], []]; this.n = 
 
 export function werkstoff(U, GL_N) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNight: U.uNight, uNass: U.uNass, tLicht: U.tLicht });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNight: U.uNight, uNass: U.uNass, tLicht: U.tLicht, uLM: U.uLM });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNo;attribute vec2 muster;attribute vec3 licht;attribute float art;varying vec2 vMu;varying vec3 vLi,vWo;varying float vAr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvNo=normal;vMu=muster;vLi=licht;vWo=position;vAr=art;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNo;varying vec2 vMu;varying vec3 vLi,vWo;varying float vAr;uniform float uNight,uNass;vec3 extra;' + GLSL_LICHT + GL_N + '\nfloat fuge(float x,float b,float px){float d=abs(fract(x+.5)-.5);return (1.-smoothstep(b*.5,b*.5+px,d))*min(1.,b/max(px,1e-4)*1.4);}')
       .replace('#include <map_fragment>', `vec2 px=fwidth(vMu);float nah=1.-smoothstep(.01,.10,max(px.x,px.y)),rau=.9;extra=vec3(0.);

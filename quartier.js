@@ -1,9 +1,11 @@
 // Kreise und Quartiere: welcher Ort gehört wohin, wie belebt ist er zu welcher Stunde, wer ist unterwegs. Dazu der Quartierpass.
 // Nur Regeln, ohne Bild und ohne Zeitgeber. Dieselbe Datei kann später auf dem Server laufen. Daten: kreise/bau.py
-let R = null, D = null;
+let R = null, D = null, A = null; // A: Raster der Aussenquartiere, 8 m
 export function ladeQuartiere(d) { D = d; R = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { R.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } return d; }
 /** Amtliche Nummer des Quartiers, 0 auf dem See. Die Zehnerstelle ist der Kreis */
-export const quartierBei = (x, z) => !R ? 0 : R[Math.max(0, Math.min(D.h - 1, Math.floor((z + 1024) / 4))) * D.b + Math.max(0, Math.min(D.b - 1, Math.floor((x + 768) / 4)))];
+/** Quartiere südlich der Innenstadt (gebiet/quartier.py): eigenes Raster, Grenzen und Namen kommen zu den bisherigen */
+export function ladeAussen(d) { A = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { A.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } D.linien.push(...d.linien); for (const q in d.name) D.name[q] ??= d.name[q]; for (const q in d.mitte) D.mitte[q] ??= d.mitte[q]; }
+export const quartierBei = (x, z) => !R ? 0 : A && z >= 1024 ? A[Math.min(479, Math.floor((z - 1024) / 8)) * 256 + Math.max(0, Math.min(255, Math.floor((x + 1792) / 8)))] : R[Math.max(0, Math.min(D.h - 1, Math.floor((z + 1024) / 4))) * D.b + Math.max(0, Math.min(D.b - 1, Math.floor((x + 768) / 4)))];
 export const kreisVon = q => Math.floor(q / 10), nameVon = q => D?.name[q] || 'Zürichsee';
 
 // Belebung über den Tag, Stützpunkte [Stunde, Anteil]. Von Hand gesetzt. Der Nachtanteil folgt der Zahl der bewilligten Nachtcafés je Quartier (Stadt Zürich, 2025)
@@ -20,6 +22,9 @@ export const ART = {
   12: { tag: 'hoch', wer: { eil: .06, lauf: .04, handy: .20, wagen: .01, kind: .01, paar: .26 }, stimme: .9, nacht: .3, mehr: 1, jung: 1 },
   13: { tag: 'altstadt', wer: { eil: .07, lauf: .01, handy: .10, wagen: .04, kind: .06, paar: .26 }, stimme: 1, nacht: .5, mehr: 1 },
   14: { tag: 'city', wer: { eil: .27, lauf: .01, handy: .14, wagen: .02, kind: .03, paar: .16 }, stimme: 1, nacht: .6, mehr: 1 },
+  21: { tag: 'wohnen', wer: { eil: .05, lauf: .09, handy: .09, wagen: .10, kind: .12, paar: .22 }, stimme: .9, nacht: .2, mehr: 2 },
+  23: { tag: 'wohnen', wer: { eil: .08, lauf: .08, handy: .08, wagen: .10, kind: .12, paar: .18 }, stimme: .8, nacht: 0, mehr: 2 },
+  31: { tag: 'wohnen', wer: { eil: .10, lauf: .05, handy: .12, wagen: .06, kind: .08, paar: .20 }, stimme: .9, nacht: .3, mehr: 1 },
   24: { tag: 'see', wer: { eil: .16, lauf: .11, handy: .08, wagen: .06, kind: .08, paar: .20 }, stimme: .8, nacht: .3, mehr: 1 },
   42: { tag: 'ausgang', wer: { eil: .03, lauf: .01, handy: .16, wagen: .03, kind: .03, paar: .40 }, stimme: 1.4, nacht: 1, mehr: 3, jung: .6 },
   51: { tag: 'ausgang', wer: { eil: .05, lauf: .02, handy: .18, wagen: .04, kind: .04, paar: .30 }, stimme: 1.2, nacht: .8, mehr: 3, jung: .8 },
@@ -42,6 +47,7 @@ export const SATZ = {
   12: 'Das Hauptgebäude der ETH entwarf Gottfried Semper. Hinauf fährt seit 1889 die Polybahn.',
   13: 'Auf dem Lindenhof stand vor bald zweitausend Jahren ein römischer Zollposten, später ein Kastell.',
   14: 'Unter der Bahnhofstrasse liegt der alte Fröschengraben. Er gehörte zur Stadtbefestigung.',
+  21: 'Im Quartier sagt man auch Wollihood. Bis 1893 war Wollishofen ein eigenes Dorf, heute macht die Rote Fabrik am See Musik.',
   24: 'Seit 1893 bei der Stadt. Das Arboretum am See gehört zu den Quaianlagen von 1887.',
   42: 'Hier war Aussersihl, das Dorf jenseits der Sihl. Nachts geht im Kreis 4 das Licht nicht aus.',
   51: 'Der Kreis 5 heisst auch Industriequartier. Zwischen Gleisen und Limmat standen die Fabriken.',
