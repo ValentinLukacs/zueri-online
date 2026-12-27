@@ -340,6 +340,8 @@ async function build() {
   const ru = arr(Float32Array, C.runs).slice(); for (let i = 2; i < ru.length; i += 8) ru[i] %= 16; for (const [i, v] of gassen.laden) ru[i * 8 + 2] = ru[i * 8 + 2] % 16 + 16 * (2 + v);
   for (const [i, st, f, s] of gassen.fassade || []) { ru[i * 8 + 2] = st + 16 * Math.floor(ru[i * 8 + 2] / 16); ru[i * 8 + 4] = f; if (s >= 0) ru[i * 8 + 3] = s; } // Bahnhofstrasse
   for (const [a, b, f] of gassen.hausfarbe || []) for (let i = a; i <= b; i++) ru[i * 8 + 4] = f; // Farben je Quartier (scripts/quartierhaus.py)
+  /* Runde Hausecken (pipeline/rundungen.py): schmale Streifen tragen zusammen ein Fenstermuster, das der nächsten grossen Wand des Hauses */
+  rund = JSON.parse(new TextDecoder().decode(await gz('data/rund.txt'))); const versatz = new Map(); for (let i = 0; i < rund.w.length; i += 4) versatz.set(rund.w[i], [rund.w[i + 2], rund.w[i + 3]]); runden(ru);
   const tr = new THREE.DataTexture(ru, 2048, C.nruns / 1024, THREE.RGBAFormat, THREE.FloatType); tr.needsUpdate = true; laeufe = tr;
   const wm = wallMaterial(tr);
   const tore = haus && schnitt(alsSchnitt(haus)); if (tore) { const auf = o => { if (!['pflaster', 'platten', 'asphalt'].includes(o.name)) o.geometry = tore.netzGeo(o.geometry); }; nachgebaut.unshift(auf); handbau.forEach(auf); }
@@ -347,6 +349,7 @@ async function build() {
     await luft();
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(waendeKuerzen(arr(Int16Array, t.p), t.x * 256 + 128 - W / 2, H / 2 - t.y * 256 - 128), 4), 3, 0));
     g.setAttribute('fuv', new THREE.BufferAttribute(arr(Int16Array, t.u), 2)); g.setAttribute('run', new THREE.BufferAttribute(arr(Float32Array, t.r), 1));
+    { const u = g.attributes.fuv.array, w = g.attributes.run.array; for (let i = 0; i < w.length; i++) { const v = versatz.get(w[i]); if (v) { u[i * 2] += v[0]; u[i * 2 + 1] += v[1]; } } }
     let ix = arr(t.b ? Uint32Array : Uint16Array, t.i); { const r = g.attributes.run.array; let weg = 0; for (let i = 0; i < ix.length; i += 3) if (bau.set.has(r[ix[i]])) weg++; if (weg) { const n = new ix.constructor(ix.length - weg * 3); let k = 0; for (let i = 0; i < ix.length; i += 3) if (!bau.set.has(r[ix[i]])) { n[k++] = ix[i]; n[k++] = ix[i + 1]; n[k++] = ix[i + 2]; } ix = n; } }
     g.setIndex(new THREE.BufferAttribute(ix, 1)); sphere(g, 150, ...t.h);
     const o = add(tore ? tore.netzGeo(altHb.netzGeo(g, .01, t.x * 256 + 128 - W / 2, 0, H / 2 - t.y * 256 - 128), .01, t.x * 256 + 128 - W / 2, 0, H / 2 - t.y * 256 - 128) : g, wm, true); o.position.set(t.x * 256 + 128 - W / 2, 0, H / 2 - t.y * 256 - 128); o.scale.setScalar(.01); sicht.netz(o, o.position.x - 150, o.position.z - 150, o.position.x + 150, o.position.z + 150, 'h');
@@ -697,7 +700,7 @@ function step(dt) { signs.bild?.(cam.position); zug?.takt(); U.uTime.value = T; 
 async function wohnhaeuserLaden() {
   const [d, t] = await Promise.all([gz('data/wohnhaus.txt'), gz('data/wohnhaus_teile.txt')]), W_ = await volk.wohnen(d, t, festeZelle,
     (q, n) => bau.neu?.(q) || hb.lage.drin(q[0], q[2], 1) || ['dach', 'post', 'busch', 'zaun'].includes(n) && torweg(q[0], q[2], .9, q[1] + .5));
-  const ru = laeufe.image.data; for (const [i, st, f, s] of W_.fassade) { ru[i * 8 + 2] = st + 16 * Math.floor(ru[i * 8 + 2] / 16); ru[i * 8 + 4] = f; ru[i * 8 + 3] = s; } laeufe.needsUpdate = true;
+  const ru = laeufe.image.data; for (const [i, st, f, s] of W_.fassade) { ru[i * 8 + 2] = st + 16 * Math.floor(ru[i * 8 + 2] / 16); ru[i * 8 + 4] = f; ru[i * 8 + 3] = s; } runden(ru); laeufe.needsUpdate = true;
 }
 /** Schilder, Hydranten, Sammelstellen, Plakate, Baustellen und Farbe auf der Fahrbahn (strasse.js) */
 async function strassenraumLaden() {
@@ -716,7 +719,10 @@ const festeZelle = (x, z) => feinSetze(Math.floor((H / 2 - z) * 4) * W * 4 + Mat
 function buescheFest() { const zellen = (x, z, r, trifft) => { for (let u = -r; u <= r; u += .25) for (let v = -r; v <= r; v += .25) if (trifft(u, v) && !blocked(x + u, z + v)) festeZelle(x + u, z + v); };
   for (const [x, , z, , s] of gruen.buesche) { const r = .55 * s; zellen(x, z, r, (u, v) => u * u + v * v <= r * r); }
   for (const [x, , z, a, l] of gruen.hecken) { const c = Math.cos(a), n = Math.sin(a); zellen(x, z, .75, (u, v) => Math.abs(u * c - v * n) < .55 * l && Math.abs(u * n + v * c) < .2); } }
-let laeufe = null;
+let laeufe = null, rund = null;
+const runden = ru => { for (let i = 0; i < rund.w.length; i += 4) { const r = rund.w[i] * 8, [b, e, n, z, y] = rund.k[rund.w[i + 1]]; ru[r] = b; ru[r + 1] = e; ru[r + 2] = ru[n * 8 + 2] % 16; ru[r + 3] = ru[n * 8 + 3]; ru[r + 4] = ru[n * 8 + 4]; ru[r + 5] = -1; /* keine Haustüre */ ru[r + 7] = y; }
+  /* hohe freie Wände, die als Brandmauer galten */ for (let i = 0; i < rund.f.length; i += 2) { const r = rund.f[i] * 8, n = rund.f[i + 1] * 8; ru[r + 2] = ru[n + 2] % 16; ru[r + 3] = ru[n + 3]; ru[r + 5] = -1; } };
+
 async function verkehrLaden() {
   const [R, Qu, Sp] = (await Promise.all([gz('data/regeln.txt'), gz('data/querung.txt'), gz('data/velospur.txt')])).map(d => JSON.parse(new TextDecoder().decode(d))), platzfrei = q => !hb.lage.drin(q[0], q[2], .5) && !inPoly(bau.weg_moebel, q[0], q[2]) && !schere?.drin(q[0], q[2], .3) && !torweg(q[0], q[2]), richt = (r, s) => { const a = at(r, s - 1), b = at(r, s + 1), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; };
   const teileV = () => { const o = []; TA.forEach((m, i) => { const e = m.elements; if (e[15] && (e[0] || e[2])) o.push([e[12], e[14], e[0], e[2], e[13], routes[i / 7 | 0]?.jetzt?.v || 0]); }); return o; };

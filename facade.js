@@ -81,7 +81,7 @@ void facade(){
    
     float hw=min(ww,cw-(st>3.5&&st<4.5?.18:luc))*.5,hh=min(wh,FH-si-.3)*.5; float gk=gs>.5?gf-.62:min(gf,4.15); vec2 q=vec2(fx,fy),wc=vec2(0.,si+hh);
     float rn=h21(vec2(ci+seed*311.,fl*7.+seed*97.)),r2=h21(vec2(fl+seed*53.,ci*3.+1.));
-    bool door=fl<.5&&!sf&&st<3.5&&W>3.4&&ci==floor(nc*fract(seed*7.3));
+    bool door=fl<.5&&!sf&&st<3.5&&W>3.4&&vR1.y>-.5&&ci==floor(nc*fract(seed*7.3));
     if(door){hh=min(2.35,gf-.5)*.5;wc.y=hh+.05;hw=.55;}
     bool tower=st>4.5&&st<5.5&&W<10.5&&eave>17.;
     if(tower){hh=1.9;wc.y=eave-3.4;hw=min(.8,cw*.28);}
