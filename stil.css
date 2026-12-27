@@ -227,3 +227,10 @@ button:hover{background:#1d3550}button:focus-visible,input:focus-visible,a:focus
 #dreher{position:absolute;right:calc((100% - min(560px,100%))/2);bottom:26px;transform:translateX(50%);margin:0;display:flex;gap:10px;align-items:center;white-space:nowrap;background:#0b1a2bd9;border-radius:24px;padding:8px 18px 9px 14px;font-size:17px;pointer-events:none;animation:erst .5s .5s both}@keyframes erst{from{opacity:0}}
 @media(max-width:760px) and (orientation:portrait){#dreher{right:50%;bottom:calc(54% + 14px)}.figur #blatt>header{padding-top:9px;padding-bottom:8px;margin-bottom:8px}#blatt .zu{width:48px;height:48px}.wer .zufall{font-size:18px}}
 @media(max-height:480px){#blatt>header{padding-top:8px;padding-bottom:8px;margin-bottom:10px}#blatt .zu{width:46px;height:46px}#blatt .fertig{min-height:44px}#grosszu{right:8px;top:8px}}
+/* Antworten im Gespräch: stehen über dem Kasten, 1 bis 3, Pfeile, Steuerkreuz oder antippen */
+#wahl{position:fixed;left:50%;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;gap:8px;width:min(520px,calc(100vw - 28px))}#wahl[hidden]{display:none}
+#wahl button{display:flex;align-items:center;gap:12px;min-height:50px;padding:9px 18px;text-align:left;font-size:19px;font-weight:700;line-height:1.2;color:#fff;background:#0b1a2bf0;border:2px solid transparent;border-radius:var(--rund);cursor:pointer}
+#wahl small{display:block;font-size:14px;font-weight:500;color:#c9d3e0}#wahl button.an,#wahl button:hover{border-color:var(--licht);background:#16304c}#wahl kbd{font:700 16px "Archivo Narrow",sans-serif;background:var(--licht);color:#0b1a2b;border-radius:7px;padding:3px 10px}
+@media(max-height:480px){#wahl{flex-direction:row;width:min(640px,calc(100vw - 28px))}#wahl button{flex:1;font-size:16px;min-height:46px;padding:7px 12px}}
+@media(pointer:coarse) and (orientation:portrait){#wahl button{min-height:54px}#rede:has(+#wahl:not([hidden])){padding-bottom:16px}}
+#spur{z-index:1}
