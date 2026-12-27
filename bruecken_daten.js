@@ -1,5 +1,6 @@
 // Brücken von Hand: Kanten der Fahrbahn (aus bruecken/kanten.py), Öffnungen und Werkstoffe nach Fotos (Wikimedia Commons, nur zum Anschauen).
-// l, r: linke und rechte Kante, beide vom selben Ufer aus. pf: Lage der Pfeiler als Anteil der Länge. Diese Datei hat keine Abhängigkeiten, damit auch bruecken/sperre.mjs sie lesen kann.
+// l, r: linke und rechte Kante, beide vom selben Ufer aus. pf: Lage der Pfeiler als Anteil der Länge. Diese Datei hängt nur von ueberfuehrung_daten.js ab, damit auch bruecken/sperre.mjs sie lesen kann.
+import { drunter } from './ueberfuehrung_daten.js';
 export const BRUECKEN = [
   { name: 'Walchebrücke', w: 5.68, art: 'platte', l: [[-26.5, -704.7], [13.1, -716.6], [21.5, -719.1]], r: [[-13.5, -672.2], [-6.9, -675.2], [1, -678.9], [27.8, -685.6]], pf: [.33, .66], breit: 1.5, nase: 'rund', dick: .42, voute: .12, gel: 'stab', masten: [.17, .5, .83], raute: 1 },
   { name: 'Bahnhofbrücke', w: 5.7, art: 'platte', l: [[18.6, -522.8], [65, -516.7], [83.5, -517.3]], r: [[24.8, -488.9], [30.1, -487.9], [47, -489.6], [72, -487.1], [79.5, -484.2]], pf: [.2, .4, .6, .8], breit: 1.7, nase: 'rund', dick: .7, voute: .4, gel: 'stab', masten: [.1, .3, .5, .7, .9], raute: 1 },
@@ -30,6 +31,7 @@ export const uebergangsfelder = () => UEBERGANG.flatMap(u => Array.from({ length
  *  Wo der Boden mehr als 1.2 m abweicht (Unterführung, Brücke darüber), gilt die gerade Linie. */
 export function aufStrasse(l, groundAt) {
   const P = []; for (let i = 0; i + 5 < l.length; i += 3) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 3] - l[i], l[i + 5] - l[i + 2]) / 3)); for (let k = 0; k < n; k++) { const f = k / n; P.push([0, 1, 2].map(j => l[i + j] + (l[i + 3 + j] - l[i + j]) * f)); } } P.push([...l.slice(-3)]);
+  P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)]; if (drunter(p[0], p[2], b[0] - a[0], b[2] - a[2])) p[1] = groundAt(p[0], p[2], -1e3) ?? p[1]; });
   const h = P.map(p => { const g = groundAt(p[0], p[2], p[1]); return g === null || Math.abs(g - p[1]) > 1.2 ? null : g; }), m = h.map((v, i) => { if (v === null) return null; const q = [h[i - 1] ?? v, v, h[i + 1] ?? v].sort((a, b) => a - b); return q[1]; });
   return P.flatMap((p, i) => [p[0], m[i] ?? p[1], p[2]]);
 }
