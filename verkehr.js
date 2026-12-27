@@ -4,7 +4,8 @@ export const MASS = {
   HALB: 2.35, ABSTAND: 1.9, /** Anfahren, ruhiges Bremsen, Notbremse (m/s²) */ AN: 2.1, BREMS: 2.5, NOT: 7.5,
   /** Ampel in Sekunden: Grün der Hauptrichtung, Grün quer, Gelb, alles Rot, höchste Verlängerung für ein Tram */
   GRUEN: 17, QUER: 13, GELB: 3, RAEUM: 2, TRAM: 14, FUSS: 9,
-  /** So lange wartet ein Auto hinter der Spielfigur, bis es hupt, und bis es ausweicht */ HUPT: 2.6, WEICHT: 5, GEDULD: 13 };
+  /** So lange wartet ein Auto hinter der Spielfigur, bis es hupt, und bis es ausweicht */ HUPT: 2.6, WEICHT: 5, GEDULD: 13,
+  /** Zwei warten aufeinander: nach so vielen Sekunden schlüpft einer vorbei, und nach so vielen verschwindet er, wenn niemand hinsieht (ab so vielen Metern) */ KNOTEN: 16, FORT: 38, FORT_AB: 120 };
 /** Ab hier rechnen Fahrzeuge nur jedes vierte Bild (m, Summe beider Achsen) */ export const FERN = 200;
 const ZELLE = 8, NX = 220, NZ = 280, MAX = 6000;
 /** Farbe einer Ampelanlage für eine Fahrtrichtung (Winkel im Plan) */
@@ -34,7 +35,7 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
   // ---------- Vortritt: Rang der Strasse, sonst Rechtsvortritt, Linksabbieger warten auf Gegenverkehr
   const winkel = w => Math.atan2(Math.sin(w), Math.cos(w));
   const vorher = (o, c) => { if (o.rang !== c.rang) return o.rang > c.rang; const d = winkel(o.w - c.w); if (Math.abs(d) > 2.3) { const l = c.dreh > .6, m = o.dreh > .6; if (l !== m) return l; return null; } if (Math.abs(d) < .5) return null; return d > 0; }; // Fahrtrichtung um +90° gedreht heisst: kommt von rechts
-  let bild = 0; const zaehler = { stau: 0, huper: [], weicht: 0, notbremse: 0, haelt: 0 };
+  let bild = 0; const zaehler = { stau: 0, huper: [], weicht: 0, notbremse: 0, haelt: 0, fort: 0 };
   function hupt(c, x) { if ((c.hupZeit || 0) > 0) return; c.hupZeit = 4 + zufall(c.id + 5) * 4; zaehler.huper.push([c, x]); }
   /** Freie Fahrt neben einem Hindernis: links vorbei, wenn dort nichts ist und nichts entgegenkommt */
   function vorbei(c, q) { for (let u = 1; u < 36; u += 1.5) { punkt(c.w, c.s + u, P); punkt(c.w, c.s + u + 1, Q); const l = Math.hypot(Q[0] - P[0], Q[2] - P[2]) || 1, nx = (Q[2] - P[2]) / l, nz = -(Q[0] - P[0]) / l, x = P[0] + nx * q, z = P[2] + nz * q; if (u < 16 && blocked(x + nx * .9, z + nz * .9)) return false; if (naechstes(c, x, z, P[1], 1.25, u > 15) >= 0) return false; } return true; }
@@ -65,9 +66,9 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     // 1. Was auf dem eigenen Weg steht oder fährt
     const weit = Math.min(38, bw + 9); let vor = null; for (let u = 1.2; u < weit; u += u < 2 ? 1.15 : 1.4) { punkt(c.w, c.s + u, P); let x = P[0], z = P[2]; if (Math.abs(c.q || 0) > .05) { x += c.dz * c.q; z -= c.dx * c.q; }
       let o = naechstes(c, x, z, P[1], .92); if (o < 0) continue; const id = WER[o], vq = VX[o] * c.dx + VZ[o] * c.dz, vg = Math.hypot(VX[o], VZ[o]);
-      if (id >= 0) { const b = wagen[id], cs = b.dx * c.dx + b.dz * c.dz; if (cs < -.3) { c.eng = .6; continue; } if (c.schleich > 0 && cs < .8) continue; if ((cs < .75 || u < 3.8 && b.dx * (c.x - b.x) + b.dz * (c.z - b.z) > 0) && b.sperrt === c.id && c.id < id) continue; vor = b; c.sperrtN = id; halt(u - M.HALB - (cs > .6 ? M.ABSTAND : .8), 1); if (cs > .5) vVor = Math.max(0, vq); }
+      if (id >= 0) { const b = wagen[id], cs = b.dx * c.dx + b.dz * c.dz; if (cs < -.3) { c.eng = .6; continue; } if (c.schleich > 0 && cs < .8) continue; if ((cs < .75 || c.fest > 5 || u < 3.8 && b.dx * (c.x - b.x) + b.dz * (c.z - b.z) > 0) && b.sperrt === c.id && c.id < id) continue; vor = b; c.sperrtN = id; halt(u - M.HALB - (cs > .6 ? M.ABSTAND : .8), 1); if (cs > .5) vVor = Math.max(0, vq); }
       else if (id === TRAM) { punkt(c.w, c.s + u + 1.2, Q); const lx = Q[0] - P[0], lz = Q[2] - P[2], ll = Math.hypot(lx, lz) || 1, cs = vg > .3 ? (lx * VX[o] + lz * VZ[o]) / ll / vg : 0; if (cs < -.75) { c.eng = .6; rechts(c, P, o, 3.6); continue; } if (cs > .8 && u > 14 && vg > c.v) continue; halt(u - M.HALB - 1.6, 2); if (cs > .75) vVor = Math.max(0, vq); }
-      else if (id <= -10) { /* Velo: dahinter bleiben, überholen, wenn links Platz ist */ const cs = vg > .3 ? vq / vg : 0; if (cs < -.5) { c.eng = .6; continue; } const lx = OX[o] - c.x, lz = OZ[o] - c.z, l = lx * c.dx + lz * c.dz; if (l < 2.1 || c.schleich > 0 && l > 3.4) continue; /* schon neben mir */ halt(Math.max(l - .9 - M.HALB - .8, u - M.HALB - 1.5), 9); if (vq > .4) vVor = vq; if (cs > .7 && u < 17 && !c.qSoll && !c.z0 && (c.veloT = (c.veloT || 0) + dt) > 1.2 && vorbei(c, 1.5)) { c.qSoll = 1.5; c.qBis = c.s + 26; c.veloT = 0; } }
+      else if (id <= -10) { /* Velo: dahinter bleiben, überholen, wenn links Platz ist */ const cs = vg > .3 ? vq / vg : 0; if (cs < -.5) { c.eng = .6; continue; } const lx = OX[o] - c.x, lz = OZ[o] - c.z, l = lx * c.dx + lz * c.dz; if (l < 2.1 || c.schleich > 0 && (l > 3.4 || c.fest > M.KNOTEN)) continue; /* schon neben mir */ halt(Math.max(l - .9 - M.HALB - .8, u - M.HALB - 1.5), 9); if (vq > .4) vVor = vq; if (cs > .7 && u < 17 && !c.qSoll && !c.z0 && (c.veloT = (c.veloT || 0) + dt) > 1.2 && vorbei(c, 1.5)) { c.qSoll = 1.5; c.qBis = c.s + 26; c.veloT = 0; } }
       else { if (c.schleich > 0 && id === MENSCH) continue; halt(u - M.HALB - 1.7, id === ICH ? 3 : 4); if (vq > .5) vVor = vq; }
       break; }
     
@@ -81,7 +82,10 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
       if (!warte) for (const o of Z.da) { if (o === c || !Z.K[z.e * Z.m + o.z0.e]) continue; if (o.drin) { warte = true; break; } if (o.grund === 5 || o.grund === 6 || o.grund === 7) continue; const e = (o.z0.a - o.s - M.HALB) / Math.max(o.v, 1.6); if (e > meine + 1.2) continue; const V = vorher(o.z0, z); if (V === true || V === null && (o.an ?? 0) < (c.an ?? 0)) { if (o.zwart > 2.5 && c.zwart > 2.5 && (c.an ?? 0) < (o.an ?? 0)) continue; warte = true; break; } }
       if (z.rang === -2 && !c.stopp) { if (c.v < .15 && d < 1.5) c.stopp = true; else warte = true; }
       if (warte && !(c.schleich > 0)) halt(Math.max(0, d), 8); } } else c.stopp = false;
-    c.zwart = grund === 8 && c.v < .4 ? (c.zwart || 0) + dt : 0; if (z) c.an ??= c.zeit || 0; else c.an = undefined; c.zeit = (c.zeit || 0) + dt; c.grund = grund; c.sperrt = grund === 1 && vor ? vor.id : -1; c.reiht = grund > 1 || grund === 1 && !!vor.reiht; /* wartet in einer Reihe, die vorne einen Grund hat */
+    c.zwart = grund === 8 && c.v < .4 ? (c.zwart || 0) + dt : 0; if (z) c.an ??= c.zeit || 0; else c.an = undefined; c.zeit = (c.zeit || 0) + dt; c.grund = grund; c.sperrt = grund === 1 && vor ? vor.id : -1; c.reihe = grund > 1 ? 1 : grund === 1 && vor.reihe > 0 && vor.reihe < 60 ? vor.reihe + 1 : 0; c.reiht = c.reihe > 0; /* wartet in einer Reihe, die vorne einen Grund hat. Ein Kreis hat keinen: Dort zählt es hoch und fällt auf null */
+    // Festgefahren: steht lange am selben Fleck, ohne dass Rot, die Spielfigur oder eine Reihe der Grund ist
+    if (Math.abs(c.s - (c.festS ?? -99)) > 5 || grund === 5 || grund === 3 || grund === 1 && c.reiht) { c.fest = 0; c.festS = c.s; } else if (grund) c.fest += dt;
+    if (c.fest > M.FORT && w.cam && Math.hypot(c.x - w.cam.x, c.z - w.cam.z) > M.FORT_AB) { c.fest = 0; c.weg = true; c.x = c.z = 1e6; c.zi = 0; c.q = c.qSoll = 0; zaehler.fort++; return; }
     // 4. Hinter der Spielfigur: hupen, dann links vorbei
     if (grund === 3 && c.v < .5) { c.ichZeit = (c.ichZeit || 0) + dt; if (c.ichZeit > M.HUPT) hupt(c, 0); if (c.ichZeit > M.WEICHT && !c.qSoll && vorbei(c, 2.75)) { c.qSoll = 2.75; c.qBis = c.s + 19; zaehler.weicht++; } } else if (c.v > 1) { if (grund === 3 && D < c.v * c.v / 9 && c.v > 3) { hupt(c, 1); zaehler.notbremse++; } c.ichZeit = 0; }
     if (c.qSoll && c.s > c.qBis) c.qSoll = 0; { const q = c.q || 0, ziel = c.qSoll || (c.ausZeit > 0 ? c.aus : 0), k = Math.min(Math.abs(ziel - q), dt * Math.max(.15, Math.min(c.v, 4) * .42)); c.q = q + Math.sign(ziel - q) * k; if (c.qSoll && Math.abs(c.q) < 2 && c.v < 2.4) { D = Math.max(D, grund === 3 ? .9 : 0); } }

@@ -1,6 +1,7 @@
 // Sonnenschatten in zwei Schichten: Häuser, Bäume und Möbel werden nur neu gezeichnet, wenn sich der Ausschnitt oder die Sonne merklich ändert,
 // und das über mehrere Bilder verteilt. Menschen, Autos und Trams kommen laufend auf eine Kopie davon.
 import * as THREE from 'three';
+import { werfen, frei } from './enger.js';
 const V = THREE.Vector3, leer = () => { };
 
 export class Schatten {
@@ -52,12 +53,12 @@ export class Schatten {
     r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, r.properties.get(von).__webglFramebuffer); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); r.setRenderTarget(alt);
   }
   zeichne(lichter, cam) {
-    const a = this.auftrag, [D, A, B] = this.karten; if (!a) return; const l = lichter.includes(this.sun) ? [this.sun] : lichter; let frisch = a.bewegt;
+    const a = this.auftrag, [D, A, B] = this.karten; if (!a) return; frei(); const l = lichter.includes(this.sun) ? [this.sun] : lichter; let frisch = a.bewegt;
     if (a.voll) { this.vorne = { ...a.voll, karte: this.vorne?.karte ?? A }; this.malen(l, cam, this.vorne.karte, this.vorne, this.stehend, true); this.zahl.stehend++; }
     else if (this.hinten) {
       const h = this.hinten, k = this.vorne.karte === A ? B : A; this.malen(l, cam, k, h.lage, h.teile[h.i], h.i === 0); if (++h.i >= h.teile.length) { this.vorne = { ...h.lage, karte: k }; this.hinten = null; frisch = true; this.zahl.stehend++; }
     }
-    if (frisch) { this.kopie(this.vorne.karte, D); this.malen(l, cam, D, this.vorne, a.menge ? this.bewegt : [], false); this.zahl.bewegt++; }
+    if (frisch) { this.kopie(this.vorne.karte, D); this.malen(l, cam, D, this.vorne, a.menge ? werfen(this.bewegt, this.vorne) : [], false); this.zahl.bewegt++; }
     this.setze(this.vorne); this.sun.shadow.map = D; this.sun.shadow.updateMatrices(this.sun); this.auftrag = null; this.sm.needsUpdate = false;
   }
 }

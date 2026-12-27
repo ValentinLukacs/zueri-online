@@ -36,4 +36,5 @@ export async function netz(o, rand = false) {
 }
 /** Für jedes feste Netz die passende Form wählen. Mit etwas Spiel, damit es an der Grenze nicht hin und her wechselt */
 export function waehle(p) { const W = FEHLER.map((_, i) => ab(i)); for (const q of feste) { const d = q.K.distanceToPoint(p), z = q.jetzt; let i = 0; while (i < W.length && d > W[i] * (z > i ? .92 : 1)) i++; if (i !== z) { q.jetzt = i; q.o.geometry = q.formen[i]; } } }
+/** Alle Formen eines Netzes, von genau bis einfach */ export const formen = o => feste.find(q => q.o === o)?.formen;
 export const stand = () => feste.map(q => [q.o.name, q.jetzt, ...q.formen.map(zahl)]);

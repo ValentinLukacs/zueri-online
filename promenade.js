@@ -2,9 +2,11 @@
 // Hier: dieselbe zweite Ebene für die Darstellung, Freischneiden des Stadtbodens und der gestaltete Steg (Referenz: Fotos vom Schanzengraben, Wikimedia Commons).
 import * as THREE from 'three';
 const F = 4; // Felder je Meter
+/** Wo steht welche Feldnummer? Wie eine Map, aber in einem festen Feld: bei Hunderttausenden Einträgen ein Fünftel des Speichers */
+function finder(nr) { let g = 16; while (g < nr.length * 1.6) g *= 2; const T = new Int32Array(g), w = g - 1, platz = n => Math.imul(n, 0x9E3779B1) >>> 7 & w; for (let i = 0; i < nr.length; i++) { let p = platz(nr[i]); while (T[p] && nr[T[p] - 1] !== nr[i]) p = p + 1 & w; T[p] = i + 1; } return { get(n) { let p = platz(n); while (T[p]) { if (nr[T[p] - 1] === n) return T[p] - 1; p = p + 1 & w; } return undefined; } }; }
 /** Lagen unter dem Stadtboden, die tiefste zuerst, gleich gerechnet wie boden_bei, blockiert_bei und decke_bei im Spielkern. lagen: [{ nr, h, art }] */
 export function ebene({ lagen, W, H, groundAt, blocked }) {
-  const L = lagen.map(l => { const m = new Map(); for (let i = 0; i < l.nr.length; i++) m.set(l.nr[i], i); return { ...l, m, y: q => l.h[q] / 100 - 10 }; });
+  const L = lagen.map(l => { const m = finder(l.nr); return { ...l, m, y: q => l.h[q] / 100 - 10 }; });
   const nrBei = (x, z) => { const i = Math.floor((x + W / 2) * F), j = Math.floor((H / 2 - z) * F); return i < 0 || j < 0 || i >= W * F || j >= H * F ? -1 : j * W * F + i; };
   /** [Lage, Feld] unter den Füssen auf Höhe y, undefined auf dem Stadtboden */
   const ist = (x, z, y) => { const n = nrBei(x, z); let l, q; for (const e of L) { const k = e.m.get(n); if (k === undefined) continue; if (l) { const u = l.y(q); if (y <= u + (e.y(k) - u) * .6) return [l, q]; } l = e; q = k; }
