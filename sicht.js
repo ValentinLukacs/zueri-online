@@ -21,7 +21,7 @@ export class Sicht {
   sektor(o, i) { this.netze.push({ o, sek: 1 << i }); }
   /** true, wenn sich das Augenfeld geändert hat */
   schritt(x, z, luft) {
-    const i = Math.floor((x + 768) / AUGE), j = Math.floor((1024 - z) / AUGE), k = luft || !this.an || i < 0 || j < 0 || i >= AX || j >= AY ? -1 : this.nr[j * AX + i]; if (!luft && this.an && z > 1024) return this.aussen(x); if (k === this.k && this.n0 === this.netze.length) return false; this.k = k; this.n0 = this.netze.length; this.stand++;
+    const i = Math.floor((x + 768) / AUGE), j = Math.floor((1024 - z) / AUGE), k = luft || !this.an || i < 0 || j < 0 || i >= AX || j >= AY ? -1 : this.nr[j * AX + i]; if (!luft && this.an && (z > 1024 || x < -768)) return z > 1024 ? this.aussen(x) : this.aussen(z, true); if (k === this.k && this.n0 === this.netze.length) return false; this.k = k; this.n0 = this.netze.length; this.stand++;
     if (k < 0) { this.t = this.h = ALLES; this.fern = 0xffffff; } else { const a = k * SATZ, d = this.d; this.fern = d[a] | d[a + 1] << 8 | d[a + 2] << 16; this.t = d.subarray(a + 3, a + 3 + ZB); this.h = d.subarray(a + 3 + ZB, a + SATZ); }
     return this.zeige();
   }
@@ -29,9 +29,9 @@ export class Sicht {
     for (const n of this.netze) { let da = false; if (n.sek) da = !!(this.fern & n.sek); else { const f = n.art === 't' ? this.t : this.h; for (let q = 0; q < n.ix.length; q++) if (f[n.ix[q]] & n.bit[q]) { da = true; break; } } n.o.layers.mask = da ? 1 : 2; } return true;
   }
   /** Südlich der Innenstadt: gesehen wird, was man von den nächsten Stellen am Südrand der Karte sieht */
-  aussen(x) {
-    const i = Math.max(0, Math.min(AX - 1, Math.floor((x + 768) / AUGE))), k = -10 - i; if (k === this.k && this.n0 === this.netze.length) return false; this.k = k; this.n0 = this.netze.length; this.stand++;
-    const t = new Uint8Array(ZB), h = new Uint8Array(ZB); let n = 0; for (let w = 0; w < 12 && n < 5; w++) for (const a of w ? [i - w, i + w] : [i]) for (let j = 0; j < 4; j++) { const q = a < 0 || a >= AX ? -1 : this.nr[j * AX + a]; if (q < 0) continue; n++; const o = q * SATZ + 3; for (let b = 0; b < ZB; b++) { t[b] |= this.d[o + b]; h[b] |= this.d[o + b + ZB]; } }
+  aussen(x, west) { // im Westen (Bahnhof Enge) dasselbe entlang dem Westrand, x ist dann die z-Lage
+    const N = west ? AY : AX, i = Math.max(0, Math.min(N - 1, Math.floor((west ? 1024 - x : x + 768) / AUGE))), k = (west ? -10000 : -10) - i; if (k === this.k && this.n0 === this.netze.length) return false; this.k = k; this.n0 = this.netze.length; this.stand++;
+    const t = new Uint8Array(ZB), h = new Uint8Array(ZB); let n = 0; for (let w = 0; w < 12 && n < 5; w++) for (const a of w ? [i - w, i + w] : [i]) for (let j = 0; j < 4; j++) { const q = a < 0 || a >= N ? -1 : this.nr[west ? a * AX + j : j * AX + a]; if (q < 0) continue; n++; const o = q * SATZ + 3; for (let b = 0; b < ZB; b++) { t[b] |= this.d[o + b]; h[b] |= this.d[o + b + ZB]; } }
     this.t = t; this.h = h; this.fern = 0xffffff; return this.zeige();
   }
   feld(f, x, z) { const i = Math.floor((x + 768) / ZIEL), j = Math.floor((1024 - z) / ZIEL); if (i < 0 || j < 0 || i >= ZX || j >= ZY) return true; const k = j * ZX + i; return (f[k >> 3] >> (k & 7) & 1) === 1; }

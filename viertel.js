@@ -36,7 +36,7 @@ export function viertel({ daten: D, scene, W, H, pos, cam, ctl, U, block, setzeB
   function step(dt) {
     matS.emissiveIntensity = .16 * U.uNight.value; const p = ctl.fly ? cam.position : pos, q = quartierBei(p.x, p.z); if (weg > 0 && (weg -= dt) <= 0) ban.classList.remove('an');
     if (q !== kandidat) { kandidat = q; seit = 0; } else seit += dt; if (q !== jetzt && seit > (jetzt ? 1.2 : 0)) { jetzt = q; klein.textContent = q ? `Kreis ${kreisVon(q)}, ${q === 21 ? 'Wollihood' : nameVon(q)}` : 'Zürichsee'; klein.style.setProperty('--k', q ? TON[kreisVon(q)] : '#4f9cc9'); if (q && !ctl.fly && !ctl.menu) zeige(q); }
-    if ((randT -= dt) < 0 && !ctl.fly && !ctl.menu && (rand(p) || p.z < H / 2 - 20 && Math.abs(p.x) > W / 2 - 9 || p.z < 9 - H / 2)) { randT = 45; let b = null, bd = 160; for (const t of T) { const d = Math.hypot(t[0] - p.x, t[2] - p.z); if (d < bd) { bd = d; b = t; } } const z = b && (b[6] || b[5]); if (rand(p)) hinweis('Hier hört das Quartier auf. Weiter südlich und westlich geht es später weiter.', 6); else if (z) hinweis(`Hier hört die Stadt noch auf. Später geht es weiter in den Kreis ${kreisVon(z[0])}, ${z[1]}`, 6); }
+    if ((randT -= dt) < 0 && !ctl.fly && !ctl.menu && (rand(p) || p.z < H / 2 - 20 && (p.x > W / 2 - 9 || p.x < 9 - W / 2 && p.x > -W / 2 && p.z < 512) || p.z < 9 - H / 2)) { randT = 45; let b = null, bd = 160; for (const t of T) { const d = Math.hypot(t[0] - p.x, t[2] - p.z); if (d < bd) { bd = d; b = t; } } const z = b && (b[6] || b[5]); if (rand(p)) hinweis('Hier hört das Quartier auf. Weiter südlich und westlich geht es später weiter.', 6); else if (z) hinweis(`Hier hört die Stadt noch auf. Später geht es weiter in den Kreis ${kreisVon(z[0])}, ${z[1]}`, 6); }
   }
 
   // ---------- Quartierpass

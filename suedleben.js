@@ -4,6 +4,7 @@ const auspacken = a => { const n = new Float32Array(a.length); let x = 0, z = 0;
 const SCHRITT = 2, TEMPO = 9.6; // Meter zwischen zwei Punkten einer Runde; Reisetempo in m/s, rund 35 km/h
 
 export function suedleben({ daten, volk, groundAt, trams, mobil }) {
+  let licht = null; // Farbe einer Ampelanlage: (Anlage, Phase) → 0 grün, 1 gelb, 2 rot
   const ich = volk.ich, D = volk.D, erste = D.auto.length; ich.gangDazu(daten.gang.map(a => Array.from(auspacken(a)))); ich.stehDazu(daten.steh); D.auto.push(...daten.park);
   /* Leute, die am Streifen queren (gebiet/querung_sued.py): [Weg, [[Strecke von, bis, 1]…], [Mitte des Streifens x, z, halbe Breite der Fahrbahn]] */
   const quer = ich.querDazu((daten.quer || []).map(([a, q]) => [Array.from(auspacken(a)), q])).map((g, i) => [g, daten.quer[i][2]]);
@@ -19,7 +20,7 @@ export function suedleben({ daten, volk, groundAt, trams, mobil }) {
   function stelle(c) { ort(c.r, c.s - 1.3, A); ort(c.r, c.s + 1.3, B); const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, ya = groundAt(A[0], A[1]), yb = groundAt(B[0], B[1]); if (ya === null || yb === null) { c.blind = true; if (c.y === undefined) return false; } else { c.blind = false; const y = (ya + yb) / 2; c.nick = c.y === undefined ? Math.atan2(yb - ya, l) : c.nick + (Math.atan2(yb - ya, l) - c.nick) * .35; c.y = c.y === undefined || Math.abs(c.y - y) > 1 ? y : c.y + (y - c.y) * .5; } c.dx = (B[0] - A[0]) / l; c.dz = (B[1] - A[1]) / l; c.x = (A[0] + B[0]) / 2; c.z = (A[1] + B[1]) / 2; return true; }
   /** Kreuzungen: Liste derer, die gerade darin sind */
   const los = (k, c) => { const q = knoten.get(k); if (!q) return; const i = q.findIndex(e => e[0] === c); if (i >= 0) { q.splice(i, 1); if (!q.length) knoten.delete(k); } }, hat = (k, c) => !!knoten.get(k)?.some(e => e[0] === c), nimm = (k, c, e) => { const q = knoten.get(k); q ? q.push([c, e]) : knoten.set(k, [[c, e]]); }, geht = (k, e) => (knoten.get(k) || []).every(([, o]) => o[5] && e[5] && Math.abs(o[3] * e[3] + o[4] * e[4]) > .8);
-  function weg(c) { for (const [k] of knoten) los(k, c); if (c.rad !== undefined) { raeder.splice(raeder.indexOf(c), 1); alle.splice(alle.indexOf(c), 1); frei_id.push(c.id); } else wagen.splice(wagen.indexOf(c), 1); }
+  function weg(c) { for (const [k] of knoten) los(k, c); if (c.sued) { raeder.splice(raeder.indexOf(c), 1); alle.splice(alle.indexOf(c), 1); frei_id.push(c.id); } else wagen.splice(wagen.indexOf(c), 1); }
   /** Velo: rechts neben der Linie der Autos, Neigung, Tritt und Lenker wie in velos.js */
   const kl = (a, b, x) => x < a ? a : x > b ? b : x;
   function radle(c, dt, dx0, dz0, a) {
@@ -33,7 +34,7 @@ export function suedleben({ daten, volk, groundAt, trams, mobil }) {
       for (let u = 2.4; u < bis && u < frei + 3; u += 1.2) { ort(r, s + u, A); let nah = false; for (const w of q[6]) if (Math.hypot(q[0] + q[2] * w - A[0], q[1] + q[3] * w - A[1]) < q[4]) { nah = true; break; } if (nah) { const f = u - 3.4; if (f < frei) { frei = f; c.wegen = q[5] ? 'auto' : q[7]; c.vor = q; } break; } } } return frei; }
   const LANG = [-1.7, 0, 1.7], TRAM = [-2.8, -1, 1, 2.8], PUNKT = [0], RAD = [-.6, .6], dinge = [];
   function schritt(dt, cam, stunde, e) { const p = ich.ort || cam; if (p.z < 760) { while (wagen.length) weg(wagen[0]); while (raeder.length) weg(raeder[0]); voll = false; return; } if (!(dt > 0)) return;
-    const h = stunde % 24, soll = Math.round((mobil ? 9 : 16) * (h < 5 ? .3 : h < 7 || h > 21 ? .6 : 1)); for (let i = wagen.length - 1; i >= 0; i--) { const c = wagen[i], d = Math.hypot(c.x - p.x, c.z - p.z); if (d > weit + 40 || c.steht > 40 && d > 60 || c.blind && d > 200) weg(c); }
+    const h = stunde % 24, soll = Math.round((mobil ? 9 : 16) * (h < 5 ? .3 : h < 7 || h > 21 ? .6 : 1)); for (let i = wagen.length - 1; i >= 0; i--) { const c = wagen[i], d = Math.hypot(c.x - p.x, c.z - p.z); if (d > weit + 40 || c.steht > 60 && d > 60 || c.blind && d > 200) weg(c); }
     for (let k = 0; k < (voll ? 1 : 6) && wagen.length < soll; k++) neu(p, e); voll = wagen.length >= soll * (voll ? .3 : .7);
     if (alle) { for (const c of raeder.slice()) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d > weit * .6 + 40 || c.steht > 40 && d > 60 || c.blind && d > 150) weg(c); } const v = Math.round((mobil ? 4 : 8) * (h < 6 || h > 22 ? .25 : 1)); if (raeder.length < v) neu(p, e, true); }
     dinge.length = 0; for (const c of raeder) dinge.push([c.x, c.z, c.dx, c.dz, 1.15, c, RAD]);
@@ -42,9 +43,12 @@ export function suedleben({ daten, volk, groundAt, trams, mobil }) {
     const L = ich.strasse[1]; for (let i = 0; i < L.length; i += 3) if (Math.abs(L[i] - p.x) < 70 && Math.abs(L[i + 2] - p.z) < 70) dinge.push([L[i], L[i + 2], 0, 0, .95, null, PUNKT, 'mensch']);
     for (const c of wagen) dinge.push([c.x, c.z, c.dx, c.dz, 1.75, c, LANG]); for (const m of trams()) { const q = m?.elements; if (q && (q[0] || q[2]) && Math.abs(q[12] - p.x) < 420 && Math.abs(q[14] - p.z) < 420) dinge.push([q[12], q[14], q[0], q[2], 2.15, null, TRAM, 'tram']); }
     const f = ich.fahrt || ich.abgestellt; if (f) dinge.push([f.x, f.z, f.dx, f.dz, 1.8, null, LANG, 'ich']); if (ich.ort && !ich.fahrt && !ich.steht) dinge.push([ich.ort.x, ich.ort.z, 0, 0, 1.55, null, PUNKT, 'ich']);
-    for (const c of [...wagen, ...raeder]) { const r = c.r, dx0 = c.dx, dz0 = c.dz; c.wegen = ''; let frei = voraus(c, dinge); /* Hat sich etwas verkeilt, löst es sich nach einer Weile */ if (c.steht > 12 && c.wegen === 'auto') c.geist = 3; if (c.geist > 0) { c.geist -= dt; if (c.wegen === 'auto') frei = Math.max(frei, 8); }
+    for (const c of [...wagen, ...raeder]) { const r = c.r, dx0 = c.dx, dz0 = c.dz; c.wegen = ''; let frei = voraus(c, dinge); /* Hat sich etwas verkeilt, löst es sich nach einer Weile */ if (c.steht > 12 && c.wegen === 'auto') c.geist = 3; if (c.geist > 0) { c.geist -= dt; if (c.wegen === 'auto') frei = Math.max(frei, 12); }
       /* Kreuzung: nur wer sie reserviert hat, fährt hinein */ for (const kn of r.kn) { const [a, b, k] = kn; let u = a - c.s; if (u < -r.L / 2) u += r.L; else if (u > r.L / 2) u -= r.L; const l = b - a; if (u > 24 || u < -l - 6) continue; const da = hat(k, c); if (u < -l - 3) { if (da) los(k, c); continue; } if (da) continue; if (u < 0) { nimm(k, c, kn); continue; }
         const halt = 4 + c.v * c.v / 3.4, frei_ = geht(k, kn); if (frei_ && u < halt && frei > Math.min(u + l * .4, u + 6)) { nimm(k, c, kn); continue; } if ((!frei_ || u < halt) && u - 2.6 < frei) { frei = u - 2.6; if (!frei_) c.wegen = 'kreuzung'; } }
+      /* Ampel: bei Rot vor der Haltelinie stehen, bei Gelb nur, wenn ruhiges Bremsen noch reicht */ if (licht && r.halt) for (const [s, n, ph] of r.halt) { let u = s - c.s - 1.9; if (u < -r.L / 2) u += r.L; else if (u > r.L / 2) u -= r.L; if (u < -.8 || u > 42) continue; const f = licht(n, ph); if (f === 2 || f === 1 && u > c.v * c.v / 5) { if (u < frei) { frei = Math.max(0, u); c.wegen = 'ampel'; } } }
       const i = Math.floor(c.s / SCHRITT) % r.n, vz = Math.min(r.v[i], c.um > 0 ? 1.9 : 99, c.soll ? c.soll - 22 * Math.max(-.06, Math.min(.09, c.nick)) : 99, frei <= .3 ? 0 : Math.sqrt(2 * 2.6 * (frei - .3))), a = vz > c.v ? Math.min(vz - c.v, 1.9 * dt) : Math.max(vz - c.v, -(frei < 4 ? 8 : 4.5) * dt); c.v = Math.max(0, c.v + a); c.brems = a < -.4 * dt || c.v < .1; c.steht = c.v < .2 ? c.steht + dt : 0; c.s = (c.s + c.v * dt) % r.L; stelle(c); if (c.soll) radle(c, dt, dx0, dz0, a / dt); } }
-  return { schritt, wagen, raeder, quer, runden, knoten, erste, ort };
+  /** Ampeln aus ausbau.txt (gebiet/ampeln_sued.py) an die Regeln der Innenstadt anhängen: dieselbe Schaltung, dieselben Leute */
+  function ampeln(A, V) { const n0 = V.ampel.length; A.anlage.forEach((a, i) => { V.anlage.push(a); V.ampel.push({ ph: i % 2, t: i * 3.7 % 12, st: 0, quer: a[3], neu: true, will: -1, rand: a[4] + 34 }); }); runden.forEach((r, i) => { if (A.halt[i]?.length) r.halt = A.halt[i].map(([s, n, ph]) => [s, n + n0, ph]); }); for (const [j, n, ph] of A.quer) for (const q of quer[j]?.[0].quer || []) { q[2] = 0; q[3] = n + n0; q[4] = ph; } licht = V.farbe; return n0; }
+  return { ampeln, schritt, wagen, raeder, quer, runden, knoten, erste, ort };
 }

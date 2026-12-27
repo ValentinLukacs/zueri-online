@@ -4,6 +4,10 @@ import * as THREE from 'three';
 import { teile, kachel, speicher, RAND, LB } from './gebietrechnen.js';
 const V3 = THREE.Vector3, FB = 768, LF = 1024, W = 1536, H = 2048; // Kantenlängen: Fenster der Kollision, Fenster des Nachtlichts, Innenstadt
 export const BOX = { x0: -1792, x1: 256, z0: 1024, z1: 4864 };
+/** Quartier beim Bahnhof Enge: liegt westlich neben der Innenstadt, Zeilen -2 und -1 */
+export const WEST = { x0: -1280, x1: -768, z0: 512, z1: 1024 };
+/** Gehört dieser Ort zu den Kacheln? Sonst zur Innenstadt */
+export const draussen = (x, z) => z > 1024 || x < -768;
 const key = (c, r) => c + '_' + r;
 
 export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, belag, wasser, wald, moebel, schienen, hand, sperren, U, stufe, mobil, geaendert, punkte }) {
@@ -16,9 +20,9 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
 
   // ---------- Höhen und Hindernisse
   /** Höhe im 1-m-Feld; n zählt nach Norden (floor(-z)), 0 = nicht begehbar */
-  const zelle = (i, n) => { if (n >= -1024) { const a = i + W / 2, b = n + H / 2; return a < 0 || b < 0 || a >= W || b >= H ? 0 : stadt.walk[b * W + a]; } const r = -1025 - n >> 8, t = K.get(key(i >> 8, r)); return t?.h ? t.h[(1280 + 256 * r + n) * 256 + (i & 255)] : 0; };
+  const zelle = (i, n) => { if (n >= -1024 && i >= -W / 2) { const a = i + W / 2, b = n + H / 2; return a < 0 || b < 0 || a >= W || b >= H ? 0 : stadt.walk[b * W + a]; } const r = -1025 - n >> 8, t = K.get(key(i >> 8, r)); return t?.h ? t.h[(1280 + 256 * r + n) * 256 + (i & 255)] : 0; };
   function hoehe(x, z) { const u = x - .5, v = -z - .5, i = Math.floor(u), j = Math.floor(v), a = zelle(i, j), b = zelle(i + 1, j), c = zelle(i, j + 1), d = zelle(i + 1, j + 1); if (!a || !b || !c || !d) return null; const f = u - i, k = v - j; return ((a * (1 - f) + b * f) * (1 - k) + (c * (1 - f) + d * f) * k) / 100 - 10; }
-  function fest(x, z) { if (z <= 1024) return x < -W / 2 || x >= W / 2 ? true : stadt.fest(x, z); const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.s) return true; const i = Math.floor((x - c * 256) * 4), j = Math.min(1023, Math.floor((1280 + r * 256 - z) * 4)); return (t.s[j * 128 + (i >> 3)] >> (i & 7) & 1) === 1; }
+  function fest(x, z) { if (z <= 1024 && x >= -W / 2) return x >= W / 2 ? true : stadt.fest(x, z); const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.s) return true; const i = Math.floor((x - c * 256) * 4), j = Math.min(1023, Math.floor((1280 + r * 256 - z) * 4)); return (t.s[j * 128 + (i >> 3)] >> (i & 7) & 1) === 1; }
   /** Feste Dinge aus ausbau.txt in die Sperren der Kachel eintragen */
   function versperre(t) { const l = sperren?.get(key(t.c, t.r)); if (!l || !t.s || t.versperrt) return; t.versperrt = true; for (let k = 0; k < l.length; k += 2) { const i = Math.floor((l[k] - t.c * 256) * 4), j = Math.min(1023, Math.floor((1280 + t.r * 256 - l[k + 1]) * 4)), n = j * 128 + (i >> 3), b = 1 << (i & 7); t.s[n] |= b; if (t.s0) t.s0[n] |= b; } }
   /** Ein Feld von 25 cm sperren (1), öffnen (0) oder wieder wie geladen (-1) */
@@ -57,7 +61,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
     if (U.uNight.value > .01 && (lStand !== stand || Math.abs(p.x - lm[0]) > 190 || Math.abs(p.z - lm[1]) > 190)) lichtBauen(Math.round(p.x / 128) * 128, Math.round(p.z / 128) * 128); if (lm[0] < 1e8) { U.tLicht.value = LT; U.uLM.value.set(LF / 2 - lm[0], LF / 2 + lm[1], 1 / LF, 1 / LF); } }
 
   // ---------- Bild
-  const MA = new Uint8Array(8 * 15), maske = U.tMaske.value = new THREE.DataTexture(MA, 8, 15, THREE.RedFormat); maske.unpackAlignment = 1; maske.needsUpdate = true; let stand = 0; const arbeit = [];
+  const MA = new Uint8Array(8 * 17), maske = U.tMaske.value = new THREE.DataTexture(MA, 8, 17, THREE.RedFormat); maske.unpackAlignment = 1; maske.needsUpdate = true; let stand = 0; const arbeit = [];
   const M4 = (o, x, y, z, s) => { o.position.set(x, y, z); o.scale.setScalar(s); o.updateMatrix(); o.matrixAutoUpdate = false; };
   const kugel = (g, s, x0, y0, z0, x1, y1, z1) => { g.boundingSphere = new THREE.Sphere(new V3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).multiplyScalar(s), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 * s); };
   function aufbauen(t, R) {
@@ -73,7 +77,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
     if (hand) arbeit.push([t, () => { for (const o of hand.kachel(t.c, t.r, R.schild)) { o.userData.fein = 260; t.netze.push(o); scene.add(o); } }]);
     arbeit.push([t, () => nachreichen(t)]);
     arbeit.push([t, () => { t.wald = wald.dazu(R.baum, R.hecke); }]);
-    arbeit.push([t, () => { t.fertig = true; MA[t.r * 8 + t.c + 7] = 255; maske.needsUpdate = true; stand++; moebelNeu = true; geaendert(t); t.bereit?.(); }]);
+    arbeit.push([t, () => { t.fertig = true; MA[t.r * 8 + t.c + 23] = 255; maske.needsUpdate = true; stand++; moebelNeu = true; geaendert(t); t.bereit?.(); }]);
   }
   /** Strassenraum aus suedstrasse.js: kommt mit der Kachel oder, wenn sie schon steht, nachträglich */
   let strasse = null; const nachreichen = t => { if (!strasse || t.nachgereicht) return; t.nachgereicht = true; for (const o of strasse.kachel(t.c, t.r)) { o.userData.fein = o.userData.weit; t.netze.push(o); scene.add(o); } };
@@ -85,7 +89,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
     catch (e) { if (K.get(q.k) === t) { K.delete(q.k); t.bereit(); } console.error('Gebiet', q.k, e.message); fehler = performance.now(); }
   }
   let fehler = -1e9;
-  function abbauen(t) { K.delete(t.k); for (let i = arbeit.length - 1; i >= 0; i--) if (arbeit[i][0] === t) arbeit.splice(i, 1); for (const o of t.netze) { scene.remove(o); o.geometry.dispose(); } for (const f of t.weg) f(); if (t.wald) wald.weg(t.wald); if (t.fertig) { MA[t.r * 8 + t.c + 7] = 0; maske.needsUpdate = true; stand++; moebelNeu = true; } veraltet = true; geaendert(); t.bereit?.(); }
+  function abbauen(t) { K.delete(t.k); for (let i = arbeit.length - 1; i >= 0; i--) if (arbeit[i][0] === t) arbeit.splice(i, 1); for (const o of t.netze) { scene.remove(o); o.geometry.dispose(); } for (const f of t.weg) f(); if (t.wald) wald.weg(t.wald); if (t.fertig) { MA[t.r * 8 + t.c + 23] = 0; maske.needsUpdate = true; stand++; moebelNeu = true; } veraltet = true; geaendert(); t.bereit?.(); }
   const weg = (q, p, wo) => Math.min(weit(q, p.x, p.z), weit(q, wo.x, wo.z), anker && performance.now() < ankerBis ? weit(q, ...anker) : 1e9), weit = (q, x, z) => Math.hypot(Math.max(0, Math.abs(q.c * 256 + 128 - x) - 128), Math.max(0, Math.abs(1152 + q.r * 256 - z) - 128));
   let takt = 0; const reichweite = () => (mobil ? 250 : 330) + 150 * Math.min(1.2, stufe().k);
   /** Je Bild: was fehlt, wird geholt, was weit weg ist, abgebaut. p: Kamera, wo: Figur */
@@ -99,6 +103,8 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
   let hetzen = false, anker = null, ankerBis = 0;
   /** Alles im Umkreis von m Metern um x, z laden */
   async function bereit(x, z, m = 150) { hetzen = true; anker = [x, z]; ankerBis = performance.now() + 40000; try { for (let k = 0; k < 3; k++) await Promise.all(alle.filter(q => weit(q, x, z) < m).map(q => { if (!K.has(q.k)) holen(q); return K.get(q.k).fertig ? 0 : K.get(q.k).da; })); } finally { hetzen = false; ankerBis = performance.now() + 6000; } }
-  const drin = (x, z) => z > 1024 && hat.has(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)));
-  return { hoehe, fest, setze, ausbau: s => { strasse = s; for (const t of K.values()) { versperre(t); if (t.fertig) arbeit.push([t, () => nachreichen(t)]); } veraltet = true; }, karteBei, seeBei, wasserBei, schritt, bereit, drin, da: (x, z) => !!K.get(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)))?.fertig, K, stand: () => stand, info: () => ({ kacheln: K.size, fertig: [...K.values()].filter(t => t.fertig).length, arbeit: arbeit.length, faden: !!faden }), gras: (x, z) => { const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.g) return false; const i = Math.floor(x - c * 256), j = Math.floor(1280 + r * 256 - z); return (t.g[j * 32 + (i >> 3)] >> (i & 7) & 1) === 1; } };
+  const drin = (x, z) => draussen(x, z) && hat.has(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)));
+  /** Wohin die Fahrt führt: dort schon laden */
+  function voraus(x, z) { if (hetzen) return; anker = [x, z]; ankerBis = performance.now() + 3000; }
+  return { voraus, hoehe, fest, setze, ausbau: s => { strasse = s; for (const t of K.values()) { versperre(t); if (t.fertig) arbeit.push([t, () => nachreichen(t)]); } veraltet = true; }, karteBei, seeBei, wasserBei, schritt, bereit, drin, da: (x, z) => !!K.get(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)))?.fertig, K, stand: () => stand, info: () => ({ kacheln: K.size, fertig: [...K.values()].filter(t => t.fertig).length, arbeit: arbeit.length, faden: !!faden }), gras: (x, z) => { const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.g) return false; const i = Math.floor(x - c * 256), j = Math.floor(1280 + r * 256 - z); return (t.g[j * 32 + (i >> 3)] >> (i & 7) & 1) === 1; } };
 }

@@ -5,7 +5,7 @@ import { setzerei } from './schilder.js';
 import { markierungen } from './strasse.js';
 const k_ = (x, z) => Math.floor(x / 256) + '_' + Math.floor((z - 1024) / 256);
 /** Sammelt Quader und Stäbe mit Eckfarbe zu einem Netz */
-function topf() {
+export function topf() {
   const P = [], N = [], C = [];
   const vier = (a, b, c, d, f) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1; for (const q of [a, b, c, a, c, d]) { P.push(...q); N.push(n[0] / l, n[1] / l, n[2] / l); C.push(...f); } };
   return { vier,

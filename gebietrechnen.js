@@ -9,11 +9,13 @@ export function teile(b) {
   return L.map(q => { const J = kopf(q)[0]; return [J.c, J.r, q]; });
 }
 const kopf = b => { const l = new DataView(b.buffer, b.byteOffset).getUint32(0, true); return [JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + l))), 4 + l + 3 & ~3]; };
+/** Dreiecke in den Feldern q = [c, t, n, u0, u1, v0, v1] weglassen: dort stehen eigene Bauteile */
+function freihalten(g, J) { const mx = J.c * 256 + 128, mz = 1152 + J.r * 256, I = [], P = g.P; for (let i = 0; i < g.I.length; i += 3) { let x = 0, z = 0; for (let k = 0; k < 3; k++) { x += P[g.I[i + k] * 4]; z += P[g.I[i + k] * 4 + 2]; } x = x / 384 + mx; z = z / 384 + mz; if (!J.frei.some(q => { const a = x - q[0], b = z - q[1], u = a * q[2] + b * q[3], v = a * q[4] + b * q[5]; return u > q[6] && u < q[7] && v > q[8] && v < q[9]; })) I.push(g.I[i], g.I[i + 1], g.I[i + 2]); } g.I = g.I.constructor.from(I); }
 /** Eine Kachel fertig für die Grafikkarte und die Kollision */
 export function kachel(b) {
   const [J, a] = kopf(b), feld = k => { const q = J[k]; if (!q) return null; const T = TYP[q[0]], s = b.byteOffset + a + q[1]; return new T(b.buffer.slice(s, s + q[2] * T.BYTES_PER_ELEMENT)); };
   const R = { c: J.c, r: J.r, wl: J.wl, hoehe: J.hoehe, schild: J.schild, tram: J.tram, bahn: J.bahn, wasser: J.wasser, bench: J.bench, waste_basket: J.waste_basket, fountain: J.fountain, traffic_signals: J.traffic_signals, drinking_water: J.drinking_water };
-  { const { B, liste } = inhalt(feld('boden')); R.boden = liste.map(g => netz(B, g)); }
+  { const { B, liste } = inhalt(feld('boden')); R.boden = liste.map(g => netz(B, g)); if (J.frei?.length) R.boden.forEach(g => /^(mauer|stab|rand|bord)$/.test(g.name) && freihalten(g, J)); }
   const breiter = p => { const n = p.length / 3, o = new Int16Array(n * 4); for (let i = 0; i < n; i++) { o[i * 4] = p[i * 3]; o[i * 4 + 1] = p[i * 3 + 1]; o[i * 4 + 2] = p[i * 3 + 2]; } return o; };
   if (J.wp) { R.wp = breiter(feld('wp')); R.wu = feld('wu'); R.wr = Float32Array.from(feld('wr')); R.wi = feld('wi'); const l = feld('lauf'), n = Math.ceil(l.length / 8192); R.lauf = new Float32Array(n * 8192); R.lauf.set(l); }
   if (J.dp) { R.dp = feld('dp'); const n = feld('dn'), o = new Int8Array(n.length / 3 * 4); for (let i = 0; i < n.length / 3; i++) { o[i * 4] = n[i * 3]; o[i * 4 + 1] = n[i * 3 + 1]; o[i * 4 + 2] = n[i * 3 + 2]; } R.dn = o; R.di = feld('di'); }
