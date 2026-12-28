@@ -2,6 +2,7 @@
 import { figurEditor } from './editor.js';
 import { franken as geldText } from './geld.js';
 import { zurueckTaste } from './zurueck.js';
+import { adminAn } from './admin.js';
 import { hatStand, lies, neuesSpiel, FRISCH } from './spielstand.js';
 export const NAME = ['Züri', 'Online'], SPRUCH = 'D Stadt ghört dir.';
 export const BLICK = { x: 44, y: 9.6, z: 118, zx: 156, zz: 262, neigung: .06, zeit: 21.02 }; // dieselbe Kamera wie die Titelbilder data/titel1–4.webp
@@ -47,6 +48,7 @@ export function menue(s) {
       const t = document.createElement('dl'); t.className = 'tasten'; for (const o of r.orte) { const a = document.createElement('dt'), c = document.createElement('dd'); a.textContent = o.ort; c.textContent = `${Math.round(o.fps)} Bilder pro Sekunde, die langsamsten ${Math.round(o.tief)}`; t.append(a, c); } const txt = document.createElement('pre'); txt.textContent = r.text; txt.tabIndex = 0;
       const k = knopf('Ergebnis kopieren', async () => { try { await navigator.clipboard.writeText(r.text); k.textContent = 'Kopiert'; } catch { getSelection().selectAllChildren(txt); k.textContent = 'Markiert, bitte kopieren'; } }); b.append(g, u, t, k, txt); }); }, x => { p.textContent = `Leistungstest: ${x}`; }); };
   // Aufträge, Orte und Figur liegen im Handy. Die Figur bleibt als Seite, weil Handy, Spiegel und «Neues Spiel» sie von hier öffnen
+  const adminKnopf = () => knopf('Admin-Ansicht', async ev => { const b = ev.currentTarget; if (b.dataset.laedt) return; b.dataset.laedt = 1; b.textContent = 'Admin-Ansicht lädt noch'; const da = await s.admin().catch(() => false); delete b.dataset.laedt; b.textContent = da ? 'Admin-Ansicht' : 'Admin-Ansicht: hier nicht verfügbar'; });
   const seiten = {
     Figur: e => { body.add('figur'); s.anproben(true); figurEditor(e, s, knopf); if (!gedreht) { const d = document.createElement('p'); d.id = 'dreher'; d.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8 3 12l4 4M17 8l4 4-4 4M3.500 12h17"/></svg>${s.mobil ? 'Streichen dreht die Figur' : 'Ziehen dreht die Figur'}`; $('start').append(d); setTimeout(() => { if (!gedreht && d.isConnected) { s.drehen(.6); setTimeout(() => { if (!gedreht && d.isConnected) s.drehen(-.6); }, 650); } }, 700); } },
     Steuerung: e => { liste(s.mobil ? FINGER : TASTEN)(e); const h = document.createElement('h3'); h.textContent = 'Gamepad'; e.append(h); liste(PAD)(e); const los = s.einstieg?.(); if (los) e.append(knopf('Einstieg nochmals spielen', () => { spielen(); los(); })); },
@@ -55,7 +57,7 @@ export function menue(s) {
       const h = document.createElement('h3'); h.textContent = 'Grafik'; e.append(h); const G = s.grafik, n = document.createElement('p'); n.className = 'notiz'; const sag = () => { n.textContent = G.wahl === 'auto' ? `Passt sich deinem Gerät an, zurzeit ${G.STUFE.name}.` : 'Bleibt fest, auch wenn die Bildrate sinkt.'; };
       wahl(e, 'Stufe', [['auto', 'Automatisch'], ...Object.entries(G.STUFEN).filter(q => !q[1].nurAuto).map(([k, v]) => [k, v.name])], G.wahl, v => { G.setze(v); sag(); }); e.append(n); sag();
       wahl(e, 'Bilder pro Sekunde', [[30, 'Höchstens 30'], [60, 'Höchstens 60'], [0, 'Frei']], G.grenze, v => G.setzeGrenze(v)); wahl(e, 'Bildrate zeigen', [['aus', 'Nein'], ['an', 'Ja']], s.tempoanzeige.an ? 'an' : 'aus', v => s.tempoanzeige.setze(v === 'an')); e.append(knopf('Leistungstest starten', test));
-      if (document.fullscreenEnabled) e.append(knopf('Vollbild', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); })); },
+      if (document.fullscreenEnabled) e.append(knopf('Vollbild', () => { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); })); e.append(adminKnopf()); },
     Credits: async e => { const d = document.createElement('div'); e.append(d); try { d.innerHTML = await (await fetch('credits.html')).text(); } catch { d.textContent = 'Die Credits konnten nicht geladen werden.'; } }
   };
   const VORHER = { Figur: 'Deine Figur wartet auf dich', Einstellungen: 'Die Einstellungen kommen gleich' };
@@ -65,9 +67,10 @@ export function menue(s) {
     wahl(e, 'Deine Figur', [[false, 'Behalten'], [true, 'Neu gestalten']], false, v => figur = v); e.append(knopf('Neu beginnen', ev => { ev.currentTarget.disabled = true; ev.currentTarget.textContent = 'Einen Moment'; neuesSpiel(figur); }, 'ernst')); p('Der bisherige Spielstand lässt sich danach nicht zurückholen.', 'notiz'); });
   const bau = () => { nav.textContent = ''; if (body.contains('wartet')) { nav.append(knopf('Zurück zum Menü', warteAb)); return; }
     const z = !laeuft && s.zuletzt, da = laeuft || z || hatStand(), los = knopf(da ? 'Weiterspielen' : 'Neues Spiel', () => spielen(z || undefined), 'los'); if (z) { const k = document.createElement('small'); k.textContent = z[0]; los.append(k); } nav.append(los); if (da) nav.append(knopf('Neues Spiel', neu, 'neu'));
-    for (const k in seiten) if (k !== 'Figur') nav.append(knopf(k, VORHER[k] ? erst(() => zeigBlatt(k, seiten[k]), VORHER[k]) : () => zeigBlatt(k, seiten[k]))); };
+    for (const k in seiten) if (k !== 'Figur') nav.append(knopf(k, VORHER[k] ? erst(() => zeigBlatt(k, seiten[k]), VORHER[k]) : () => zeigBlatt(k, seiten[k]))); if (adminAn()) nav.append(adminKnopf()); };
   const auf = () => { document.exitPointerLock?.(); bau(); s.ctl.menu = true; body.add('menu'); const e = $('start'); e.hidden = false; e.offsetWidth; e.style.opacity = 1; nav.firstChild.focus({ preventScroll: true }); };
-  addEventListener('keydown', e => { if (!s.ctl.menu) return; if (e.code === 'Escape') { const f = danach; if (!zuBlatt() && laeuft) spielen(); else f?.(); e.stopImmediatePropagation(); return; }
+  const adminOffen = () => $('admin')?.hidden === false;
+  addEventListener('keydown', e => { if (!s.ctl.menu || adminOffen()) return; if (e.code === 'Escape') { const f = danach; if (!zuBlatt() && laeuft) spielen(); else f?.(); e.stopImmediatePropagation(); return; }
     if (body.contains('figur') && /^Arrow(Left|Right)$/.test(e.code)) { gedreht = true; $('dreher')?.remove(); s.drehen(e.code === 'ArrowLeft' ? -.16 : .16); e.preventDefault(); e.stopPropagation(); return; } const d = { ArrowDown: 1, ArrowUp: -1 }[e.code]; if (d && !e.target.matches('input')) { const l = [...(blatt.hidden ? nav : blatt).querySelectorAll('button')], i = l.indexOf(document.activeElement); l[(i + d + l.length) % l.length].focus(); e.preventDefault(); } e.stopPropagation(); }, true);
   // Figur drehen: mit dem Finger oder der Maus an der Figur ziehen, sie läuft weich aus. Zwei Finger oder das Mausrad holen sie heran, ein Doppeltipp stellt sie wieder gerade
   { const o = $('start'), F = new Map(); let v = 0, t = 0, weit = 0, tipp = 0, weg = 0, lauf = 0; const da = () => body.contains('figur') && !blatt.hidden, dreh = d => { s.drehen(d); if (!gedreht && (weg += Math.abs(d)) > .35) { gedreht = true; $('dreher')?.remove(); } }, spann = () => { const [a, b] = [...F.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
@@ -76,7 +79,7 @@ export function menue(s) {
     addEventListener('pointermove', e => { const q = F.get(e.pointerId); if (!q) return; const dx = e.clientX - q.x; q.x = e.clientX; q.y = e.clientY; if (F.size > 1) { const w = spann(); s.naeher?.((w - weit) / 170); weit = w; return; } const d = dx * .0125, dt = Math.max(1, e.timeStamp - t) / 1000; t = e.timeStamp; v = v * .6 + Math.max(-7, Math.min(7, d / dt)) * .4; dreh(d); });
     const los = e => { const q = F.get(e.pointerId); if (!q) return; F.delete(e.pointerId); if (F.size) { v = 0; return; } document.body.classList.remove('dreht'); if (Math.abs(e.clientX - q.x0) < 8 && e.timeStamp - q.t0 < 300) { v = 0; if (e.timeStamp - tipp < 380) { s.gerade?.(); tipp = 0; } else tipp = e.timeStamp; } else if (e.type === 'pointerup' && e.timeStamp - t < 60) aus(); }; addEventListener('pointerup', los); addEventListener('pointercancel', los);
     o.addEventListener('wheel', e => { if (da() && !blatt.contains(e.target)) s.naeher?.(-e.deltaY * .0016); }, { passive: true }); }
-  zurueckTaste(() => { if (body.contains('wartet')) { warteAb(); return true; } if (s.ctl.menu && blatt.hidden) return false; (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); return true; });
+  zurueckTaste(() => { if (body.contains('wartet')) { warteAb(); return true; } if (s.ctl.menu && blatt.hidden && !adminOffen()) return false; (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true, cancelable: true })); return true; });
   $('menuauf').onclick = auf; nav.hidden = false; auf();
   if (FRISCH === 'spiel') spielen(); else if (FRISCH === 'figur') erst(() => { danach = () => spielen(); zeigBlatt('Figur', seiten.Figur); }, VORHER.Figur)();
   return { auf, spielen, begonnen: false, /** Eine Seite direkt öffnen, etwa die Figur vor dem Spiegel */ zeige(n) { auf(); danach = () => spielen(); zeigBlatt(n, seiten[n]); },
