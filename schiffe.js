@@ -8,7 +8,7 @@ export function schleife(l, zu = true) { const n = l.length / 2, d = [0]; for (l
 const SEE = (() => { const l = []; for (let i = 0; i < 160; i++) { const w = i / 160 * 2 * Math.PI; l.push(95 + Math.cos(w) * 150, 1190 + Math.sin(w) * 350); } return schleife(l); })(), FLUSS = schleife(WEG);
 /** Weg bei gleichmässiger Fahrt, vor dem Wendepunkt im Norden wird gewartet */
 const weg = (t, T0) => { const u = FLUSS.L / TEMPO + HALT, k = ((t + T0) % u + u) % u; return k < HALT ? 0 : (k - HALT) * TEMPO; };
-export function flotte(t) { const o = []; for (let i = 0; i < 3; i++) o.push({ art: 'limmat', bahn: FLUSS, s: weg(t, i * (FLUSS.L / TEMPO + HALT) / 3), v: 1, l: 6.2 }); o.push({ art: 'see', bahn: SEE, s: t * 4.6 + 300, v: 1.3, l: 15 }); o.push({ art: 'see', fest: [-93, 785, Math.PI / 2] }); return o; }
+export function flotte(t) { const o = []; for (let i = 0; i < 3; i++) o.push({ art: 'limmat', bahn: FLUSS, s: weg(t, i * (FLUSS.L / TEMPO + HALT) / 3), v: 1, l: 6.2 }); o.push({ art: 'see', bahn: SEE, s: t * 4.6 + 300, v: 1.3, l: 15 }); o.push({ art: 'see', fest: [-63.4, 761.4, -1.128] }); return o; }
 
 export function schiffe({ scene, U, volk, teile, glas, cam, mobil, wasserAt }) {
   const S = {}, G = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), EINS = new THREE.Vector3(1, 1, 1);

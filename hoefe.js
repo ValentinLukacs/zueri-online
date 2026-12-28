@@ -10,6 +10,7 @@ const RASTER = 256, LISTEN = ['buegel', 'container', 'rund', 'beet', 'pingpong',
 
 /** falsch(q): dort steht inzwischen etwas anderes; fest(x, z): Feld von 25 cm sperren */
 export function hoefe({ scene, volk, groundAt, falsch, fest, belag }) {
+  { const f = falsch; falsch = q => f(q) || q[0] > 418.6 && q[0] < 431 && q[2] > 514.8 && q[2] < 527.2; } // Aussichtsterrasse (verweilen.js)
   const D = { weiss: daten.weiss }; for (const n of LISTEN) D[n] = (daten[n] || []).filter(q => !falsch(q));
   volk.dazuSued({ tisch: D.tisch, kuebel: D.kuebel, velo: D.velo, stand: [], trocken: [] }, orteSued(volk.F), fest); volk.D.auto.push(...D.park);
   const leute = (daten.leute || []).filter(q => !falsch(q.slice(1, 4))); volk.ich.stehDazu(leute);

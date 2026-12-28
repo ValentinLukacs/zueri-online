@@ -69,7 +69,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
   // Was wo steht und geht, liegt in der Regel fertig vor (vorrat.js); sonst wird es hier aus den Rohdaten bereinigt
   const D = nimm('leben', () => { const D = JSON.parse(new TextDecoder().decode(daten));
   for (const [n, r] of [['boot', 1.6], ['segel', 1.6], ['schwan', .8], ['sitz', .2], ['steht', .2], ['beet', .4], ['kuebel', .3], ['velo', .3]]) if (D[n]) D[n] = D[n].filter(q => !drin(q[0], q[2], r)); // der Uferweg ist frei
-  D.segel = D.segel.filter(q => Math.hypot(q[0] + 93, q[1] - 785) > 34 + q[3]); // Platz für das Schiff am Bürkliplatz
+  D.segel = D.segel.filter(q => Math.hypot(q[0] + 63.4, q[1] - 761.4) > 34 + q[3]); // Platz für das Schiff am Bürkliplatz
   D.sitz.push(...sitzend); D.velo.push(...velos); if (tunnel) { D.fahrt = D.fahrt.map(l => umGruben(durchTunnel(l, tunnel), tunnel)); D.gang = D.gang.map(l => umGruben(l, tunnel, 2, .7)); for (const k of ['auto', 'velo', 'steht', 'sitz', 'kuebel', 'parkfeld']) if (D[k]) { const w = D[k].filter(q => q[1] < 5.71 && k === 'velo' || !inGrube(tunnel, q[0], k === 'parkfeld' ? q[1] : q[2], .6)); if (w.length < D[k].length) D[k] = w; } }
   if (frei) { for (const k of ['velo', 'sitz', 'steht', 'cafe', 'kasten', 'kuebel', 'beet', 'stand', 'auto']) if (D[k]) D[k] = D[k].filter(q => !frei(q[0], q[2], k === 'auto' ? 1.2 : k === 'cafe' || k === 'stand' ? .7 : .35, k === 'kasten' ? q[1] - 1 : q[1])); D.gang.push(...gaenge); }
   // Fusswege, die über einen Treppenabgang führen, enden davor
