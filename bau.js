@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { GLSL_LICHT } from './licht.js';
 import { TUER_GLSL } from './flur.js';
+import { kannLoch } from './ohneloch.js';
 import { GLSL_NASS } from './regen.js';
 
 const RAUSCH = /* glsl */`
@@ -82,7 +83,7 @@ export function materialien(U, tex, licht) {
       if (art === 'boden') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if(film>.02&&uSsr>.5&&uArt.y<.5){ float dn=length(vViewPosition); if(dn<95.){ vec3 V=normalize(vW-cameraPosition),wn=normalize((vec4(normal,0.)*viewMatrix).xyz); wn=normalize(mix(wn,vec3(0.,1.,0.),.35+.5*pfu)); vec3 R=reflect(V,wn); if(R.y>.004){ vec4 sp=spiegel(vW,R,dn,.8+.4*bh(gl_FragCoord.xy)); float F=.02+.98*pow(1.-clamp(-V.y,0.,1.),5.); float st=film*mix(.30,1.,pfu)*sp.a*(1.-smoothstep(60.,95.,dn)); outgoingLight+=(sp.rgb-reflectedLight.indirectSpecular/max(F,.02)*.6)*F*st; outgoingLight=max(outgoingLight,0.); } } }
       #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'bau' + art + (stadt ? 1 : 0);
+    if (art === 'boden') kannLoch(m, 'tuer'); m.customProgramCacheKey = () => 'bau' + art + (stadt ? 1 : 0);
   };
   for (const [n, [k, r, st, von]] of Object.entries(STEIN)) {
     const f = tex[(von || n) + '_f'], nn = tex[(von || n) + '_n'];
