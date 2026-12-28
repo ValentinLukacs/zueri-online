@@ -17,6 +17,7 @@ import { ARTEN, autoArt } from './fahren.js';
 import { menschen } from './menschen.js';
 import { DUENN } from './duenn.js';
 import { arbeiter } from './arbeiter.js';
+import { tiere } from './tiere.js';
 import { anteil, autos, gaeste as tischeVoll, kafiOffen, kafiZahl, sitzzeit, markiseOffen } from './tageslauf.js';
 import { hunde, SPRUCH as HUNDEWORT } from './hunde.js';
 import * as Ferne from './ferne.js';
@@ -177,7 +178,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
   const roh = D.gang; if (gehwege) D.gang = D.gang.map(l => { let L = 0; for (let i = 2; i < l.length; i += 2) L += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); const e = gehwege[schluessel(l, L)]; if (e === undefined) return l; if (!e) return null; const n = []; let x = 0, z = 0; for (let i = 0; i < e.length; i += 2) n.push((x += e[i]) / 10, (z += e[i + 1]) / 10); return n; }).filter(Boolean);
   const JUNG = nr('jin', 'kofi', 'lea', 'mira', 'ravi', 'dario', 'sofie');
   const arbM = { mensch, ueber: (...a) => ueber(...a), sichtbar: (...q) => sichtbarN.push(q), nah: (...q) => merkeNah(...q) };
-  let takt8 = -1; const HU = hunde({ scene, U, boden: (x, z) => groundAt(x, z), mobil }); ich.hunde = HU; let hunde_ = 0; const ARB = ich.arbeit = arbeiter({ volk: { D, S, V_, ich, neuerSchwarm: (g, m = 1) => new Schwarm(scene, g, mat, m) }, scene, U, mobil, bg: () => BG, handOrt: (...a) => handOrt(...a), boden: (x, z) => groundAt(x, z), frei: (x, z) => !ich.zu?.(x, z) });
+  let takt8 = -1; const HU = hunde({ scene, U, boden: (x, z) => groundAt(x, z), mobil }); ich.hunde = HU; let hunde_ = 0; const TI = ich.tiere = tiere({ scene, U, mobil, boden: (x, z) => groundAt(x, z), frei: (x, z) => !ich.zu?.(x, z), hunde: HU, ich, ton: () => ich.klang }); const ARB = ich.arbeit = arbeiter({ kleid: (i, f) => kleid(i, f), tiere: () => TI, volk: { D, S, V_, ich, neuerSchwarm: (g, m = 1) => new Schwarm(scene, g, mat, m) }, scene, U, mobil, bg: () => BG, handOrt: (...a) => handOrt(...a), boden: (x, z) => groundAt(x, z), frei: (x, z) => !ich.zu?.(x, z) });
   /** art: 1 mit Hund, 2 joggt, 3 zu zweit; sonst wie im Quartier üblich */
   const gaenger = (l, i, art = 0) => { const n = l.length / 2, d = [0]; let mx = 0, mz = 0; for (let j = 0; j < n; j++) { mx += l[j * 2] / n; mz += l[j * 2 + 1] / n; if (j) d.push(d[j - 1] + Math.hypot(l[j * 2] - l[j * 2 - 2], l[j * 2 + 1] - l[j * 2 - 1])); } let r = 0; for (let j = 0; j < n; j++) r = Math.max(r, Math.hypot(l[j * 2] - mx, l[j * 2 + 1] - mz));
     const A = artVon(quartierBei(mx, mz)), G = A.wer, w = art === 2 ? 0 : art === 3 ? G.lauf + G.eil + G.handy + G.wagen + G.kind + .001 : art === 1 ? (zufall(i + 8) < .3 ? G.lauf + G.eil + G.handy + G.wagen + G.kind + .001 : 1) : zufall(i + 8); let f = nim(zufall(i * 7 + 3) < (A.jung || 0) ? JUNG : LEUTE, i + 11), c = nim(zufall(i * 5 + 1) < (A.jung || 0) ? ['geh5', 'geh2', 'geh4', 'geh5', 'geh1'] : ['geh1', 'geh2', 'geh3', 'geh4', 'bummeln', 'geh1', 'flott'], i + 5), f2 = -1, c2 = nim(['geh3', 'geh4', 'geh2', 'geh1'], i + 6), wagen = false; const L = d[n - 1], s1 = G.lauf, s2 = s1 + G.eil, s3 = s2 + G.handy, s4 = s3 + G.wagen, s5 = s4 + G.kind;
@@ -243,7 +244,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
     const trocken = U.uRegen.value < .35, kalt = WETTER.y > .5; for (const p of fest) if (!p.weg && (trocken || p[9]) && !(kalt && !p[9] && /^sitz/.test(p[5]) && zufall(p[1] * 3.1 + p[3]) > .25) && Math.abs(cam.x - p[1]) < R && wach(p, cam) && Math.abs(cam.z - p[3]) < R && Math.hypot(cam.x - p[1], cam.z - p[3]) < R) { let x = p[1], z = p[3]; if (ich.ort && ich.hinten && Math.hypot(cam.x - x, cam.z - z) < 2.3 && Math.hypot(ich.ort.x - x, ich.ort.z - z) > 1.2) continue; // steht der Kamera im Weg
       if (!/^sitz/.test(p[5]) && (ich.fahrt || p.ax)) { flucht(p, x, z, dt); const h = groundAt(x + p.ax, z + p.az); if (h !== null && Math.abs(h - p[2]) < .5) { x += p.ax; z += p.az; } } if (denktF(p, x, z, dt)) { const m = p.m ??= BG.person('steht'); if (p[0] !== m.f) { m.f = p[0]; m.sitzt = /^sitz/.test(p[5]) || p[5] === 'spielen' || p.weg !== undefined; m.kind = FG[p[0]].alter < .4; } BG.steher(m, x, z, p[2], p[4], dt); m.y = p[2]; if (Math.hypot(cam.x - x, cam.z - z) < 26) sichtbarN.push([m, p[0], m.X, p[2], m.Z, p]); const U_ = ueber(m, p[0], 'geh1', 0, p[5], t + p[6], 1, p[8]); V_.schau(m.kopf); if (U_[0] === 'geh1') mensch(p[0], m.X, p[2], m.Z, m.w, p[5], t + p[6], p[7], p[8]); else mensch(p[0], m.X, p[2], m.Z, m.w, U_[0], U_[1], p[7], p[8], U_[2], U_[3], U_[4]); }
       else mensch(p[0], x, p[2], z, p[4], p[5], t + p[6], p[7], p[8]); }
-    ich.platz?.zeichne?.(cam, t, dt); ARB.zeichne(cam, t, dt, arbM);
+    ich.platz?.zeichne?.(cam, t, dt); ARB.zeichne(cam, t, dt, arbM); TI.zeichne(cam, dt);
     if (spiel && trocken) S.gitarre.setze(lage(spiel[0], spiel[1], spiel[2], spiel[3]));
     ich.fz?.zeichne(cam, dt); ich.tram?.zeichne(cam, t); ich.zeichne?.(cam, (x, y, z, a) => S.schirm.setze(lage(x, y, z, a, 1, 1, 1, .10, 0), F.schirm[1])); ich.auftrag?.zeichne(cam); ich.raum?.zeichne(cam); ich.polizei?.zeichne(cam); ich.rennen?.zeichne(cam); V_.zeit.value = t; HU.fertig(); V_.fertig(); }
   /** Wer in Reichweite vor einem steht. blick: Richtung der Kamera */
@@ -251,7 +252,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
   const steht_ = m => m > .5;
   /** Der Hund vor einem, und was geschieht, wenn man ihn streichelt */
   ich.hundBei = b => !ich.ort || ich.fahrt || ich.unten ? null : HU.beiMir(ich.ort, b); ich.gestreichelt = 0;
-  ich.streichle = ([h, o]) => { h.lieb = 6; ich.gestreichelt++; ich.beiHund?.(h); const m = o.m; if (!m) return; m.halt = Math.max(m.halt, 6.4); m.schau = 5; m.dreh = 4; m.takt = 12; m.art_ = 1; m.kind = false; const s = HUNDEWORT[(hunde_++ + Math.floor(ich.t)) % HUNDEWORT.length].map(q => q.replaceAll('{n}', h.name)); setTimeout(() => ich.sagt?.(m, s), 900); };
+  ich.streichle = ([h, o]) => { h.lieb = 6; ich.gestreichelt++; ich.beiHund?.(h); const m = o.m; if (!m) { if (h.wer === 'katze') TI.dank(h); return; } m.halt = Math.max(m.halt, 6.4); m.schau = 5; m.dreh = 4; m.takt = 12; m.art_ = 1; m.kind = false; const s = HUNDEWORT[(hunde_++ + Math.floor(ich.t)) % HUNDEWORT.length].map(q => q.replaceAll('{n}', h.name)); setTimeout(() => ich.sagt?.(m, s), 900); };
   ich.gruess = q => { if (q[5].plan) return ARB.gruss(q[5]); const [m, f, , , , o] = q, c = Array.isArray(o) ? o[5] : o.c; m.art_ = 1; BG.gruesse(m, { kind: FG[f].alter < .4, telefon: /telefon/.test(c), eilig: /eilig|renn/.test(c), regen: U.uRegen.value > .3, stunde: ich.stunde }); };
   /** Sitzt auf diesem Platz schon jemand? */
   ich.besetzt = (x, z) => fest.some(p => !p.weg && p.da !== false && /^sitz/.test(p[5]) && Math.abs(p[1] - x) < .62 && Math.abs(p[3] - z) < .62 && Math.hypot(p[1] - x, p[3] - z) < .62 && U.uRegen.value < .35);
