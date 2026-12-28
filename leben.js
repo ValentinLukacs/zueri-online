@@ -275,7 +275,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
     ich.polizei?.zeichneWagen(p, dt); gehen(t, dt, p);
     D.segel.forEach((q, i) => { const s = Math.sin(t * 1.4 / q[3] + i), r = s * q[3], a = q[2] + (Math.cos(t * 1.4 / q[3] + i) < 0 ? Math.PI : 0); S[Math.hypot(q[0] - p.x, q[1] - p.z) < 130 ? 'boot_3' : 'boot_3_f'].setze(lage(q[0] + Math.cos(q[2]) * r, 5.75 + Math.sin(t * .9 + i) * .04, q[1] - Math.sin(q[2]) * r, a, 1, 1, 1, Math.sin(t * .7 + i) * .012, .10), F.boot[q[4]]); });
 const schwimmt = (q, i, n, r, w, g) => { const f = q[3] + t * w * (i % 2 ? 1 : -1) + i, R = r * (.7 + .6 * zufall(i + 60)), v = i % 2 ? f : f + Math.PI; S[n].setze(lage(q[0] + Math.sin(f) * R, q[1] + Math.sin(t * 1.3 + i) * .012, q[2] + Math.cos(f) * R, v, g, g, g, Math.sin(t * 1.1 + i) * .015, Math.sin(t * 1.5 + i * 2) * .03)); };
-    D.schwan.forEach((q, i) => { if (Math.hypot(q[0] - p.x, q[2] - p.z) < 170) schwimmt(q, i, 'schwan3', 1.4, .11, 1.12); }); enten.forEach((q, i) => { if (Math.hypot(q[0] - p.x, q[2] - p.z) < 90) schwimmt(q, i, 'ente_' + q[4], .8, .16, 1.1); });
+    D.schwan.forEach((q, i) => { if (Math.hypot(q[0] - p.x, q[2] - p.z) < 170) q[4] ? S.schwan3.setze(lage(q[0], q[1], q[2], q[3] + Math.sin(t * .7) * .25, 1.12, 1.12, 1.12, 0, 0)) : schwimmt(q, i, 'schwan3', 1.4, .11, 1.12); }); enten.forEach((q, i) => { if (Math.hypot(q[0] - p.x, q[2] - p.z) < 90) schwimmt(q, i, 'ente_' + q[4], .8, .16, 1.1); });
     D.moewe.forEach((q, i) => { const a = q[5] + t * q[4]; S.moewe.setze(lage(q[0] + Math.cos(a) * q[3], q[2] + Math.sin(t * .3 + i) * 2.5, q[1] - Math.sin(a) * q[3], a + Math.PI / 2, 1.5, 1.5, 1.5, 0, -.35), null, null, null, null, 0, i * 1.7); });
     for (const n in S) if (!RN.has(n)) S[n].fertig();
   } };
