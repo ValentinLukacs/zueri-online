@@ -1,6 +1,6 @@
 // Velofahrende auf den Strassen, ohne Grafik: rechts am Rand fahren, an der Kolonne vorbei nach vorne, bei Rot und am Streifen halten, Vortritt geben, Handzeichen vor dem Abbiegen.
 // Sie fahren auf den Wegen der Autos. Wie weit rechts Platz ist, steht in data/velospur.txt (pipeline/velospur.py). Rechnet nach verkehr.js im selben Bild.
-import { FERN } from './verkehr.js';
+import { FERN, rolle, sanft } from './verkehr.js';
 export const MASS = {
   /** Ein Velo je so viele Meter Fahrweg */ JE: 330, HALB: .9,
   /** Anfahren, ruhig bremsen, Notbremse (m/s²) */ AN: 1.1, BREMS: 2.2, NOT: 5,
@@ -18,7 +18,7 @@ export function velofahrer({ V, wege, punkt, spur, zufall, anteil = 1 }) {
   /** Platz rechts bei s, vorausschauend das Engste der nächsten Meter */
   const platz = (c, s) => { const l = spur[c.wi], a = Math.floor(s / 3); let m = 99; for (let i = Math.max(0, a - 1); i <= a + 3; i++) m = Math.min(m, l[Math.min(i, l.length - 1)]); return Math.min(M.RECHTS, m / 10); };
   /** Lage bei Strecke s mit Abstand q nach rechts */
-  const ort = (w, s, q, o) => { punkt(w, s - .7, R); punkt(w, s + .7, o); const dx = o[0] - R[0], dz = o[2] - R[2], l = Math.hypot(dx, dz) || 1; o[0] = (o[0] + R[0]) / 2 - dz / l * q; o[1] = (o[1] + R[1]) / 2; o[2] = (o[2] + R[2]) / 2 + dx / l * q; o[3] = dx / l; o[4] = dz / l; o[5] = (o[1] - R[1]) * 2 / l; return o; };
+  const ort = (w, s, q, o) => { punkt(w, s - .7, R); punkt(w, s + .7, o); const dx = o[0] - R[0], dz = o[2] - R[2], l = Math.sqrt(dx * dx + dz * dz) || 1; o[0] = (o[0] + R[0]) / 2 - dz / l * q; o[1] = (o[1] + R[1]) / 2; o[2] = (o[2] + R[2]) / 2 + dx / l * q; o[3] = dx / l; o[4] = dz / l; o[5] = (o[1] - R[1]) * 2 / l; return o; };
   function fahre(c, dt, leute) {
     const W = V.weg[c.wi], vorn = c.s + M.HALB, bw = c.v * c.v / (2 * M.BREMS); let D = 99, vVor = 0, grund = 0; c.geist = Math.max(0, (c.geist || 0) - dt); const halt = (d, g, v = 0) => { if (d < D) { D = d; grund = g; vVor = v; } };
     // 1. Abbiegen: zeigen, vor dem Linksabbiegen einspuren
@@ -49,5 +49,5 @@ export function velofahrer({ V, wege, punkt, spur, zufall, anteil = 1 }) {
     c.lenk += (kl(-.7, .7, -dreh * 1.05 / Math.max(1, c.v)) - c.lenk) * Math.min(1, dt * 6); c.roll += (kl(-.3, .3, -dreh * c.v / 9.8) - c.roll) * Math.min(1, dt * 5); c.halt = kl(0, 1, c.halt + dt * (c.v > .7 ? -4 : 3)); const tritt = c.halt > .3 || a < -.6 || P[5] < -.05 ? 0 : kl(.5, 1.4, c.v / 4.6); c.tritt += (tritt - c.tritt) * Math.min(1, dt * 6); c.k = (c.k + dt * 6.28319 * c.tritt) % 6.28319; if (c.halt > .3 && c.tritt < .1) c.k += Math.min(((5.783 - c.k) % 6.28319 + 6.28319) % 6.28319, 5 * dt); c.rad = (c.rad + c.v * dt / .345) % 6.28319; c.hand += kl(-dt * 3.2, dt * 3.2, c.zeigt - c.hand);
   }
   const stadt = velos.slice(); /* dazu kommen die Velos der Aussenquartiere aus suedleben.js, die rechnen selbst */
-  return { velos, stadt, klingeln, /** Weit weg genügt jedes vierte Bild */ step(dt, cam) { klingeln.length = 0; bild++; cam_ = cam; if (dt > 0) for (const c of stadt) { c.dt += dt; if (Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) > FERN && (c.id + bild) % 4 && c.dt < .15) { if (!c.weg) { c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; } continue; } fahre(c, c.dt); c.dt = 0; } } };
+  return { velos, stadt, klingeln, /** Weit weg genügt jedes vierte Bild */ step(dt, cam) { klingeln.length = 0; bild++; cam_ = cam; if (dt > 0) for (const c of stadt) { c.dt += dt; if (V.dran && c.dt < .034 || c.dt < .06 && Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) > 80) { /* die Autos sind dran, oder es ist weiter weg: weiterrollen */ if (!c.weg) { rolle(c, dt); c.k = (c.k + dt * 6.28319 * c.tritt) % 6.28319; c.rad = (c.rad + c.v * dt / .345) % 6.28319; } continue; } if (Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) > FERN && (c.id + bild) % 4 && c.dt < .15) { if (!c.weg) rolle(c, dt); continue; } const d = c.dt; sanft(c, d, dt, () => fahre(c, d)); c.dt = 0; } } };
 }

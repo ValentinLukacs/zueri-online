@@ -9,7 +9,9 @@ import * as THREE from 'three';
 const STUFEN = [18, 45, 110, 260], stufe = d => { let i = 0; while (i < STUFEN.length && d > STUFEN[i]) i++; return i; };
 const rang = q => { if (q.material.uniforms?.rayleigh) return 20; /* der Himmel zuletzt: nur, wo nichts davor steht */ if (q.object.userData.rang) return q.object.userData.rang; const g = q.object.geometry, r = g.boundingSphere?.radius ?? 1e6, s = q.object.scale.x; return (q.material.alphaTest > 0 ? 8 : 0) + (r * s > 220 ? 6 : stufe(q.z - r * s)); };
 /** Reihenfolge für undurchsichtige Netze (renderer.setOpaqueSort) */
-export const vonVorn = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rang(a) - rang(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
+let zug = 0; /** Je Bild einmal: Der Rang eines Netzes wird beim Sortieren nur einmal gerechnet */ export const neuesBild = () => { zug++; };
+const rang1 = q => { const u = q.object.userData; if (u.zug !== zug) { u.zug = zug; u.rg = rang(q); } return u.rg; };
+export const vonVorn = (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || rang1(a) - rang1(b) || a.material.id - b.material.id || a.z - b.z || a.id - b.id;
 
 /** Material m kann Löcher haben. art: 'tuer' (uTor, uTorB) oder 'kapp' (uKapp, uKappL) */
 export const kannLoch = (m, art) => { m.userData.loch = art; return m; };

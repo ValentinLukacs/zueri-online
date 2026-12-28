@@ -1,5 +1,15 @@
 // Bäume, Hecken, Büsche, Wiesen, Schilf und Enten. Daten: bau/baeume.py, bau/blaetter.py, scripts/natur.py
 import * as THREE from 'three';
+/** three rechnet für jeden Baum in jedem Bild Lage und Hüllkugel neu. Bäume stehen: Die Kugeln werden gemerkt und nur neu gerechnet, wenn sich einer ändert */
+function flink(B, max) {
+  const K = new Float32Array(max * 4), neu = new Uint8Array(max).fill(1), M = new THREE.Matrix4(), S = new THREE.Sphere(), F = new THREE.Frustum(), E = new Float32Array(24), lage = B.setMatrixAt, form = B.setGeometryIdAt;
+  B.setMatrixAt = function (i, m) { neu[i] = 1; return lage.call(this, i, m); }; B.setGeometryIdAt = function (i, g) { neu[i] = 1; return form.call(this, i, g); };
+  B.onBeforeRender = (r, s, cam, g) => {
+    const byte = g.index.array.BYTES_PER_ELEMENT, I = B._instanceInfo, ab = B._multiDrawStarts, zahl = B._multiDrawCounts, G = B._geometryInfo, wer = B._indirectTexture.image.data; F.setFromProjectionMatrix(M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), r.coordinateSystem); F.planes.forEach((e, i) => { E[i * 4] = e.normal.x; E[i * 4 + 1] = e.normal.y; E[i * 4 + 2] = e.normal.z; E[i * 4 + 3] = e.constant; }); let n = 0;
+    for (let i = 0; i < I.length; i++) { const q = I[i]; if (!q.visible || !q.active) continue; const k = i * 4; if (neu[i]) { neu[i] = 0; B.getMatrixAt(i, M); B.getBoundingSphereAt(q.geometryIndex, S).applyMatrix4(M); K[k] = S.center.x; K[k + 1] = S.center.y; K[k + 2] = S.center.z; K[k + 3] = -S.radius; } const x = K[k], y = K[k + 1], z = K[k + 2], w = K[k + 3]; let e = 0; for (; e < 24; e += 4) if (E[e] * x + E[e + 1] * y + E[e + 2] * z + E[e + 3] < w) break; if (e < 24) continue; const f = G[q.geometryIndex]; ab[n] = f.start * byte; zahl[n] = f.count; wer[n++] = i; }
+    B._indirectTexture.needsUpdate = true; B._multiDrawCount = n; B._visibilityChanged = false;
+  };
+}
 import { BAUM, WIESE } from './stil.js';
 import { GLSL_LICHT } from './licht.js';
 const RA = `float hn(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);} float vnn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hn(i),hn(i+vec2(1,0)),f.x),mix(hn(i+vec2(0,1)),hn(i+vec2(1,1)),f.x),f.y);}`;
@@ -46,7 +56,7 @@ export async function natur({ sicht, scene, U, buf, daten, baeume, farbe, normal
   tief.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aC;').replace('#include <begin_vertex>', '#include <begin_vertex>' + KRONE); };
   { const vor = tief.onBeforeCompile; tief.onBeforeCompile = s => { vor(s); s.uniforms.uWinter = U.uWinter; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vArtL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvArtL=vec2(aC.y,aC.w*12.75);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vArtL;uniform vec4 uWinter;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif(uWinter.y>.5&&vArtL.x<.5&&vArtL.y<6.5)discard;'); }; }
   const gras = {}; let nv = 0, ni = 0; for (const g of geo) { nv += g.attributes.position.count; ni += g.index.count; }
-  const B = new THREE.BatchedMesh(N, nv, ni, mat); B.customDepthMaterial = tief; B.castShadow = B.receiveShadow = true; B.sortObjects = false; B.frustumCulled = false; const gid = geo.map(g => B.addGeometry(g));
+  const B = new THREE.BatchedMesh(N, nv, ni, mat); flink(B, N); B.customDepthMaterial = tief; B.castShadow = B.receiveShadow = true; B.sortObjects = false; B.frustumCulled = false; const gid = geo.map(g => B.addGeometry(g));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), P = new THREE.Vector3(), S = new THREE.Vector3(), F = new THREE.Color(), z = i => { const s = Math.sin(i * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
   const stand0 = [], pos = new Float32Array(N * 3), typ = new Uint8Array(N), lod = new Int8Array(N).fill(2); let k = 0;
   const setze = (t, x, y, zz, a, sx, sy, sz, c) => { const id = B.addInstance(gid[t * 3 + 2]); B.setMatrixAt(id, M.compose(P.set(x, y, zz), Q.setFromAxisAngle(Y, a), S.set(sx, sy, sz))); B.setColorAt(id, c); pos.set([x, y, zz], k * 3); typ[k++] = t; };
@@ -56,7 +66,7 @@ export async function natur({ sicht, scene, U, buf, daten, baeume, farbe, normal
   scene.add(B);
   /** Bäume und Hecken der Aussenquartiere: gleiche Formen, aber Plätze kommen und gehen mit den Kacheln */
   function wald(max) {
-    const B = new THREE.BatchedMesh(max, nv, ni, mat); B.customDepthMaterial = tief; B.castShadow = B.receiveShadow = true; B.sortObjects = false; B.frustumCulled = false; const gid = geo.map(g => B.addGeometry(g)), L = new Map(), alt = new THREE.Vector3(1e9, 0, 0); let voll = 0; scene.add(B);
+    const B = new THREE.BatchedMesh(max, nv, ni, mat); flink(B, max); B.customDepthMaterial = tief; B.castShadow = B.receiveShadow = true; B.sortObjects = false; B.frustumCulled = false; const gid = geo.map(g => B.addGeometry(g)), L = new Map(), alt = new THREE.Vector3(1e9, 0, 0); let voll = 0; scene.add(B);
     const einer = (t, x, y, zz, a, sx, sy, sz) => { if (voll >= max) return; voll++; const id = B.addInstance(gid[t * 3 + 2]); B.setMatrixAt(id, M.compose(P.set(x, y, zz), Q.setFromAxisAngle(Y, a), S.set(sx, sy, sz))); B.setColorAt(id, F); L.set(id, [x, y, zz, t, 2]); return id; };
     return { netz: B, zahl: () => voll,
       /** baum: x, y, z, Höhe, Kronenradius, Art. hecke: x, y, z, Winkel, Länge, Höhe. Gibt die Plätze zurück */

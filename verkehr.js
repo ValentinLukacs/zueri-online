@@ -6,6 +6,21 @@ export const MASS = {
   GRUEN: 17, QUER: 13, GELB: 3, RAEUM: 2, TRAM: 14, FUSS: 9,
   /** So lange wartet ein Auto hinter der Spielfigur, bis es hupt, und bis es ausweicht */ HUPT: 2.6, WEICHT: 5, GEDULD: 13,
   /** Zwei warten aufeinander: nach so vielen Sekunden schlüpft einer vorbei, und nach so vielen verschwindet er, wenn niemand hinsieht (ab so vielen Metern) */ KNOTEN: 16, FORT: 38, FORT_AB: 120 };
+/** Ein Bild lang ohne Entscheid weiterrollen, mit dem letzten wirklichen Tempo und auf dem Bogen der letzten Kurve.
+    c.r: gerechnete Lage (x, y, z), Tempo je Achse, und der kleine Rest e, um den das Bild noch daneben liegt */
+export const rolle = (c, dt) => { let r = c.r; if (!r) { const v = c.v; r = c.r = { x: c.x, y: c.y, z: c.z, vx: c.dx * v, vy: 0, vz: c.dz * v, ex: 0, ey: 0, ez: 0, hx: c.dx, hz: c.dz, w: 0, ew: 0 }; }
+  const d = r.w * dt, a = r.vx, h = r.hx, k = Math.exp(-dt * 9); if (d) { const l = 1 / Math.sqrt(1 + d * d); r.vx = (a + r.vz * d) * l; r.vz = (r.vz - a * d) * l; r.hx = (h + r.hz * d) * l; r.hz = (r.hz - h * d) * l; }
+  r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt; r.ex *= k; r.ey *= k; r.ez *= k; r.ew *= k; zeige(c, r); };
+const zeige = (c, r) => { c.x = r.x + r.ex; c.y = r.y + r.ey; c.z = r.z + r.ez; const e = r.ew; if (e) { const l = 1 / Math.sqrt(1 + e * e); c.dx = (r.hx + r.hz * e) * l; c.dz = (r.hz - r.hx * e) * l; } else { c.dx = r.hx; c.dz = r.hz; } };
+/** Entscheiden mit f, ohne dass man einen Ruck sieht: Der kleine Unterschied zwischen gerollter und gerechneter Lage verschwindet weich.
+    d: Zeit seit dem letzten Entscheid, rest: davon noch nicht gerollt */
+export function sanft(c, d, rest, f) {
+  if (c.weg || !(d > 0)) { c.r = null; c.t = null; f(); return; } rolle(c, rest); const r = c.r, x = c.x, y = c.y, z = c.z, a = c.dx, b = c.dz, t = c.t; if (t) { c.dx = t.dx; c.dz = t.dz; } f(); if (c.weg) { c.r = null; c.t = null; return; }
+  const n = c.t = t || {}, war = t && t.x !== undefined, gx = c.x - n.x, gy = c.y - n.y, gz = c.z - n.z; r.x = c.x; r.y = c.y; r.z = c.z; r.hx = c.dx; r.hz = c.dz; r.ex = x - c.x; r.ey = y - c.y; r.ez = z - c.z;
+  if (!war || gx * gx + gz * gz > (d * 18 + .3) ** 2 || r.ex * r.ex + r.ey * r.ey + r.ez * r.ez > .5) { r.ex = r.ey = r.ez = r.ew = r.w = 0; r.vx = c.dx * c.v; r.vz = c.dz * c.v; r.vy = 0; }
+  else { r.vx = gx / d; r.vy = gy / d; r.vz = gz / d; r.w = Math.max(-1.5, Math.min(1.5, (c.dx * n.dz - c.dz * n.dx) / d)); r.ew = c.dx * a + c.dz * b > .8 ? -(c.dx * b - c.dz * a) : 0; }
+  n.x = c.x; n.y = c.y; n.z = c.z; n.dx = c.dx; n.dz = c.dz; zeige(c, r);
+}
 /** Ab hier rechnen Fahrzeuge nur jedes vierte Bild (m, Summe beider Achsen) */ export const FERN = 200;
 const ZELLE = 8, NX = 220, NZ = 280, MAX = 6000;
 /** Farbe einer Ampelanlage für eine Fahrtrichtung (Winkel im Plan) */
@@ -45,8 +60,12 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
   function naechstes(c, x, z, y, r, nurFahrend) { const i0 = kl(0, NX - 1, Math.floor((x - 2.6) / ZELLE) + NX / 2), i1 = kl(0, NX - 1, Math.floor((x + 2.6) / ZELLE) + NX / 2), j0 = kl(0, NZ - 1, Math.floor((z - 2.6) / ZELLE) + NZ / 2), j1 = kl(0, NZ - 1, Math.floor((z + 2.6) / ZELLE) + NZ / 2);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let o = kopf[j * NX + i]; o >= 0; o = nach[o]) { if (WER[o] === c.id || Math.abs(OY[o] - y) > 2.6) continue; const dx = OX[o] - x, dz = OZ[o] - z, e = r + OR[o]; if (dx * dx + dz * dz < e * e && (!nurFahrend || Math.abs(VX[o]) + Math.abs(VZ[o]) > .5)) return o; } return -1; }
   /** w: { trams: [[x,z,dx,dz,y]…], tramVor: [{x,z,dx,dz,v,y,l}], ich: {x,y,z}|null, fahrt, leute: [x,y,z,…], cam } */
+  /* Entschieden wird in jedem zweiten Bild (bei 60 Bildern je Sekunde 30-mal, bei 35 noch 17-mal). Dazwischen rollt jeder Wagen auf
+     seinem Bogen weiter, die Lage springt dabei nicht: der nächste Entscheid rechnet mit der ganzen vergangenen Zeit. Velos entscheiden im anderen Bild */
+  kopf.fill(-1); let gestaut = 0, ruhig = true; const nah = [];
   function step(dt, w) {
-    if (!(dt > 0)) return; schalte(dt, w.tramVor); kopf.fill(-1); nO = 0; zaehler.huper.length = 0;
+    if (!(dt > 0)) return; zaehler.huper.length = 0; if (!ruhig && gestaut + dt < .034) { ruhig = true; gestaut += dt; for (const c of wagen) if (!c.weg) { c.offen = (c.offen || 0) + dt; rolle(c, dt); } return; } ruhig = false; dt += gestaut; const eben = gestaut; gestaut = 0;
+    schalte(dt, w.tramVor); kopf.fill(-1); nO = 0;
     for (const m of w.trams) for (let u = -2; u <= 2; u++) dazu(m[0] + m[2] * u * 1.35, m[1] + m[3] * u * 1.35, m[4], 1.45, m[2] * m[5], m[3] * m[5], TRAM);
     // Wo das Tram in den nächsten Sekunden ist: Querende warten schon vorher
     for (const q of w.tramVor) if (q.v > .4) for (const p of q.vor) dazu(p[0], p[2], p[1], 1.6, q.dx * q.v, q.dz * q.v, TRAM);
@@ -57,7 +76,8 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     // Wer ist an welcher Kreuzung
     for (const z of zonen) z.da.length = 0; for (const c of wagen) { if (c.weg) continue; const Z = weg[c.wi].z; let i = c.zi || 0; if (i >= Z.length || i && c.s - M.HALB < Z[i - 1].b) i = 0; while (i < Z.length && c.s - M.HALB > Z[i].b) i++; c.zi = i; const z = Z[i]; c.z0 = null; if (z && z.a - c.s < 75) { c.z0 = z; c.drin = c.s + M.HALB > z.a; zonen[z.n].da.push(c); } }
     // Ausser Sichtnähe genügt jedes vierte Bild; dazwischen rollt der Wagen geradeaus weiter, damit er in der Ferne nicht ruckt
-    bild++; const voll = w.anteil ?? 1; for (const c of wagen) { if (voll < 1 && !c.weg && c.id * .6180339 % 1 > voll + .02 && w.cam && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > 260) { c.weg = true; continue; } /* zu dieser Stunde daheim: verschwindet nur weit weg */ c.offen = (c.offen || 0) + dt; if (w.cam && (c.id + bild) % 4 && c.offen < .15 && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > FERN) { if (!c.weg) { c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; } continue; } const d = c.offen; c.offen = 0; fahre(c, d, w); }
+    bild++; const voll = w.anteil ?? 1; for (const c of wagen) { if (voll < 1 && !c.weg && c.id * .6180339 % 1 > voll + .02 && w.cam && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > 260) { c.weg = true; continue; } /* zu dieser Stunde daheim: verschwindet nur weit weg */ c.offen = (c.offen || 0) + dt - eben; const fern = w.cam ? Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) : 0; if (fern > FERN && (c.id + bild) % 4 && c.offen < .15 || fern > 100 && (c.id + bild) % 2 && c.offen < .075) { if (!c.weg) rolle(c, dt - eben); continue; } const d = c.offen; c.offen = 0; sanft(c, d, dt - eben, () => fahre(c, d, w)); }
+    nah.length = 0; if (w.cam) for (const c of wagen) if (!c.weg && Math.abs(c.x - w.cam.x) < 160 && Math.abs(c.z - w.cam.z) < 160) nah.push(c);
   }
   function fahre(c, dt, w) {
     const W = weg[c.wi]; if (c.weg) { if (w.anteil < 1 && c.id * .6180339 % 1 > w.anteil) return; punkt(c.w, 3, P); if (naechstes(c, P[0], P[2], P[1], 6) >= 0) return; c.weg = false; c.s = 0; c.v = 6; c.b = 0; lege(c); koerper(c); }
@@ -95,15 +115,15 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     c.b = (c.b || 0) + (a - (c.b || 0)) * Math.min(1, dt * (a < -3 ? 14 : 6)); const va = c.v; c.v = Math.max(0, c.v + (a < 0 ? Math.min(a, c.b) : Math.min(a, Math.max(c.b, .1))) * dt); if (c.v < .03 && a <= 0) c.v = 0; c.bremst = c.v < .3 || c.b < -.55;
     if (c.v < .2 && (grund === 1 ? !c.reiht : grund > 3 && grund !== 5)) { c.steht = (c.steht || 0) + dt; if (c.steht > M.GEDULD + zufall(c.id) * 5) { c.steht = 0; c.schleich = 3; zaehler.stau++; } } else if (c.v > 1.5) c.steht = 0;
     c.s += (va + c.v) / 2 * dt; if (c.s > c.w.L) { c.weg = true; c.x = c.z = 1e6; c.zi = 0; c.q = 0; c.qSoll = 0; return; }
-    lege(c); let bl = 0; for (const b of W.b) if (c.s > b[0] && c.s < b[1]) bl = b[2]; if (c.qSoll && Math.abs(c.q - c.qSoll) > .4) bl = 1; else if (!c.qSoll && c.q > .4 && c.v > .5) bl = -1; c.blink = bl;
+    lege(c, dt); let bl = 0; for (const b of W.b) if (c.s > b[0] && c.s < b[1]) bl = b[2]; if (c.qSoll && Math.abs(c.q - c.qSoll) > .4) bl = 1; else if (!c.qSoll && c.q > .4 && c.v > .5) bl = -1; c.blink = bl;
   }
-  function lege(c) { punkt(c.w, c.s - 1.35, P); punkt(c.w, c.s + 1.35, Q); const l = Math.hypot(Q[0] - P[0], Q[2] - P[2]) || 1, wa = Math.atan2(-c.dz, c.dx); c.dx = (Q[0] - P[0]) / l; c.dz = (Q[2] - P[2]) / l; c.nick = Math.atan2(Q[1] - P[1], l) + kl(-.022, .022, (c.b || 0) * .0055); c.x = (P[0] + Q[0]) / 2; c.y = (P[1] + Q[1]) / 2; c.z = (P[2] + Q[2]) / 2;
+  function lege(c, dt = .0167) { punkt(c.w, c.s - 1.35, P); punkt(c.w, c.s + 1.35, Q); const l = Math.hypot(Q[0] - P[0], Q[2] - P[2]) || 1, wa = Math.atan2(-c.dz, c.dx); c.dx = (Q[0] - P[0]) / l; c.dz = (Q[2] - P[2]) / l; c.nick = Math.atan2(Q[1] - P[1], l) + kl(-.022, .022, (c.b || 0) * .0055); c.x = (P[0] + Q[0]) / 2; c.y = (P[1] + Q[1]) / 2; c.z = (P[2] + Q[2]) / 2;
     if (c.q) { c.x += c.dz * c.q; c.z -= c.dx * c.q; const s = kl(-.3, .3, ((c.qSoll || (c.ausZeit > 0 ? c.aus : 0)) - c.q) * .25) * Math.min(1, c.v / 2), x = c.dx; c.dx = x * Math.cos(s) + c.dz * Math.sin(s); c.dz = c.dz * Math.cos(s) - x * Math.sin(s); }
-    punkt(c.w, c.s + 3.2, T0); const w = winkel(Math.atan2(-(T0[2] - c.z), T0[0] - c.x) - Math.atan2(-c.dz, c.dx)); c.lenk = (c.lenk || 0) + (kl(-1, 1, c.q ? 0 : -w * 2.2) - (c.lenk || 0)) * .2; }
+    punkt(c.w, c.s + 3.2, T0); const w = winkel(Math.atan2(-(T0[2] - c.z), T0[0] - c.x) - Math.atan2(-c.dz, c.dx)); c.lenk = (c.lenk || 0) + (kl(-1, 1, c.q ? 0 : -w * 2.2) - (c.lenk || 0)) * (1 - Math.pow(.8, dt * 60)); }
   // Wer steht am Streifen? Mitten auf der Fahrbahn zählt immer, am Rand nur, wer eben gekommen ist oder läuft
-  const streifen = R.streifen.map(s => ({ s, leute: 0, alt: 0, rand: 0 }));
+  let schauT = 0; const streifen = R.streifen.map(s => ({ s, leute: 0, alt: 0, rand: 0 }));
   function schauStreifen(dt, w) { const L = w.leute; for (const q of streifen) { const s = q.s; q.leute = 0; if (Math.hypot(s[0] - w.cam.x, s[1] - w.cam.z) > 130) { q.rand = 0; continue; } let mitte = 0, rand = 0; const schau = (x, z) => { const dx = x - s[0], dz = z - s[1], a = Math.abs(dx * s[2] + dz * s[3]), b = Math.abs(dx * s[3] - dz * s[2]); if (b > 2.3 || a > s[4] + 1.1) return; if (a < s[4] - .15) mitte++; else rand++; }; for (let i = 0; i < L.length; i += 3) schau(L[i], L[i + 2]); if (w.ich && !w.fahrt) schau(w.ich.x, w.ich.z); q.rand = rand ? q.rand + dt : Math.max(0, q.rand - dt * 2); if (q.rand > 14) q.rand = 14; q.leute = mitte || rand && q.rand < 7 ? 1 : 0; } }
   wagen.forEach((c, i) => { c.wi = wege.indexOf(c.w); c.q = 0; lege(c); if (wagen.slice(0, i).some(o => Math.hypot(o.x - c.x, o.z - c.z) < 9)) { c.weg = true; c.x = c.z = 1e6; } }); // nie zwei Autos am selben Fleck
   /** Für velos.js: was liegt um (x, z)? Kennung und Tempo, sonst null */ const wer_ = { id: 0 }, aus_ = [0, 0, 0, 0, 0], frag = (id, x, z, y, r) => { wer_.id = id; const o = naechstes(wer_, x, z, y, r); if (o < 0) return null; aus_[0] = WER[o]; aus_[1] = VX[o]; aus_[2] = VZ[o]; aus_[3] = OX[o]; aus_[4] = OZ[o]; return aus_; };
-  return { naechstes: frag, vorher, wagen, step(dt, w) { schauStreifen(dt, w); step(dt, w); }, ampel, farbe, zaehler, weg, zonen, streifen, anlage: R.anlage };
+  return { naechstes: frag, vorher, wagen, /** Wagen im Umkreis der Kamera */ nah, /** Hat der Verkehr in diesem Bild entschieden? */ get dran() { return !ruhig; }, step(dt, w) { step(dt, w); if (!ruhig) schauStreifen(schauT + dt, w); schauT = ruhig ? schauT + dt : 0; }, ampel, farbe, zaehler, weg, zonen, streifen, anlage: R.anlage };
 }
