@@ -47,7 +47,10 @@ export function schnitt(wege, bruecken = [], felder = []) {
       if (Math.max(T[0][1], T[1][1], T[2][1]) > 3) for (const q of s) { if (q >= nurWand && !wand) continue; const N = []; for (const p of L) { const r = minus(p, K[q]); if (r === null) N.push(p); else { an = true; N.push(...r); } } L = N; }
       if (!an) { bleibt.push(ix[i], ix[i + 1], ix[i + 2]); continue; } hit = true; for (const p of L) for (let j = 1; j + 1 < p.length; j++) neu.push(p[0], p[j], p[j + 1]); }
     return hit ? { bleibt, neu } : null; }
-  return { netzSchneiden, drin: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand && !K[q].zu),
+  return { netzSchneiden,
+    /** Wie drin, aber gegen die wirkliche Form statt gegen das umschliessende Rechteck */
+    genau: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand && !K[q].zu && K[q].E.every(e => e[1] || e[0] * x + e[2] * z + e[3] < r)),
+    drin: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand && !K[q].zu),
     /** Beliebiges Netz mit Index: alle Eckenwerte bleiben in ihrer Zahlenart. Ort in der Welt = Ecke * m + (ox, oy, oz) */
     netzGeo(g, m = 1, ox = 0, oy = 0, oz = 0) { const L = Object.entries(g.attributes).map(([n, a]) => ({ n, z: a.itemSize, s: a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize, o: a.isInterleavedBufferAttribute ? a.offset : 0, r: a.isInterleavedBufferAttribute ? a.data.array : a.array, norm: a.normalized })), p = L.findIndex(l => l.n === 'position'); L.unshift(...L.splice(p, 1)); const P = L[0], N0 = g.attributes.position.count;
       const r = netzSchneiden(g.index.array, i => { const v = [P.r[i * P.s + P.o] * m + ox, P.r[i * P.s + P.o + 1] * m + oy, P.r[i * P.s + P.o + 2] * m + oz]; for (let q = 1; q < L.length; q++) { const l = L[q]; for (let k = 0; k < l.z; k++) v.push(l.r[i * l.s + l.o + k]); } return v; }, null, false, (i, k) => P.r[i * P.s + P.o + k] * m + (k ? oz : ox)); if (!r) return g;

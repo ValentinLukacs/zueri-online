@@ -21,8 +21,22 @@ export function kachel(b) {
   if (J.dp) { R.dp = feld('dp'); const n = feld('dn'), o = new Int8Array(n.length / 3 * 4); for (let i = 0; i < n.length / 3; i++) { o[i * 4] = n[i * 3]; o[i * 4 + 1] = n[i * 3 + 1]; o[i * 4 + 2] = n[i * 3 + 2]; } R.dn = o; R.di = feld('di'); }
   { const d = feld('h'), h = R.h = new Uint16Array(65536); for (let j = 0; j < 256; j++) for (let i = 0, v = 0; i < 256; i++) h[j * 256 + i] = v = v + d[j * 256 + i] & 65535; }
   for (const k of ['s', 'w', 'g', 'baum', 'hecke', 'leuchte']) R[k] = feld(k);
+  umlegen(R, /^(gehweg|hof|asphalt|kies)$/, 'rasen', .8, 154); umlegen(R, /^(rand|bord)$/, 'mauer', .5, 70, true);
   schuerze(R);
   R.licht = licht(R); return R;
+}
+/** Steile, zusammenhängende Flächen einem anderen Belag geben: Hänge aus Asphalt werden Wiese (über 37 Grad und höher als 1,2 m), hohe Ränder und Borde werden Mauer.
+    steil = grösster Anteil der Normalen nach oben, hoch in 1/128 m, einzeln: die Höhe zählt je Dreieck statt je Fläche */
+function umlegen({ boden }, aus, ziel, steil, hoch, einzeln = false) {
+  const wiese = boden.find(g => g.name === ziel); if (!wiese) return; const neu = [];
+  for (const g of boden) { if (!aus.test(g.name)) continue; const { P, I } = g, S = [], nr = new Map(), E = [], von = i => { while (E[i] !== i) i = E[i] = E[E[i]]; return i; }, id = n => { const k = ((P[n * 4] + 32768) * 65536 + P[n * 4 + 2] + 32768) * 1024 + (P[n * 4 + 1] >> 7 & 1023); let v = nr.get(k); if (v === undefined) { nr.set(k, v = E.length); E.push(v); } return v; };
+    for (let i = 0; i < I.length; i += 3) { const a = I[i] * 4, b = I[i + 1] * 4, c = I[i + 2] * 4, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], ny = uz * vx - ux * vz; if (Math.abs(ny) > steil * Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx)) continue; const p = von(id(a / 4)), q = von(id(b / 4)), r = von(id(c / 4)); E[q] = p; E[von(r)] = p; S.push(i); }
+    if (!S.length) continue; const lo = new Map(), hi = new Map(), zahl = new Map(), wo = i => von(id(I[i])); for (const i of S) { const k = wo(i); zahl.set(k, (zahl.get(k) || 0) + 1); for (let e = 0; e < 3; e++) { const y = P[I[i + e] * 4 + 1]; if (!(lo.get(k) <= y)) lo.set(k, y); if (!(hi.get(k) >= y)) hi.set(k, y); } }
+    const weg = new Set(S.filter(i => { if (einzeln) { const y = [0, 1, 2].map(e => P[I[i + e] * 4 + 1]); return Math.max(...y) - Math.min(...y) > hoch; } const k = wo(i); return zahl.get(k) > 14 && hi.get(k) - lo.get(k) > hoch; })); if (!weg.size) continue; const J = []; for (let i = 0; i < I.length; i += 3) if (weg.has(i)) neu.push([g, I[i], I[i + 1], I[i + 2]]); else J.push(I[i], I[i + 1], I[i + 2]); g.I = I.constructor.from(J); }
+  if (!neu.length) return; const v0 = wiese.P.length / 4, V = new Map(), P = [], N = [], T = []; for (const [g, ...q] of neu) { if (einzeln) { const e = q.map(n => [0, 1, 2].map(c => g.P[n * 4 + c])), u = [0, 1, 2].map(c => e[1][c] - e[0][c]), w = [0, 1, 2].map(c => e[2][c] - e[0][c]), f = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...f) || 1; /* Seitenlicht statt Licht von oben */ e.forEach(k => { T.push(v0 + P.length / 4); P.push(...k, 0); N.push(...f.map(c => Math.round(c / l * 127)), 0); }); continue; }
+    let m = V.get(g); if (!m) V.set(g, m = new Map()); for (const n of q) { let v = m.get(n); if (v === undefined) { m.set(n, v = v0 + P.length / 4); for (let c = 0; c < 4; c++) { P.push(g.P[n * 4 + c]); N.push(g.N[n * 4 + c]); } } T.push(v); } }
+  const fuge = (A, B) => { const o = new A.constructor(A.length + B.length); o.set(A); o.set(B, A.length); return o; }, I = v0 + P.length / 4 > 65535 ? Uint32Array.from(wiese.I) : wiese.I;
+  Object.assign(wiese, { P: fuge(wiese.P, P), N: fuge(wiese.N, N), I: fuge(I, T) }); for (let i = 1; i < P.length; i += 4) { wiese.lo = Math.min(wiese.lo, P[i]); wiese.hi = Math.max(wiese.hi, P[i]); }
 }
 /** Wo der Boden an einer Geländestufe abbricht und keine Mauer steht, sähe man unter die Stadt. Dort kommt eine Stützmauer hin:
     offene Kanten suchen (Kanten mit nur einem Dreieck), unter denen der Boden daneben tiefer liegt */

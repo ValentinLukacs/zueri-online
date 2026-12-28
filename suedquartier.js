@@ -52,10 +52,21 @@ function zaun(T, q, boden) {
     else { if (i % 4 === 0) T.stab(o(0, -.1, 0), o(0, 1.08, 0), .022, [.05, .13, .08], 5); for (const h of [.06, .55, 1.03]) T.stab(o(0, h, 0), o(0, h, l), .004, [.06, .15, .10], 3); for (let j = 0; j < 3; j++) { const v = l * j / 3; T.stab(o(0, .06, v), o(0, 1.03, v + l / 3), .0025, [.07, .16, .11], 3); T.stab(o(0, 1.03, v), o(0, .06, v + l / 3), .0025, [.07, .16, .11], 3); } if (zahl(q[1], q[2], 3) < .6) staude(T, ...o(-.12, 0, m), .26, .5 + .55 * zahl(a[0], a[2], 7), [.09, .20, .06], zahl(a[0], a[2], 8) < .3 ? BLUETE[Math.floor(zahl(q[1], q[2], 9) * 5)][0] : null, zahl(a[0], a[2], 9)); } }
 }
 
+/** Leitplanke der Autobahn: gewelltes Stahlband auf Pfosten, die Pfosten auf der abgewandten Seite; alle 48 m ein Leitpfosten */
+const STAHL = [.46, .48, .49], BAND = [[.50, .030], [.57, -.045], [.62, -.015], [.67, -.045], [.74, .030]];
+function planke(T, q, boden) {
+  const s = q[0], P = []; for (let i = 1; i < q.length; i += 2) { const y = boden(q[i], q[i + 1]); P.push(y === null ? null : [q[i], y, q[i + 1]]); }
+  for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1]; if (!a || !b || Math.abs(a[1] - b[1]) > .5) continue; const l = Math.hypot(b[0] - a[0], b[2] - a[2]); if (l < .05) continue; const dx = (b[0] - a[0]) / l, dz = (b[2] - a[2]) / l, dy = b[1] - a[1], o = (u, h, v) => [a[0] + dx * v - dz * u * s, a[1] + dy * v / l + h, a[2] + dz * v + dx * u * s];
+    for (let k = 0; k < 4; k++) { const [h0, u0] = BAND[k], [h1, u1] = BAND[k + 1]; T.vier(o(u0, h0, 0), o(u0, h0, l), o(u1, h1, l), o(u1, h1, 0), mal(STAHL, [.78, 1.08, .8, 1.12][k] * (.94 + .12 * zahl(a[0], a[2])))); }
+    if (i % 2 === 0) { T.quader(o, -.10, .32, 0, .03, .40, .05, mal(STAHL, .7)); T.quader(o, -.05, .62, 0, .04, .05, .04, mal(STAHL, .8)); }
+    if (i % 24 === 6) { T.quader(o, -.32, .42, 0, .05, .48, .06, WEISS); T.quader(o, -.32, .78, 0, .052, .10, .062, DUNKEL); T.quader(o, -.265, .78, 0, .004, .055, .03, [.9, .9, .82]); } }
+}
+
 /** Q: Teil «quartier» aus ausbau.txt. Gibt je Kachel die Netze und die gesperrten Punkte */
 export function suedquartier(Q, groundAt) {
   const F = new Map(), schluessel = (x, z) => Math.floor(x / 256) + '_' + Math.floor((z - 1024) / 256), feld = k => F.get(k) || (F.set(k, []), F.get(k)), fest = [];
   for (const n in DING) for (const p of Q[n] || []) { feld(schluessel(p[0], p[2])).push([n, p]); const t = TIEF[n]; if (!t) continue; const b = n === 'container' ? p[4] * .66 : t[1], c = Math.cos(p[3]), s = Math.sin(p[3]); for (let u = -t[0]; u <= t[0] + .01; u += .24) for (let v = -b; v <= b + .01; v += .24) fest.push([p[0] + c * u + s * v, p[2] - s * u + c * v]); }
   for (const q of Q.zaun || []) { feld(schluessel(q[1], q[2])).push(['zaun', q]); for (let i = 1; i + 3 < q.length; i += 2) for (const t of [0, .5]) fest.push([q[i] + (q[i + 2] - q[i]) * t, q[i + 1] + (q[i + 3] - q[i + 1]) * t]); }
-  return { fest, kachel(k) { const L = F.get(k); if (!L) return []; const G = topf(), T = topf(); /* Grosses bleibt weiter sichtbar als Kleines */ for (const [n, p] of L) { if (n === 'zaun') { zaun(T, p, groundAt); continue; } const y = groundAt(p[0], p[2]) ?? p[1]; DING[n](['schopf', 'tramp', 'schaukel', 'container', 'stewi', 'pingpong'].includes(n) ? G : T, ort(p[0], y, p[2], p[3]), ...p.slice(4), p[0], p[2]); } return [[G, 260], [T, 120]]; } };
+  for (const q of Q.planke || []) { feld(schluessel(q[1], q[2])).push(['planke', q]); for (let i = 1; i + 3 < q.length; i += 2) for (let t = 0; t < 1; t += .125) fest.push([q[i] + (q[i + 2] - q[i]) * t, q[i + 1] + (q[i + 3] - q[i + 1]) * t]); }
+  return { fest, kachel(k) { const L = F.get(k); if (!L) return []; const G = topf(), T = topf(); /* Grosses bleibt weiter sichtbar als Kleines */ for (const [n, p] of L) { if (n === 'zaun') { zaun(T, p, groundAt); continue; } if (n === 'planke') { planke(G, p, groundAt); continue; } const y = groundAt(p[0], p[2]) ?? p[1]; DING[n](['schopf', 'tramp', 'schaukel', 'container', 'stewi', 'pingpong'].includes(n) ? G : T, ort(p[0], y, p[2], p[3]), ...p.slice(4), p[0], p[2]); } return [[G, 260], [T, 120]]; } };
 }
