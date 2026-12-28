@@ -12,10 +12,11 @@ const RASTER = 256, LISTEN = ['buegel', 'container', 'rund', 'beet', 'pingpong',
 export function hoefe({ scene, volk, groundAt, falsch, fest, belag }) {
   const D = { weiss: daten.weiss }; for (const n of LISTEN) D[n] = (daten[n] || []).filter(q => !falsch(q));
   volk.dazuSued({ tisch: D.tisch, kuebel: D.kuebel, velo: D.velo, stand: [], trocken: [] }, orteSued(volk.F), fest); volk.D.auto.push(...D.park);
+  const leute = (daten.leute || []).filter(q => !falsch(q.slice(1, 4))); volk.ich.stehDazu(leute);
   const Q = suedquartier(D, groundAt), stoff = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .15, side: THREE.DoubleSide }), K = new Map(); for (const q of Q.fest) fest(...q);
   { const o = new THREE.Mesh(markierungen(D.weiss, groundAt), belag.weiss); o.name = 'Hof Markierung'; o.scale.setScalar(1 / 128); o.position.set(0, 30, 0); o.receiveShadow = true; scene.add(o); }
   for (const n of ['buegel', 'container', 'rund', 'beet', 'pingpong']) for (const q of D[n]) { const c = Math.floor(q[0] / RASTER), r = Math.floor((q[2] - 1024) / RASTER); K.set(c + '_' + r, { x: (c + .5) * RASTER, z: 1024 + (r + .5) * RASTER, L: null }); }
-  return { D,
+  return { D, leute,
     /** Höchstens ein Feld je Bild bauen, das nächste zuerst; Fernes ausblenden */
     schritt(p, neu) {
       let wahl = null, nah = 150;
