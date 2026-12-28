@@ -4,6 +4,16 @@ import * as THREE from 'three';
 import { werfen, frei } from './enger.js';
 const V = THREE.Vector3, leer = () => { };
 
+// Weiche Kante über drei mal drei Bildpunkte der Karte. Der Grafikchip vergleicht und mischt je Abfrage vier Nachbarn selbst:
+// vier Abfragen geben genau dasselbe Bild wie die sechzehn von three.
+{ const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment, i = a.indexOf('float getShadow('), j = a.indexOf('vec2 cubeToUV(');
+  C.shadowmap_pars_fragment = a.slice(0, i).replace('uniform sampler2D directionalShadowMap[', 'uniform highp sampler2DShadow directionalShadowMap[') + `float getShadow( highp sampler2DShadow karte, vec2 mass, float kraft, float bias, float radius, vec4 c ) {
+    c.xyz /= c.w; c.z += bias; if ( min( c.x, c.y ) < 0. || max( c.x, max( c.y, c.z ) ) > 1. ) return 1.;
+    vec2 u = c.xy * mass + .5, f = fract( u ), k = u - f - .5, w0 = 2. - f, w1 = 1. + f, a = ( k - 1. + 1. / w0 ) / mass, b = ( k + 1. + f / w1 ) / mass;
+    float s = w0.x * w0.y * texture( karte, vec3( a, c.z ) ) + w1.x * w0.y * texture( karte, vec3( b.x, a.y, c.z ) ) + w0.x * w1.y * texture( karte, vec3( a.x, b.y, c.z ) ) + w1.x * w1.y * texture( karte, vec3( b, c.z ) );
+    return mix( 1., s / 9., kraft ); }
+  ` + a.slice(j); }
+
 export class Schatten {
   /** scene: Bewegtes trägt userData.regt = true, alles andere mit castShadow gilt als stehend */
   constructor({ renderer, scene, sun }) {
@@ -13,8 +23,13 @@ export class Schatten {
   }
   stelle({ groesse, scheiben, takt }) {
     this.scheiben = scheiben; this.takt = takt; groesse = Math.min(groesse, this.renderer.capabilities.maxTextureSize); if (groesse === this.groesse) return; this.groesse = groesse;
-    this.sun.shadow.map = null; for (const k of this.karten) k.dispose(); this.karten = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(groesse, groesse, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); this.karten[0].texture.name = 'schatten';
+    this.sun.shadow.map = null; for (const k of this.karten) k.dispose(); this.karten = [0, 1, 2].map(() => this.karte(groesse)); this.bild = { texture: this.karten[0].depthTexture, dispose: leer };
     this.sun.shadow.mapSize.set(groesse, groesse); this.vorne = this.hinten = null;
+  }
+  /** Nur Tiefe, keine Farbe: halb so viel Speicherverkehr beim Zeichnen und Kopieren */
+  karte(n) {
+    const r = this.renderer, gl = r.getContext(), k = new THREE.WebGLRenderTarget(n, n), t = k.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); t.compareFunction = THREE.LessEqualCompare; t.minFilter = t.magFilter = THREE.LinearFilter;
+    r.initRenderTarget(k); const alt = r.getRenderTarget(), p = r.properties.get(k.texture); r.setRenderTarget(k); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.deleteTexture(p.__webglTexture); r.setRenderTarget(alt); return k;
   }
   /** Nach dem Laden und immer, wenn etwas dazukommt: welche Netze stehen, welche sich bewegen */
   ordne() {
@@ -50,7 +65,7 @@ export class Schatten {
   }
   kopie(von, nach) {
     const r = this.renderer, gl = r.getContext(), n = this.groesse; for (const k of [von, nach]) if (!r.properties.get(k).__webglFramebuffer) r.initRenderTarget(k); const alt = r.getRenderTarget(); r.setRenderTarget(nach); r.state.setScissorTest(false);
-    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, r.properties.get(von).__webglFramebuffer); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); r.setRenderTarget(alt);
+    r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, r.properties.get(von).__webglFramebuffer); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); r.setRenderTarget(alt);
   }
   zeichne(lichter, cam) {
     const a = this.auftrag, [D, A, B] = this.karten; if (!a) return; frei(); this.buendel?.offen(); const l = lichter.includes(this.sun) ? [this.sun] : lichter; let frisch = a.bewegt;
@@ -59,6 +74,6 @@ export class Schatten {
       const h = this.hinten, k = this.vorne.karte === A ? B : A; this.malen(l, cam, k, h.lage, h.teile[h.i], h.i === 0); if (++h.i >= h.teile.length) { this.vorne = { ...h.lage, karte: k }; this.hinten = null; frisch = true; this.zahl.stehend++; }
     }
     if (frisch) { this.kopie(this.vorne.karte, D); this.malen(l, cam, D, this.vorne, a.menge ? werfen(this.bewegt, this.vorne) : [], false); this.zahl.bewegt++; }
-    this.setze(this.vorne); this.sun.shadow.map = D; this.sun.shadow.updateMatrices(this.sun); this.auftrag = null; this.sm.needsUpdate = false;
+    this.setze(this.vorne); this.sun.shadow.map = this.bild; this.sun.shadow.updateMatrices(this.sun); this.auftrag = null; this.sm.needsUpdate = false;
   }
 }
