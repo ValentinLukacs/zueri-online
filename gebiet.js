@@ -1,5 +1,7 @@
 // Aussenquartiere Enge und Wollishofen («Wollihood»): Kacheln zu 256 m laden, wenn man sich nähert, und wieder abbauen.
 // Koordinaten wie in der Innenstadt (x Ost, z Süd). Spalte c = floor(x / 256), Zeile r = floor((z - 1024) / 256).
+import { lagen, bahnen, deckBei } from './hochstrassenfeld.js';
+import { HALB } from './hochstrassendaten.js';
 import * as THREE from 'three';
 import { teile, kachel, speicher, RAND, LB } from './gebietrechnen.js';
 const V3 = THREE.Vector3, FB = 768, LF = 1024, W = 1536, H = 2048; // Kantenlängen: Fenster der Kollision, Fenster des Nachtlichts, Innenstadt
@@ -20,7 +22,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
 
   // ---------- Höhen und Hindernisse
   /** Höhe im 1-m-Feld; n zählt nach Norden (floor(-z)), 0 = nicht begehbar */
-  const zelle = (i, n) => { if (n >= -1024 && i >= -W / 2) { const a = i + W / 2, b = n + H / 2; return a < 0 || b < 0 || a >= W || b >= H ? 0 : stadt.walk[b * W + a]; } const r = -1025 - n >> 8, t = K.get(key(i >> 8, r)); return t?.h ? t.h[(1280 + 256 * r + n) * 256 + (i & 255)] : 0; };
+  const zelle = (i, n) => { if (n >= -1024 && i >= -W / 2) { const a = i + W / 2, b = n + H / 2; return a < 0 || b < 0 || a >= W || b >= H ? 0 : stadt.walk[b * W + a]; } const r = -1025 - n >> 8, t = K.get(key(i >> 8, r)); return t?.h ? (t.deck?.u || t.h)[(1280 + 256 * r + n) * 256 + (i & 255)] : 0; };
   function hoehe(x, z) { const u = x - .5, v = -z - .5, i = Math.floor(u), j = Math.floor(v), a = zelle(i, j), b = zelle(i + 1, j), c = zelle(i, j + 1), d = zelle(i + 1, j + 1); if (!a || !b || !c || !d) return null; const f = u - i, k = v - j; return ((a * (1 - f) + b * f) * (1 - k) + (c * (1 - f) + d * f) * k) / 100 - 10; }
   function fest(x, z) { if (z <= 1024 && x >= -W / 2) return x >= W / 2 ? true : stadt.fest(x, z); const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.s) return true; const i = Math.floor((x - c * 256) * 4), j = Math.min(1023, Math.floor((1280 + r * 256 - z) * 4)); return (t.s[j * 128 + (i >> 3)] >> (i & 7) & 1) === 1; }
   /** Feste Dinge aus ausbau.txt in die Sperren der Kachel eintragen */
@@ -34,8 +36,9 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
     // Innenstadt: Zeilen mit n >= -1024
     for (let b = Math.max(0, -1024 - n0); b < FB; b++) { const n = n0 + b, y = n + H / 2; if (y >= H) break; const a0 = Math.max(x0, -W / 2), a1 = Math.min(x0 + FB, W / 2); if (a1 <= a0) continue; h.set(stadt.walk.subarray(y * W + a0 + W / 2, y * W + a1 + W / 2), b * FB + a0 - x0); if (SF) for (let q = 0; q < 4; q++) { const o = (y * 4 + q) * W / 2 + (a0 + W / 2 >> 1); f.set(SF.subarray(o, o + (a1 - a0 >> 1)), (b * 4 + q) * FB / 2 + (a0 - x0 >> 1)); } }
     for (const t of K.values()) { if (!t.h) continue; const tx = t.c * 256 - x0, tn = -(1280 + t.r * 256) - n0; if (tx <= -256 || tx >= FB || tn <= -256 || tn >= FB) continue; const a0 = Math.max(0, tx), a1 = Math.min(FB, tx + 256);
-      for (let j = Math.max(0, -tn); j < 256 && tn + j < FB; j++) { h.set(t.h.subarray(j * 256 + a0 - tx, j * 256 + a1 - tx), (tn + j) * FB + a0); for (let q = 0; q < 4; q++) f.set(t.s.subarray((j * 4 + q) * 128 + (a0 - tx >> 1), (j * 4 + q) * 128 + (a1 - tx >> 1)), ((tn + j) * 4 + q) * FB / 2 + (a0 >> 1)); } }
-    Kk.kern_fenster(karte, ox, oz, ph, pb, pf);
+      for (let j = Math.max(0, -tn); j < 256 && tn + j < FB; j++) { h.set(t.h.subarray(j * 256 + a0 - tx, j * 256 + a1 - tx), (tn + j) * FB + a0); for (let q = 0; q < 4; q++) { const von = (j * 4 + q) * 128 + (a0 - tx >> 1), n = a1 - a0 >> 1, nach = ((tn + j) * 4 + q) * FB / 2 + (a0 >> 1), D = t.deck; if (!D) f.set(t.s.subarray(von, von + n), nach); else for (let e = 0; e < n; e++) f[nach + e] = t.s[von + e] & ~D.b[von + e] | D.o[von + e]; } } }
+    const LG = lagen(K.values(), x0, n0, FB); Kk.kern_fenster(karte, ox, oz, ph, pb, pf);
+    for (const l of LG) { const n = l.nr.length, p = Kk.kern_speicher(n * 7); new Uint32Array(Kk.memory.buffer, p, n).set(l.nr); new Uint16Array(Kk.memory.buffer, p + n * 4, n).set(l.h); new Uint8Array(Kk.memory.buffer, p + n * 6, n).set(l.art); Kk.kern_unten(karte, p, p + n * 4, p + n * 6, n); Kk.kern_frei(p, n * 7); }
   }
   /** Karte des Spielkerns für diesen Ort, 0 = Innenstadt */
   function karteBei(x, z) { if (!karte || z < 980 && x > -W / 2 + 2) return 0; if (veraltet || Math.abs(x - mitte[0]) > 250 || Math.abs(z - mitte[1]) > 250) fensterBauen(Math.round(x / 128) * 128, Math.round(z / 128) * 128); return karte; }
@@ -85,7 +88,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
   function moebelBauen() { moebelNeu = false; const L = {}; for (const k in art) { L[k] = []; for (const t of K.values()) if (t.fertig) { if (k === 'leuchte') for (let i = 0; i < t.leuchte.length; i += 4) L[k].push([t.leuchte[i], t.leuchte[i + 1], t.leuchte[i + 2], t.leuchte[i + 3]]); else L[k].push(...t[k]); } } moebel(L); }
   async function holen(q) {
     const t = { ...q, netze: [], weg: [], laedt: true }; K.set(q.k, t); t.da = new Promise(f => t.bereit = f);
-    try { const b = await bytes(q); if (K.get(q.k) !== t) return; const R = await rechne(b); if (K.get(q.k) !== t) return; Object.assign(t, { h: R.h, s: R.s, w: R.w, g: R.g, wl: R.wl, licht: R.licht, leuchte: R.leuchte, bench: R.bench, waste_basket: R.waste_basket, fountain: R.fountain, traffic_signals: R.traffic_signals, schild: R.schild, laedt: false }); versperre(t); veraltet = true; aufbauen(t, R); }
+    try { const b = await bytes(q); if (K.get(q.k) !== t) return; const R = await rechne(b); if (K.get(q.k) !== t) return; Object.assign(t, { h: R.h, deck: R.deck, s: R.s, w: R.w, g: R.g, wl: R.wl, licht: R.licht, leuchte: R.leuchte, bench: R.bench, waste_basket: R.waste_basket, fountain: R.fountain, traffic_signals: R.traffic_signals, schild: R.schild, laedt: false }); versperre(t); veraltet = true; aufbauen(t, R); }
     catch (e) { if (K.get(q.k) === t) { K.delete(q.k); t.bereit(); } console.error('Gebiet', q.k, e.message); fehler = performance.now(); }
   }
   let fehler = -1e9;
@@ -106,5 +109,10 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
   const drin = (x, z) => draussen(x, z) && hat.has(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)));
   /** Wohin die Fahrt führt: dort schon laden */
   function voraus(x, z) { if (hetzen) return; anker = [x, z]; ankerBis = performance.now() + 3000; }
-  return { voraus, hoehe, fest, setze, ausbau: s => { strasse = s; for (const t of K.values()) { versperre(t); if (t.fertig) arbeit.push([t, () => nachreichen(t)]); } veraltet = true; }, karteBei, seeBei, wasserBei, schritt, bereit, drin, da: (x, z) => !!K.get(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)))?.fertig, K, stand: () => stand, info: () => ({ kacheln: K.size, fertig: [...K.values()].filter(t => t.fertig).length, arbeit: arbeit.length, faden: !!faden }), gras: (x, z) => { const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.g) return false; const i = Math.floor(x - c * 256), j = Math.floor(1280 + r * 256 - z); return (t.g[j * 32 + (i >> 3)] >> (i & 7) & 1) === 1; } };
+  /** Hochstrassen: oben die Fahrbahn, darunter der Boden. y = Höhe der Füsse */
+  const deckFuer = (x, z, y) => { const d = deckBei(x, z, y); if (d === null) return null; const g = hoehe(x, z); return y > (g ?? 5) + (d - (g ?? 5)) * .6 ? d : null; };
+  const bodenBei = (x, z, y) => deckFuer(x, z, y) ?? hoehe(x, z), festBei = (x, z, y) => { const d = deckFuer(x, z, y); return d === null ? fest(x, z) : !bahnen(x, z).some(q => Math.abs(q[0] - d) < 1.3 && q[1] < HALB - .35); };
+  /** Unterseite der Fahrbahn über den Füssen, sonst null */
+  const deckeBei = (x, z, y) => { let r = null; for (const q of bahnen(x, z)) if (q[0] > y + 2.6 && (r === null || q[0] < r)) r = q[0]; return r === null ? null : r - 1.9; };
+  return { bodenBei, festBei, deckeBei, voraus, hoehe, fest, setze, ausbau: s => { strasse = s; for (const t of K.values()) { versperre(t); if (t.fertig) arbeit.push([t, () => nachreichen(t)]); } veraltet = true; }, karteBei, seeBei, wasserBei, schritt, bereit, drin, da: (x, z) => !!K.get(key(Math.floor(x / 256), Math.floor((z - 1024) / 256)))?.fertig, K, stand: () => stand, info: () => ({ kacheln: K.size, fertig: [...K.values()].filter(t => t.fertig).length, arbeit: arbeit.length, faden: !!faden }), gras: (x, z) => { const c = Math.floor(x / 256), r = Math.floor((z - 1024) / 256), t = K.get(key(c, r)); if (!t?.g) return false; const i = Math.floor(x - c * 256), j = Math.floor(1280 + r * 256 - z); return (t.g[j * 32 + (i >> 3)] >> (i & 7) & 1) === 1; } };
 }

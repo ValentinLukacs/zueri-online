@@ -1,5 +1,6 @@
 // Strassenraum in der Enge und in Wollishofen: Haltestellen mit Wartehalle, Fahrleitung der Linie 7, Farbe auf der Fahrbahn.
 // Standorte aus data/gebiet/ausbau.txt (gebiet/strasse_sued.py). Alles liegt je Kachel vor und kommt und geht mit ihr.
+import { deckBei } from './hochstrassenfeld.js';
 import * as THREE from 'three';
 import { setzerei } from './schilder.js';
 import { markierungen } from './strasse.js';
@@ -79,8 +80,8 @@ export function suedstrasse({ A, O = {}, N = {}, U, satz, schildM, belag, ground
         for (const e of [-1, 1]) { T.quader(o, -1.2, H / 2 - .3, e * (r + .3), 2.3, H / 2 + .3, .32, B); T.quader(o, -3.52, .55, e * (r + .3), .02, .5, .33, [.62, .50, .04]); }
         T.quader(o, -1.2, H + .35, 0, 2.45, .38, r + .75, mal3(B, 1.1)); T.quader(o, -1.2, H + .78, 0, 2.55, .06, r + .85, mal3(B, 1.3)); }
       /* Autobahn: Schilderbrücke mit grüner Tafel, lesbar in Fahrtrichtung a */
-      for (const [x, y0, z, a, r, , Z] of f.wegweiser) { const c = Math.cos(a), s = Math.sin(a), y = groundAt(x, z) ?? y0, o = (u, h, v) => [x + c * u + s * v, y + h, z - s * u + c * v], w = .9 + .215 * Math.max(...Z.map(n => n.length)), h = .45 + .66 * Z.length, m = 6.05;
-        for (const v of [-r, r]) { const g = groundAt(...[0, 2].map(i => o(0, 0, v)[i])) ?? y; T.quader(o, 0, (g - y + m + .5) / 2 - .1, v, .14, (m + .5 - g + y) / 2 + .1, .14, HELL); T.quader(o, 0, g - y + .1, v, .3, .16, .3, GRAU); }
+      for (const [x, y0, z, a, r, , Z] of f.wegweiser) { const c = Math.cos(a), s = Math.sin(a), oben = deckBei(x, z), y = oben ?? groundAt(x, z) ?? y0, o = (u, h, v) => [x + c * u + s * v, y + h, z - s * u + c * v], w = .9 + .215 * Math.max(...Z.map(n => n.length)), h = .45 + .66 * Z.length, m = 6.05;
+        for (const v of [-r, r]) { const g = oben ?? groundAt(...[0, 2].map(i => o(0, 0, v)[i])) ?? y; T.quader(o, 0, (g - y + m + .5) / 2 - .1, v, .14, (m + .5 - g + y) / 2 + .1, .14, HELL); T.quader(o, 0, g - y + .1, v, .3, .16, .3, GRAU); }
         for (const h_ of [m - .3, m + .4]) T.quader(o, 0, h_, 0, .07, .07, r, HELL); for (let i = 0, n = Math.round(r * 1.6); i < n; i++) { const v = -r + 2 * r * i / n, v1 = v + 2 * r / n; T.stab(o(0, m + (i % 2 ? .4 : -.3), v), o(0, m + (i % 2 ? -.3 : .4), v1), .03, HELL, 4); }
         const p = o(-.16, m + .05, 0), v = [-c, 0, s], E = S.ebene(p[0], p[1], p[2], v[0], v[2]), b = S.feld(x, z), gruen = S.farbe('#0b6a3c'), weiss = S.farbe('#f4f3ee'); S.kiste(b, E, v, w, h, -.03, .02, weiss); S.kiste(b, E, v, w - .1, h - .1, .02, .024, gruen);
         Z.forEach((n, i) => S.frei(b, E, v, n, 'A', 0, (Z.length - 1) * .33 - i * .66 - .13, .38, .03, gruen, weiss)); }

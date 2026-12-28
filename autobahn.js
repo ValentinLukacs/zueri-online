@@ -6,7 +6,7 @@ export function autobahn({ strecken, groundAt, mobil, zufall = Math.random }) {
   const R = strecken.map(({ t, v, p }) => { const l = Float32Array.from(p, q => q / 10); return { t, v, l, n: l.length / 2, L: (l.length / 2 - 1) * SCHRITT }; }), wagen = []; let nr = 0, voll = false;
   const ort = (r, s, o) => { const u = Math.max(0, Math.min(r.n - 1.001, s / SCHRITT)), i = Math.floor(u), f = u - i; o[0] = r.l[i * 2] * (1 - f) + r.l[i * 2 + 2] * f; o[1] = r.l[i * 2 + 1] * (1 - f) + r.l[i * 2 + 3] * f; return o; }, A = [0, 0], B = [0, 0];
   function stelle(c) {
-    ort(c.r, c.s - 1.3, A); ort(c.r, c.s + 1.3, B); const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, a = groundAt(...A), b = groundAt(...B);
+    ort(c.r, c.s - 1.3, A); ort(c.r, c.s + 1.3, B); const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, a = groundAt(A[0], A[1], c.y), b = groundAt(B[0], B[1], c.y);
     if (a === null || b === null) { c.blind = true; if (c.y === undefined) return false; } else { c.blind = false; const n = Math.atan2(b - a, l); c.nick = c.y === undefined ? n : c.nick + (n - c.nick) * .3; c.y = c.y === undefined ? (a + b) / 2 : c.y + ((a + b) / 2 - c.y) * .5; }
     c.x = (A[0] + B[0]) / 2; c.z = (A[1] + B[1]) / 2; c.dx = (B[0] - A[0]) / l; c.dz = (B[1] - A[1]) / l; return true;
   }

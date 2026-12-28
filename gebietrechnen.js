@@ -1,5 +1,6 @@
 // Aussenquartiere entpacken: reines Rechnen ohne three.js, damit es in einem eigenen Faden läuft. Ablage: gebiet/kachel.py und gebiet/buendel.py
 import { inhalt, netz } from './boden.js';
+import { decke, pfeilerlicht } from './hochstrassenfeld.js';
 export const RAND = 20, LB = 256 + 2 * RAND;
 const TYP = { i1: Int8Array, u1: Uint8Array, i2: Int16Array, u2: Uint16Array, u4: Uint32Array, f4: Float32Array };
 /** Bündel in Kacheln teilen: [[c, r, Bytes], …] */
@@ -23,7 +24,7 @@ export function kachel(b) {
   for (const k of ['s', 'w', 'g', 'baum', 'hecke', 'leuchte']) R[k] = feld(k);
   umlegen(R, /^(gehweg|hof|asphalt|kies)$/, 'rasen', .8, 154); umlegen(R, /^(rand|bord)$/, 'mauer', .5, 70, true);
   schuerze(R);
-  R.licht = licht(R); return R;
+  const nur = R.leuchte; R.leuchte = pfeilerlicht(R); R.licht = licht(R); R.leuchte = nur; decke(R); return R;
 }
 /** Steile, zusammenhängende Flächen einem anderen Belag geben: Hänge aus Asphalt werden Wiese (über 37 Grad und höher als 1,2 m), hohe Ränder und Borde werden Mauer.
     steil = grösster Anteil der Normalen nach oben, hoch in 1/128 m, einzeln: die Höhe zählt je Dreieck statt je Fläche */

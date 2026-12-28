@@ -178,6 +178,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
     if (FG[f].alter > .8 && c !== 'renn') c = 'langsam'; const g = .97 + zufall(i + 2) * .06, v = f2 >= 0 ? Math.min(tempo(f, c, g), Math.max(.85, tempo(f2, c2, g) * 1.12)) * .96 : tempo(f, c, g);
     return { l, d, L, mx, mz, r, v, o: zufall(i + 5) * 900, f, c, g, k: kleid(i, f), f2, c2, k2: f2 < 0 ? null : kleid(i + 4000, f2), wagen, wf: nim(F.tasche, i + 9), halt: c === 'renn' ? 3 : 5 + zufall(i + 21) * 9, hc: nim(['warten2', 'handy', 'schauen', 'foto', 'warten3', 'telefon', 'warten'], i + 33), w: null, q: quartierBei(mx, mz), rang: zufall(i * 3 + 19), da: true }; }, gehn = D.gang.map(gaenger);
   /** Weitere Wege, etwa im Quartier südlich der Innenstadt */
+  ich.stehEiner = (c, x, y, z, a) => { stell(nim(LEUTE, 77), x, y, z, a, c, 4277); return fest.at(-1); };
   ich.stehDazu = l => l.forEach(([c, x, y, z, a], i) => stell(nim(/^sitz/.test(c) ? SITZER : LEUTE, i * 3 + 401), x, y, z, a, c, i + 4200));
   ich.querDazu = l => l.map(([q, quer], i) => { const g = gaenger(q, gehn.length + 700); g.sued = true; g.quer = quer; g.rang *= .45; gehn.push(g); return g; });
   ich.gangDazu = l => { for (const q of l) { const g = gaenger(q, gehn.length + 700); g.sued = true; gehn.push(g); } };
