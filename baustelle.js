@@ -73,20 +73,20 @@ function plakat() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function baustelle({ scene, fest, nacht }) {
+export async function baustelle({ ruhe = async () => { }, scene, fest, nacht }) {
   const T = topf(), L = topf(), G = new THREE.Group(), stoff = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .03, side: THREE.DoubleSide }), licht = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0 });
   // Erde und Kies, Raster 1 m, Rand am Zaun
   const s = 1, nummer = new Map(), I = [], X = UMRISS.map(q => q[0]), Z = UMRISS.map(q => q[1]), P = [], C = [], F = (x, z) => { const k = .5 + .5 * Math.sin(x * .23 + 1.3 * Math.sin(z * .17)) * Math.sin(z * .29), r = .84 + .28 * zufall(Math.round(x * 4) * 3.1 + Math.round(z * 4) * 7.7), h = Math.min(1, Math.max(0, grund(x, z) - boden(x, z) - .4)); return [.185 + .085 * k - .045 * h, .150 + .078 * k - .05 * h, .108 + .064 * k - .045 * h].map(v => v * r); };
   for (let z = Math.floor(Math.min(...Z)); z < Math.max(...Z); z += s) for (let x = Math.floor(Math.min(...X)); x < Math.max(...X); x += s) { if (!innen(x + s / 2, z + s / 2)) continue; for (const [a, b] of [[x, z], [x, z + s], [x + s, z + s], [x, z], [x + s, z + s], [x + s, z]]) { const k = a + ',' + b; if (!nummer.has(k)) { nummer.set(k, P.length / 3); P.push(a, grund(a, b), b); C.push(...F(a, b)); } I.push(nummer.get(k)); } }
   { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, stoff); o.name = 'Baustelle Boden'; o.receiveShadow = true; G.add(o); }
-  rohbau(T);
+  await ruhe(); rohbau(T); await ruhe();
   const tp = [], tu = []; bauwand(T, fest, o => { for (const v of [-.034, .034]) { const e = [[-1.1, .35], [1.1, .35], [1.1, 2.0], [-1.1, 2.0]].map(([a, b]) => o(v > 0 ? a : -a, b, v)); for (const i of [0, 1, 2, 0, 2, 3]) { tp.push(...e[i]); tu.push(...[[0, 0], [1, 0], [1, 1], [0, 1]][i]); } } });
   const tm = new THREE.MeshStandardMaterial({ map: plakat(), roughness: .6 }); { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tu, 2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, tm); o.name = 'Baustelle Tafeln'; G.add(o); }
-  bagger(T, 759, -378, .5, .9); bagger(T, 776, -358, 2.4, .2); bagger(T, 806, -462, -2.2, .7);
+  await ruhe(); bagger(T, 759, -378, .5, .9); bagger(T, 776, -358, 2.4, .2); bagger(T, 806, -462, -2.2, .7);
   { const x = 790, z = -345.5, o = ort(x, grund(x, z), z, .62); for (const [u, h, v, f] of [[-6.3, 0, 0, WEISS], [0, 0, 0, WEISS], [6.3, 0, 0, BLAU], [-6.3, 2.68, 0, WEISS], [0, 2.68, 0, BLAU]]) container(T, o, u, h, v, f); T.stab(o(3.3, .1, 1.5), o(8.2, 2.7, 1.5), .05, WEISS, 4); T.quader(o, 6.2, 2.75, 1.6, 2.6, .04, .4, HOLZ); }
   for (const [x, z, a, f] of [[772, -396, .3, ROST], [774.5, -393, .3, ROST], [835, -400, -1.1, SCHAL], [838, -412, -1.1, HOLZ], [782, -470, -.7, SCHAL], [789, -471, -.7, ROST]]) { const o = ort(x, grund(x, z), z, a); for (let k = 0; k < 7; k++) T.quader(o, .1 * (k % 2), .12 + k * .14, 0, 2.6, .055, .75, f.map(v => v * (.8 + .4 * zufall(k + x)))); }
-  const K = [[834, -416, 58, 52, 0, 2.75], [789, -447, 47, 50, 1, -1.9], [750, -371, 66, 56, 2, 2.1]].map(([x, z, H, l, nr, a]) => { const k = kran(T, stoff, x, z, H, l, nr), r = topf(), w = (u, h, v) => [u, h, v]; for (const q of k.spitzen) r.quader(w, ...q, .22, .22, .22, [.9, .03, .02]); r.quader(w, 1.6, 2.7, 0, .3, .2, .5, [.95, .9, .75]); k.g.add(r.netz(licht)); G.add(k.g); k.a = a; k.nr = nr; return k; });
+  await ruhe(); const K = [[834, -416, 58, 52, 0, 2.75], [789, -447, 47, 50, 1, -1.9], [750, -371, 66, 56, 2, 2.1]].map(([x, z, H, l, nr, a]) => { const k = kran(T, stoff, x, z, H, l, nr), r = topf(), w = (u, h, v) => [u, h, v]; for (const q of k.spitzen) r.quader(w, ...q, .22, .22, .22, [.9, .03, .02]); r.quader(w, 1.6, 2.7, 0, .3, .2, .5, [.95, .9, .75]); k.g.add(r.netz(licht)); G.add(k.g); k.a = a; k.nr = nr; return k; });
   for (const [x, z] of [[768, -404], [822, -446], [812, -356]]) { const y = grund(x, z), o = ort(x, y, z, x); T.stab(o(0, 0, 0), o(0, 9, 0), .09, WEISS, 6); for (const v of [-.6, .6]) L.quader(o, .12, 9, v, .08, .28, .4, [.95, .92, .8]); }
-  { const o = T.netz(stoff); o.name = 'Baustelle'; G.add(o); G.add(L.netz(licht)); } scene.add(G); let t = 0;
+  await ruhe(); { const o = T.netz(stoff); o.name = 'Baustelle'; G.add(o); G.add(L.netz(licht)); } scene.add(G); let t = 0;
   return { G, schritt(dt, cam) { const d = Math.hypot(cam.position.x - 795, cam.position.z + 405); G.visible = d < 1900; if (!G.visible) return; t += dt; licht.emissiveIntensity = 2.4 * nacht(); for (const k of K) k.g.rotation.y = k.a + .55 * Math.sin(t * .035 + k.nr * 2.1) + .12 * Math.sin(t * .11 + k.nr); } };
 }

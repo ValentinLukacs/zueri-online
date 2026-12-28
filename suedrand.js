@@ -34,12 +34,13 @@ function steinnetz(T, U) { const P = [], C = [], I = []; for (const [x, y, z, r,
     for (const p of K.P) { let d = 1 + .07 * Math.sin(p[0] * 4 + i) + .06 * Math.sin(p[2] * 5 + p[1] * 3 + i * 2); for (const e of E) { const q = (p[0] * e[0] + p[1] * e[1] + p[2] * e[2]) * d; if (q > e[3]) d *= e[3] / q; } const u = p[0] * d * lang * r, v = p[2] * d * r, h = p[1] * d * flach * r; P.push(x + c * u + s * v, y + h + r * .1, z - s * u + c * v); C.push(...mal(f, (.72 + .3 * Math.max(0, p[1])) * (.9 + .25 * zufall(Math.round(p[0] * 9 + p[2] * 7 + i))))); } for (const k of K.I) I.push(n0 + k); }
   if (!I.length) return null; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); const o = new THREE.Mesh(g, nachts(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), U)); o.castShadow = o.receiveShadow = true; return o; }
 
-export function suedrandBau({ scene, volk, U, nacht, zu }) {
+export async function suedrandBau({ ruhe = async () => { }, scene, volk, U, nacht, zu }) {
   const tafel = nachts(new THREE.MeshStandardMaterial({ map: schilder(), roughness: .6 }), U), kiesel = nachts(new THREE.MeshStandardMaterial({ map: kieselbild(), vertexColors: true, roughness: .95 }), U), T = [];
   const sperr = (o, u0, u1, v0, v1) => { for (let u = u0; u <= u1 + .01; u += .2) for (let v = v0; v <= v1 + .01; v += .2) { const p = o(u, 0, v); zu(p[0], p[2]); } };
   // aufrechte Tafel im System o, Vorderseite nach +v
   const schild = (W, o, n, u, h, v, b, t, seite = 1) => W.bilder.push([o(u - b / 2 * seite, h, v), o(u + b / 2 * seite, h, v), o(u + b / 2 * seite, h + t, v), o(u - b / 2 * seite, h + t, v), uv(n)]);
 
+  await ruhe();
   { // ---------- Sihl bei Leimbach ----------
     const W = werkzeug(0), { H, F, k, ort } = W, o0_ = ort(0, 0), G = [], nass = (x, z, y) => { const t = Math.min(1, Math.max(0, (y - spiegel(z)) / .35)), g = (.34 + .46 * t) * (.92 + .16 * Math.sin(x * .7) * Math.sin(z * .5)); return [g, g * .985, g * .94]; };
     for (const [a, b, c, d] of [[-1663, 3992, -1592, 4062], [-1556, 4138, -1530, 4188]]) G.push(flaeche(a, b, c, d, .5, kies, nass, (x, z) => spiegel(z) - .35, kiesel));
@@ -68,6 +69,7 @@ export function suedrandBau({ scene, volk, U, nacht, zu }) {
     const feuer = new THREE.Group(); feuer.position.set(-1561.6, 35.5, 4030.5); for (let i = 0; i < 5; i++) { const o = new THREE.Mesh(new THREE.ConeGeometry(.12 + .05 * zufall(i), .55 + .35 * zufall(i * 3), 6, 1, true), new THREE.MeshBasicMaterial({ color: [0xff7a1a, 0xffb52e, 0xff5a10][i % 3], transparent: true, opacity: .72, depthWrite: false, side: THREE.DoubleSide })); o.position.set(Math.cos(i * 1.257) * .15, .32, Math.sin(i * 1.257) * .15); feuer.add(o); } t.G.add(feuer);
     let u = 0; T.push((dt, cam) => { t.schritt(cam); if (!t.G.visible) return; u += dt; st.offset.y = u * .55 % 1; feuer.children.forEach((o, i) => { const s = .8 + .35 * Math.sin(u * (9 + i * 2.3) + i * 2); o.scale.set(1.1 - s * .2, s, 1.1 - s * .2); o.position.y = .1 + s * .3; }); }); }
 
+  await ruhe();
   { // ---------- Autobahn: Baustelle im Mittelstreifen, orange Spuren, Signalbrücke ----------
     const D = [.631, .776], R = [-.776, .631], MITTE = [[-1125, 4433], [-1100, 4464], [-1063, 4509.5], [-1030, 4550], [-1000, 4588]], US = [-98.5, -58.6, 0, 52.3, 100.7], LI = [-4.8, -5.4, -6.1, -6, -4.85], RE = [6.9, 6.3, 5.4, 5.7, 6.7], VS = [-14, -10, -4, 0, 4, 10, 13], HO = [[66.62, 66.71, 66.85, 66.93, 66.95, 67.08, 67.17], [67.09, 67.09, 67.11, 67.12, 67.15, 67.19, 67.22], [67.81, 67.69, 67.55, 67.5, 67.37, 67.18, 67.14], [68.12, 67.95, 67.78, 67.75, 67.66, 67.45, 67.38], [68.34, 68.17, 67.98, 67.94, 67.88, 67.64, 67.53]];
     const lin = (X, x, f) => { let i = 0; while (i < X.length - 2 && x > X[i + 1]) i++; const t = (x - X[i]) / (X[i + 1] - X[i]); return f(i) * (1 - t) + f(i + 1) * t; }, hoch = (u, v) => lin(US, u, i => lin(VS, v, j => HO[i][j])), links = u => lin(US, u, i => LI[i]) + 1.95, rechts = u => lin(US, u, i => RE[i]) - 3.55, P = (u, v, h = 0) => [lin(US, u, i => MITTE[i][0]) + R[0] * v, hoch(u, v) + h, lin(US, u, i => MITTE[i][1]) + R[1] * v];
@@ -99,10 +101,12 @@ export function suedrandBau({ scene, volk, U, nacht, zu }) {
       tafel_('chur', 9, 3.5, 5.7, 2.06, 1); tafel_('chur', 5.2, 3.5, 5.7, 2.06, 1); tafel_('basel', -9.7, 3.5, 5.7, 2.06, -1); tafel_('zentrum', -6, 3.5, 5.7, 2.06, -1); for (const [v, s] of [[2.6, 1], [11.5, 1], [-3.4, -1], [-12, -1]]) tafel_('achtzig', v, 1.15, 5.9, 1.15, s); }
     const t = W.ab(scene, 'Autobahnbaustelle', U, D, volk, nacht, [-1063, 4509], 520, tafel); t.G.add(boden, steinnetz(F, U)); T.push((dt, cam) => t.schritt(cam)); }
 
+  await ruhe();
   { // ---------- Brüstung und Lärmschutz über der Albisstrasse ----------
     const W = werkzeug(0), { H, F, ort, k } = W; for (let i = 1; i < MAUER.length; i++) { const [a, b] = MAUER[i - 1], [c, d] = MAUER[i], l = Math.hypot(c - a, d - b), o0 = ort(a, b, Math.atan2(-(d - b), c - a)), o = (u, h, v) => o0(u, h + 69, v); k(F, o, -.05, l + .05, -.6, .55, -.24, .24, BETON); k(F, o, -.05, l + .05, .55, .63, -.29, .29, mal(BETON, 1.12)); const n = Math.round(l / 2.6); for (let j = 0; j < n; j++) { const u = j * l / n, e = (j + 1) * l / n; k(F, o, u - .06, u + .06, .6, 3.0, -.08, .08, STAHL); for (let q = 0; q < 8; q++) k(H, o, u + .07, e - .07, .68 + q * .285, .94 + q * .285, -.045, .045, mal([.36, .27, .18], .85 + .3 * zufall(i * 50 + j * 8 + q))); } }
     const t = W.ab(scene, 'Mauer Albisstrasse', U, [.45, .89], volk, nacht, [-866, 4786], 420, tafel); T.push((dt, cam) => t.schritt(cam)); }
 
+  await ruhe();
   { // ---------- Letzter Zipfel vor Kilchberg: Badesteg, Kiosk, Ortstafel ----------
     const W = werkzeug(0), { H, F, L, k, ort, steh } = W, B = ort(...ZIPFEL, ZW), hang = v => 7.27 + Math.max(0, Math.min(30, v)) * .026, b = (u, h, v) => B(u, h + hang(v), v), y = STEGHOCH, [u0, u1, v0, v1] = STEG, s = (u, h, v) => B(u, h + y, v), sys = (u, v, a = 0) => { const p = B(u, 0, v), o = ort(p[0], p[2], ZW + a); return (x, h, z) => o(x, h + hang(v), z); };
     for (let u = u0, i = 0; u < u1 - .01; u += .2, i++) k(H, s, u + .006, u + .194, -.06, 0, v0, v1 + .15, mal([.42, .33, .23], .82 + .32 * zufall(i))); for (const v of [v0 + .3, -2.6, v1 - .4]) k(F, s, u0, u1, -.28, -.06, v - .09, v + .09, HOLZ); for (let u = u0 + .4; u < u1; u += 3) for (const v of [v0 + .3, -2.6]) F.stab(s(u, -3.6, v), s(u, -.1, v), .13, [.2, .16, .12], 9);

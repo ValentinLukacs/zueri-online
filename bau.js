@@ -144,22 +144,25 @@ export const TEX = ['putz', 'sandstein', 'haustein', 'quader', 'pflaster', 'plat
 export async function lese(buf) { return new Promise((ok, no) => new GLTFLoader().parse(buf, '', ok, no)); }
 
 /** Fügt alle Knoten eines glTF je Material zu einem Netz zusammen. Knoten mit extras.vorlage kommen getrennt zurück. */
-export function fuege(gltf, M) {
+export function fuege(gltf, M) { const s = fuegeStueck(gltf, M); for (;;) { const r = s.next(); if (r.done) return r.value; } }
+/** Dasselbe in Stücken: zwischen den Teilen darf ein Bild gezeichnet werden */
+export async function fuegeSanft(gltf, M, ruhe) { const s = fuegeStueck(gltf, M); for (;;) { const r = s.next(); if (r.done) return r.value; await ruhe(); } }
+function* fuegeStueck(gltf, M) {
   const eimer = new Map(), vor = {}, A = new THREE.Matrix4(), B = new THREE.Matrix4(), n3 = new THREE.Matrix3(), c = new THREE.Color();
   gltf.scene.updateMatrixWorld(true);
   const lege = (mesh, mat, col, ziel) => { const n = mesh.material.name; if (!ziel.has(n)) ziel.set(n, []); ziel.get(n).push([mesh.geometry, mat, col]); };
   gltf.scene.traverse(o => { if (!o.isMesh) return; let v = o; while (v && !v.userData?.vorlage) v = v.parent;
     if (v) { const k = v.name; vor[k] ||= new Map(); lege(o, new THREE.Matrix4(), null, vor[k]); return; }
     if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, A); B.multiplyMatrices(o.matrixWorld, A); let f = null; if (o.instanceColor) { o.getColorAt(i, c); f = [c.r, c.g, c.b]; } lege(o, B.clone(), f, eimer); } else lege(o, o.matrixWorld.clone(), null, eimer); });
-  const baue = L => { let nv = 0, ni = 0; for (const [g] of L) { nv += g.attributes.position.count; ni += g.index.count; }
+  const baue = function* (L) { let nv = 0, ni = 0; for (const [g] of L) { nv += g.attributes.position.count; ni += g.index.count; }
     const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), T = new Float32Array(nv * 2), F = new Uint8Array(nv * 4), I = new Uint32Array(ni); let v0 = 0, i0 = 0;
     for (const [g, m, f] of L) { const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv, k = g.attributes.color, e = m.elements; n3.getNormalMatrix(m); const q = n3.elements;
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = (v0 + i) * 3, b = (v0 + i) * 4; P[a] = e[0] * x + e[4] * y + e[8] * z + e[12]; P[a + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; P[a + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
         const u = n.getX(i), v = n.getY(i), w = n.getZ(i); let r = q[0] * u + q[3] * v + q[6] * w, s = q[1] * u + q[4] * v + q[7] * w, o = q[2] * u + q[5] * v + q[8] * w; const l = 127 / (Math.hypot(r, s, o) || 1); N[b] = r * l; N[b + 1] = s * l; N[b + 2] = o * l; T[(v0 + i) * 2] = t.getX(i); T[(v0 + i) * 2 + 1] = t.getY(i);
         for (let j = 0; j < 3; j++) F[b + j] = Math.min(255, k.getComponent(i, j) * (f ? f[j] : 1) * 255 + .5); F[b + 3] = 255; }
-      const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[i0 + i] = ix[i] + v0; v0 += p.count; i0 += ix.length; }
+      const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[i0 + i] = ix[i] + v0; v0 += p.count; i0 += ix.length; yield; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('color', new THREE.BufferAttribute(F, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); return g; };
-  const netze = e => [...e].map(([n, L]) => { const o = new THREE.Mesh(baue(L), M[n] || M.lack); o.name = n; o.castShadow = !['glas', 'kirchglas', 'wasserb', 'strahl', 'glasklar', 'pflaster', 'platten', 'asphalt', 'anzeige'].includes(n); o.receiveShadow = true; return o; });
-  const vorlagen = {}; for (const k in vor) vorlagen[k] = netze(vor[k]);
-  return { netze: netze(eimer), vorlagen };
+  const netze = function* (e) { const R = []; for (const [n, L] of e) { const o = new THREE.Mesh(yield* baue(L), M[n] || M.lack); o.name = n; o.castShadow = !['glas', 'kirchglas', 'wasserb', 'strahl', 'glasklar', 'pflaster', 'platten', 'asphalt', 'anzeige'].includes(n); o.receiveShadow = true; R.push(o); } return R; };
+  const vorlagen = {}; for (const k in vor) vorlagen[k] = yield* netze(vor[k]);
+  return { netze: yield* netze(eimer), vorlagen };
 }

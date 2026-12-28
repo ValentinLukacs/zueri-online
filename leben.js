@@ -69,7 +69,7 @@ class Schwarm {
   fertig() { const n = this.n; this.o.count = n; this.o.visible = n > 0; if (n) for (const a of [this.o.instanceMatrix, this.g, ...this.t]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } this.n = 0; if (this.w) for (const [, s] of this.w) s.fertig(); }
 }
 
-export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [], trottoir = [], gehwege = null, weg = () => false, gaenge = [], bodenBei, tunnel, velos = [], drin = () => false, loch = () => false, sitzend = [], sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, renderer, ziele = [], gassen, vogel, enten = [] }) {
+export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [], trottoir = [], gehwege = null, weg = () => false, gaenge = [], bodenBei, tunnel, velos = [], drin = () => false, loch = () => false, sitzend = [], sicht, scene, U, daten, teile, groundAt, trams, mobil, figuren, renderer, ziele = [], gassen, vogel, enten = [], ruhe = async () => { } }) {
   const G = {}, mat = werkstoff(U); let k = mobil ? .6 : 1, WEIT = 115; (await lese(teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(vogel.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); (await lese(gassen.teile.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; });
   // Was wo steht und geht, liegt in der Regel fertig vor (vorrat.js); sonst wird es hier aus den Rohdaten bereinigt
   const D = nimm('leben', () => { const D = JSON.parse(new TextDecoder().decode(daten));
@@ -270,7 +270,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
   for (const n of RN) S[n].o.userData.regt = false;
   let erst = true;
   /** Teile der Wohnhäuser nachreichen */
-  const wohnen = async (daten, vorlagen, sperre, belegt, bauer = wohnhaeuser) => { (await lese(vorlagen.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); const W = JSON.parse(new TextDecoder().decode(daten)); for (const n in W) if (n !== 'fassade' && n !== 'weiss' && n !== 'gelb') W[n] = W[n].filter(q => !belegt(q, n));
+  const wohnen = async (daten, vorlagen, sperre, belegt, bauer = wohnhaeuser) => { (await lese(vorlagen.buffer)).scene.traverse(o => { if (o.isMesh) G[o.name] = G[o.parent?.name] = o.geometry; }); const W = JSON.parse(new TextDecoder().decode(daten)); for (const n in W) if (n !== 'fassade' && n !== 'weiss' && n !== 'gelb') { await ruhe(); W[n] = W[n].filter(q => !belegt(q, n)); } await ruhe();
     bauer({ NR, ich, V_, handOrt, D, scene, U, mobil, spiel, spielt: fest.find(p => p[5] === 'spielen'), frisch: (n, max) => { schwarm(n, max); }, stell: (f, x, y, z, a, c, i, g, dach) => { stell(f < 0 ? nim(/^sitz/.test(c) ? SITZER : LEUTE, i) : f, x, y, z, a, c, i, g, dach); return fest.at(-1); }, W, S, neu: (n, max, sch, von = n) => { G[n] ??= G[von]; schwarm(n, Math.ceil(max * (mobil ? .6 : 1)), sch); RN.add(n); }, gruppe, lage, zufall, sperre }); erst = true; return W; };
   /** Weitere Standorte im Süden für Vorlagen, die schon da sind */
   const dazuSued = (W, bauer, sperre) => { bauer({ W, S, neu: () => {}, gruppe: gruppeSued, lage, zufall, sperre }); erst = true; };

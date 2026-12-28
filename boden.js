@@ -1,5 +1,6 @@
 // Entpackt den Boden: je vier Kacheln und Belag Punkte, Normalen und Dreiecke. Reines Rechnen ohne three.js,
 // damit es in einem eigenen Faden (Worker) läuft und das Bild beim Nachladen nicht stockt.
+import { schnittKern } from './schnitt.js';
 const W = 1536, H = 2048;
 
 /** Inhalt der Datei: { B, liste }, je Eintrag ein späteres Netz */
@@ -29,4 +30,13 @@ function randweg(P, I, ox, oz) { // senkrechte Flächen genau am Kartenrand wegl
   }
   return m < I.length ? o.slice(0, m) : I;
 }
-if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = e => { const { B, liste } = inhalt(new Uint8Array(e.data)); postMessage(liste.length); for (const g of liste) { const r = netz(B, g); postMessage(r, [r.P.buffer, r.N.buffer, r.I.buffer]); } };
+/** Kleine Schächte und Messfehler, die als Loch mit Mauerkranz im Platz klafften: aufgefüllt zu Beeten, der Kranz bleibt als Einfassung. [x, z, halbe Breite, halbe Tiefe, Höhe des Platzes], gefunden mit pruefung/p43-gruben.mjs */
+export const BEETE = [[-149, -145, 2.5, 2.8, 20.78], [111, 150, .9, .8, 8.54], [423, 242.5, 1.4, 3, 27.17], [-708, 666, 1.4, 1, 10.68], [-757, -759, 1, 1.6, 8.28], [-482, 609, 2, 1.5, 8.88], [-73, -532, 1.5, 1.1, 8]];
+export function auffuellen(P, ox, oz) { for (const [x, z, b, t, h] of BEETE) { if (Math.abs(x - ox) > 134 || Math.abs(z - oz) > 134) continue; for (let i = 0; i < P.length; i += 4) { const dx = Math.abs(P[i] / 128 + ox - x), dz = Math.abs(P[i + 2] / 128 + oz - z); const r = Math.hypot(Math.max(0, dx - b), Math.max(0, dz - t)); if (r < 3) P[i + 1] = Math.max(P[i + 1], Math.round((h - .05 - r * .1 - 30) * 128)); /* Rand läuft sanft aus */ } } }
+/** Schneidet schon hier, was der Durchgang braucht. Mauern nicht: Die werden im Hauptfaden zuerst angehoben */
+function schneiden(r, schere) {
+  const ox = r.x * 256 + 128 - W / 2, oz = H / 2 - r.y * 256 - 128; auffuellen(r.P, ox, oz); r.gefuellt = true; if (!schere || r.name === 'mauer') return r;
+  const n = r.P.length / 4, g = schere.bodenRoh({ A: r.P, s: 4, o: 0, n }, [{ A: r.P, s: 4, o: 3, z: 1, f: 1 }, { A: r.N, s: 4, o: 0, z: 3, f: 1 / 127 }], r.I, ox, oz, 128, false); r.geschnitten = true;
+  return g ? { ...r, P: g.P, winkel: g.M[0], N: g.M[1], I: g.I, frei: true } : r;
+}
+if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = e => { const { B, liste } = inhalt(new Uint8Array(e.data.b)), schere = e.data.schnitt && schnittKern(...e.data.schnitt); postMessage(liste.length); for (const g of liste) { const r = schneiden(netz(B, g), schere); postMessage(r, [r.P.buffer, r.N.buffer, r.I.buffer, ...(r.winkel ? [r.winkel.buffer] : [])]); } };

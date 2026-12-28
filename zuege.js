@@ -45,36 +45,36 @@ function wagen(o) { const g = new Form(), H = o.L / 2 - .32, Pf = o.profil, zB =
 
 const reihe = (a, b, n, l) => Array.from({ length: n }, (_, i) => { const m = mix(a + l / 2, b - l / 2, n > 1 ? i / (n - 1) : .5); return [m - l / 2, m + l / 2]; }), fen = (R, y0, y1) => R.map(([a, b]) => [a, b, y0, y1]);
 /** Bauarten. Farben sind frei gewählt und an die hier üblichen Züge angelehnt */
-function modelle(KO) { const T = {}, kopf = (n, lang, dg) => ({ lang, dg, netz: KO['kopf_' + n] }), band = (...B) => (y, x) => { for (const [a, b, f] of B) if (y > a && y < b) return f; return B.grund || W.weiss; };
+export async function modelle(KO, ruhe) { const T = {}, kopf = (n, lang, dg) => ({ lang, dg, netz: KO['kopf_' + n] }), band = (...B) => (y, x) => { for (const [a, b, f] of B) if (y > a && y < b) return f; return B.grund || W.weiss; };
   const kante = B => B.flatMap(b => [b[0], b[1]]), lampen = (y, s, y0, y1, s0, s1) => y > y0 && y < y1 && s > s0 && s < s1;
   const SR = W.schwarz;
   { // S-Bahn, Doppelstock: weiss, dunkle Schürze, graues Oberdeck mit feinem blauem Strich, Türen in Akzentfarbe
     const B = [[.1, .62, W.dgrau], [2.30, 2.40, W.blau], [2.78, 4.22, W.dgrau], [4.22, 5, W.dach]], gem = { L: 25, dg: 18, profil: HOCH, kanten: kante(B).filter(v => v > .24 && v < 4.55), farbe: band(...B), tuerfarbe: AKZENT, boden: .56, unten: [] }, dach = [[-6, 3, 1.5, .05], [5.5, 2.4, 1.4, .05]];
-    T.sm = wagen({ ...gem, tueren: [-7.6, 7.6], fenster: [...fen(reihe(-6.5, 6.5, 7, 1.52), .98, 1.86), ...fen(reihe(-9.6, 9.6, 11, 1.46), 2.98, 3.84)], dach });
-    T.sk = wagen({ ...gem, tueren: [-7.6, 4.9], fenster: [...fen(reihe(-6.5, 3.9, 6, 1.5), .98, 1.86), ...fen(reihe(-9.6, 7.2, 10, 1.44), 2.98, 3.84)], dach, buegel: -9.6, kopf: kopf('sk', 2.1) }); }
+    await ruhe(); T.sm = wagen({ ...gem, tueren: [-7.6, 7.6], fenster: [...fen(reihe(-6.5, 6.5, 7, 1.52), .98, 1.86), ...fen(reihe(-9.6, 9.6, 11, 1.46), 2.98, 3.84)], dach });
+    await ruhe(); T.sk = wagen({ ...gem, tueren: [-7.6, 4.9], fenster: [...fen(reihe(-6.5, 3.9, 6, 1.5), .98, 1.86), ...fen(reihe(-9.6, 7.2, 10, 1.44), 2.98, 3.84)], dach, buegel: -9.6, kopf: kopf('sk', 2.1) }); }
   { // Zweite Bauart der S-Bahn: gewölbter roter Bug, breites blaues Band
     const B = [[.1, .62, W.dgrau], [2.05, 2.72, W.blau], [4.22, 5, W.dach]], gem = { L: 25, dg: 18, profil: HOCH, kanten: kante(B).filter(v => v > .24 && v < 4.55), farbe: band(...B), tuerfarbe: AKZENT, boden: .56, unten: [] }, dach = [[-6, 3, 1.5, .05], [5.5, 2.4, 1.4, .05]];
-    T.dm = wagen({ ...gem, tueren: [-7.6, 7.6], fenster: [...fen(reihe(-6.5, 6.5, 7, 1.52), .98, 1.86), ...fen(reihe(-9.6, 9.6, 11, 1.46), 2.98, 3.84)], dach });
-    T.dk = wagen({ ...gem, tueren: [-7.6, 4.9], fenster: [...fen(reihe(-6.5, 3.9, 6, 1.5), .98, 1.86), ...fen(reihe(-9.6, 7.2, 10, 1.44), 2.98, 3.84)], dach, buegel: -9.6, kopf: kopf('dk', 1.9) }); }
+    await ruhe(); T.dm = wagen({ ...gem, tueren: [-7.6, 7.6], fenster: [...fen(reihe(-6.5, 6.5, 7, 1.52), .98, 1.86), ...fen(reihe(-9.6, 9.6, 11, 1.46), 2.98, 3.84)], dach });
+    await ruhe(); T.dk = wagen({ ...gem, tueren: [-7.6, 4.9], fenster: [...fen(reihe(-6.5, 3.9, 6, 1.5), .98, 1.86), ...fen(reihe(-9.6, 7.2, 10, 1.44), 2.98, 3.84)], dach, buegel: -9.6, kopf: kopf('dk', 1.9) }); }
   { // Fernzug, Doppelstock: weiss, dunkle Fensterbänder, rote Stirn
     const B = [[.1, .55, W.dgrau], [.92, 1.95, W.schwarz], [2.84, 3.95, W.schwarz], [4.22, 5, W.dach]], gem = { L: 26, dg: 19, profil: HOCH, kanten: kante(B).filter(v => v > .24 && v < 4.55), farbe: band(...B), tuerfarbe: W.rot, boden: .56 }, dach = [[-4, 5, 1.5, .06], [6, 3, 1.4, .06]];
-    T.fm = wagen({ ...gem, tueren: [-9.2, 9.2], fenster: [...fen(reihe(-8, 8, 7, 1.95), 1.02, 1.84), ...fen(reihe(-11.4, 11.4, 10, 1.95), 2.94, 3.84)], dach });
-    T.fk = wagen({ ...gem, tueren: [-9.2, 5.6], fenster: [...fen(reihe(-8, 4.4, 5, 1.95), 1.02, 1.84), ...fen(reihe(-11.4, 7.4, 8, 1.95), 2.94, 3.84)], dach, buegel: -10.6, kopf: kopf('fk', 3.2) }); }
+    await ruhe(); T.fm = wagen({ ...gem, tueren: [-9.2, 9.2], fenster: [...fen(reihe(-8, 8, 7, 1.95), 1.02, 1.84), ...fen(reihe(-11.4, 11.4, 10, 1.95), 2.94, 3.84)], dach });
+    await ruhe(); T.fk = wagen({ ...gem, tueren: [-9.2, 5.6], fenster: [...fen(reihe(-8, 4.4, 5, 1.95), 1.02, 1.84), ...fen(reihe(-11.4, 7.4, 8, 1.95), 2.94, 3.84)], dach, buegel: -10.6, kopf: kopf('fk', 3.2) }); }
   { // Regionalzug: niederflurig, weiss mit grauem Band
     const B = [[.1, .60, W.dgrau], [1.20, 2.62, W.dgrau], [3.36, 5, W.dach]], gem = { L: 24, dg: 17, profil: FLACH, kanten: kante(B).filter(v => v > .3 && v < 3.96), farbe: band(...B), tuerfarbe: W.rot, boden: .60 }, dach = [[-5, 4.5, 1.6, .22], [4.6, 5, 1.6, .22]];
-    T.rm = wagen({ ...gem, tueren: [-5.6, 5.6], fenster: fen([...reihe(-10.9, -6.7, 2, 1.85), ...reihe(-4.6, 4.6, 5, 1.62), ...reihe(6.7, 10.9, 2, 1.85)], 1.36, 2.46), dach });
-    T.rk = wagen({ ...gem, tueren: [-5.6, 5.6], fenster: fen([...reihe(-10.9, -6.7, 2, 1.85), ...reihe(-4.6, 4.6, 5, 1.62), ...reihe(6.6, 8.4, 1, 1.5)], 1.36, 2.46), dach, buegel: -10, kopf: kopf('rk', 2.2) }); }
+    await ruhe(); T.rm = wagen({ ...gem, tueren: [-5.6, 5.6], fenster: fen([...reihe(-10.9, -6.7, 2, 1.85), ...reihe(-4.6, 4.6, 5, 1.62), ...reihe(6.7, 10.9, 2, 1.85)], 1.36, 2.46), dach });
+    await ruhe(); T.rk = wagen({ ...gem, tueren: [-5.6, 5.6], fenster: fen([...reihe(-10.9, -6.7, 2, 1.85), ...reihe(-4.6, 4.6, 5, 1.62), ...reihe(6.6, 8.4, 1, 1.5)], 1.36, 2.46), dach, buegel: -10, kopf: kopf('rk', 2.2) }); }
   { // Triebzug im Fernverkehr: schlanke Nase, schwarzes Band, roter Strich
     const B = [[.1, .62, W.dgrau], [1.52, 2.62, W.schwarz], [1.05, 1.17, W.rot], [3.3, 5, W.dach]], gem = { L: 25, dg: 17.6, profil: RUND, kanten: kante(B).filter(v => v > .2 && v < 3.79), farbe: band(...B), tuerfarbe: W.weiss, boden: 1.02, unten: [[0, 9]] }, dach = [[0, 6, 1.3, .06]];
-    T.im = wagen({ ...gem, tueren: [-10.4, 10.4], fenster: fen(reihe(-9.2, 9.2, 9, 1.8), 1.62, 2.52), dach });
-    T.ik = wagen({ ...gem, tueren: [-10.4], fenster: fen(reihe(-9.2, 5.6, 7, 1.85), 1.62, 2.52), dach, buegel: -7, kopf: kopf('ik', 5.4, 1.6) }); }
+    await ruhe(); T.im = wagen({ ...gem, tueren: [-10.4, 10.4], fenster: fen(reihe(-9.2, 9.2, 9, 1.8), 1.62, 2.52), dach });
+    await ruhe(); T.ik = wagen({ ...gem, tueren: [-10.4], fenster: fen(reihe(-9.2, 5.6, 7, 1.85), 1.62, 2.52), dach, buegel: -7, kopf: kopf('ik', 5.4, 1.6) }); }
   { // Lokomotive mit Reisezugwagen und Steuerwagen
-    const B = [[.1, .95, W.dgrau], [3.2, 5, W.dach]]; T.lok = wagen({ L: 18.6, dg: 9.4, profil: KANTIG, kanten: [.95, 1.7, 2.5, 3.2], farbe: (y, x) => y < .95 ? W.dgrau : y > 3.2 ? W.dach : y > 1.7 && y < 2.5 && abs(x) < 5.4 && floor((x + 20) / .9) % 3 ? W.dgrau : W.rot, tuerfarbe: W.rot, boden: 1.2, tueren: [], fenster: [], dach: [[-2.5, 3.4, 1.7, .3], [2.6, 3.0, 1.7, .3]], buegel: -6, unten: [[0, 3.4]], kopf: kopf('lok', 1.7) });
+    const B = [[.1, .95, W.dgrau], [3.2, 5, W.dach]]; await ruhe(); T.lok = wagen({ L: 18.6, dg: 9.4, profil: KANTIG, kanten: [.95, 1.7, 2.5, 3.2], farbe: (y, x) => y < .95 ? W.dgrau : y > 3.2 ? W.dach : y > 1.7 && y < 2.5 && abs(x) < 5.4 && floor((x + 20) / .9) % 3 ? W.dgrau : W.rot, tuerfarbe: W.rot, boden: 1.2, tueren: [], fenster: [], dach: [[-2.5, 3.4, 1.7, .3], [2.6, 3.0, 1.7, .3]], buegel: -6, unten: [[0, 3.4]], kopf: kopf('lok', 1.7) });
     const C = [[.1, .72, W.dgrau], [1.50, 2.72, W.dgrau], [3.36, 5, W.dach]], gem = { L: 26.2, dg: 19, profil: FLACH, kanten: kante(C).filter(v => v > .3 && v < 3.96), farbe: band(...C), tuerfarbe: W.rot, boden: 1.02, unten: [[-3, 3], [3, 4]] };
-    T.wg = wagen({ ...gem, tueren: [-11.7, 11.7], fenster: fen(reihe(-10.4, 10.4, 11, 1.4), 1.66, 2.56), dach: [[-6, 2, 1.2, .04], [6, 2, 1.2, .04]] }); T.st = wagen({ ...gem, tueren: [-11.7, 8.6], fenster: fen(reihe(-10.4, 7.4, 9, 1.45), 1.66, 2.56), dach: [[-6, 2, 1.2, .04]], kopf: kopf('st', 1.6) }); }
+    await ruhe(); T.wg = wagen({ ...gem, tueren: [-11.7, 11.7], fenster: fen(reihe(-10.4, 10.4, 11, 1.4), 1.66, 2.56), dach: [[-6, 2, 1.2, .04], [6, 2, 1.2, .04]] }); await ruhe(); T.st = wagen({ ...gem, tueren: [-11.7, 8.6], fenster: fen(reihe(-10.4, 7.4, 9, 1.45), 1.66, 2.56), dach: [[-6, 2, 1.2, .04]], kopf: kopf('st', 1.6) }); }
   { // Hochgeschwindigkeitszug aus dem Ausland: lange Nase, Strich in Akzentfarbe
     const B = [[.1, .55, W.grau], [1.16, 1.34, AKZENT], [1.58, 2.66, W.schwarz]], gem = { L: 24, dg: 17, profil: RUND, kanten: kante(B).filter(v => v > .2 && v < 3.79), farbe: band(...B), tuerfarbe: W.weiss, boden: 1.02, unten: [[0, 9]] };
-    T.hm = wagen({ ...gem, tueren: [-10.2, 10.2], fenster: fen(reihe(-9, 9, 9, 1.72), 1.68, 2.56), dach: [[0, 4, 1.2, .05]] }); T.hk = wagen({ ...gem, tueren: [-10.2], fenster: fen(reihe(-9, 2.4, 6, 1.7), 1.68, 2.56), dach: [], buegel: -7.5, kopf: kopf('hk', 7.2, 1.8) }); }
+    await ruhe(); T.hm = wagen({ ...gem, tueren: [-10.2, 10.2], fenster: fen(reihe(-9, 9, 9, 1.72), 1.68, 2.56), dach: [[0, 4, 1.2, .05]] }); await ruhe(); T.hk = wagen({ ...gem, tueren: [-10.2], fenster: fen(reihe(-9, 2.4, 6, 1.7), 1.68, 2.56), dach: [], buegel: -7.5, kopf: kopf('hk', 7.2, 1.8) }); }
   return T; }
 const AKZ = [[.80, .10, .08], [.72, .10, .08], [.72, .10, .08], [.72, .10, .08], [.72, .10, .08], [.70, .06, .10]], AKZ2 = { TGV: [.05, .18, .55] };
 
@@ -113,8 +113,8 @@ function lack(U, innen) { const m = new THREE.MeshStandardMaterial({ vertexColor
     .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float g=smoothstep(-505.,-480.,vWo.x)*step(vWo.z,0.);vec3 l=vec3(.25,.6,.15);reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,dot(reflectedLight.indirectDiffuse,l)*diffuseColor.rgb/max(dot(diffuseColor.rgb,l),.02)*.66,g);reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,vec3(dot(reflectedLight.indirectSpecular,l))*.55,g);reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.94,.84)*uNight*.42*g;if(vWo.y<3.2){reflectedLight.directDiffuse=reflectedLight.directSpecular=vec3(0.);vec3 nw=normalize(cross(dFdx(vWo),dFdy(vWo)));reflectedLight.indirectDiffuse=diffuseColor.rgb*vec3(1.,.95,.86)*(.42+.38*smoothstep(-1.,1.,nw.y)+.16*smoothstep(.2,3.,vLp.y))*uTief;reflectedLight.indirectSpecular*=.4;}}')
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=extra;'); }; m.customProgramCacheKey = () => 'zug' + (innen ? 1 : 0); return m; }
 
-export function zugverkehr({ koepfe, scene, U, hb, volk, ctl, cam, pos, fig, ton, welt, groundAt, blocked, mobil, hinweis, laut, ug, bodenBei = groundAt, festBei = blocked }) {
-  const F = stunde(hb.fahrplan.ab), Gl = Object.fromEntries(Object.entries(hb.wege).map(([g, l]) => [g, gleisweg(l)])), G = modelle(koepfe), SK = hb.schotter + .17 + .005, mat = lack(U), S = {}, MAX = { sk: 22, sm: 22, dk: 16, dm: 16, fk: 16, fm: 34, rk: 16, rm: 20, ik: 16, im: 32, lok: 6, wg: 26, st: 6, hk: 6, hm: 14 };
+export function zugverkehr({ modelle: G, scene, U, hb, volk, ctl, cam, pos, fig, ton, welt, groundAt, blocked, mobil, hinweis, laut, ug, bodenBei = groundAt, festBei = blocked }) {
+  const F = stunde(hb.fahrplan.ab), Gl = Object.fromEntries(Object.entries(hb.wege).map(([g, l]) => [g, gleisweg(l)])), SK = hb.schotter + .17 + .005, mat = lack(U), S = {}, MAX = { sk: 22, sm: 22, dk: 16, dm: 16, fk: 16, fm: 34, rk: 16, rm: 20, ik: 16, im: 32, lok: 6, wg: 26, st: 6, hk: 6, hm: 14 };
   // Tiefgleise: Weg in Fahrtrichtung, Schienenhöhe, Lage beim Halt
   const TG = {}; if (ug) for (const b of ug.J.bhf) b.gleis.forEach((g, i) => { const um = g === 33 || g === 34 || g > 42, P = b.u.map((u, k) => { const w = ug.W(u, 0, b.G[i][k]); return [w[0], w[2]]; }), G_ = gleisweg(um ? P.reverse() : P); G_.y = b.y - .545; G_.boden = b.y; G_.b = b; const u0 = um ? b.u.at(-1) : b.u[0]; G_.s = u => abs(u - u0); G_.um = um; const k = b.K.map((l, j) => [abs(ug.bei(b, l, 20) - ug.bei(b, b.G[i], 20)), j]).sort((p, q) => p[0] - q[0])[0][1]; G_.kante = b.K[k]; G_.innen = k % 2 ? -1 : 1; TG[g] = G_; });
   const halt = f => { const G_ = TG[f.gleis], L = LANG[f.typ]; return f.kopf ? G_.s(-126) : G_.s(G_.b.name === 'Löwenstrasse' ? 84 : 72) - L / 2; }, OBEN = Object.keys(Gl).map(Number); Object.assign(Gl, TG);

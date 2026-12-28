@@ -1,6 +1,7 @@
 // Wege unter dem Stadtboden: Schanzengraben und Quaiunterführung. Verlauf und Höhen stehen in unten/wege.py, die Felder für den Spielkern rechnet unten/bau.py.
 // Hier: dieselbe zweite Ebene für die Darstellung, Freischneiden des Stadtbodens und der gestaltete Steg (Referenz: Fotos vom Schanzengraben, Wikimedia Commons).
 import * as THREE from 'three';
+import { rahmen, schnittKern } from './schnitt.js';
 const F = 4; // Felder je Meter
 /** Wo steht welche Feldnummer? Wie eine Map, aber in einem festen Feld: bei Hunderttausenden Einträgen ein Fünftel des Speichers */
 function finder(nr) { let g = 16; while (g < nr.length * 1.6) g *= 2; const T = new Int32Array(g), w = g - 1, platz = n => Math.imul(n, 0x9E3779B1) >>> 7 & w; for (let i = 0; i < nr.length; i++) { let p = platz(nr[i]); while (T[p] && nr[T[p] - 1] !== nr[i]) p = p + 1 & w; T[p] = i + 1; } return { get(n) { let p = platz(n); while (T[p]) { if (nr[T[p] - 1] === n) return T[p] - 1; p = p + 1 & w; } return undefined; } }; }
@@ -18,39 +19,10 @@ export function ebene({ lagen, W, H, groundAt, blocked }) {
     decke(x, z, y) { const r = ist(x, z, y); if (!r) return null; const n = nrBei(x, z); for (let i = L.indexOf(r[0]) + 1; i < L.length; i++) { const k = L[i].m.get(n); if (k !== undefined) return L[i].y(k) - .32; } if (r[0].art[r[1]] & 2) return null; const o = groundAt(x, z); return o === null ? null : o - .32; } };
 }
 
-// ---------- Freischneiden: alles, was im Durchgang steckt, wird an seinen Kanten sauber abgeschnitten ----------
-const rahmen = w => { const n = w.x.length, R = []; for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = w.x[b] - w.x[a], dz = w.z[b] - w.z[a], l = Math.hypot(dx, dz) || 1; R.push([-dz / l, dx / l]); } return R; };
-function huelle(P) { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const k = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), h = q => { const r = []; for (const p of q) { while (r.length > 1 && k(r[r.length - 2], r[r.length - 1], p) <= 0) r.pop(); r.push(p); } r.pop(); return r; }; return [...h(P), ...h(P.reverse())]; }
+// ---------- Freischneiden: rechnet schnitt.js, hier kommen die Netze von three.js dazu ----------
 export function schnitt(wege, bruecken = [], felder = []) {
-  const Z = 8, netz = new Map(), K = []; let box = [1e9, 1e9, -1e9, -1e9];
-  for (const w of wege) { const R = rahmen(w), n = w.x.length; for (let i = 0; i < n - 1; i += 3) { const j = Math.min(n - 1, i + 3), s = (q, v) => { const b = w.tunnel ? w.h[q] + (w.d[q] ? .10 : .32) : w.hw + ((v < 0 ? w.l : w.r)[q] === 'g' ? .14 : .02); return [w.x[q] + R[q][0] * v * b, w.z[q] + R[q][1] * v * b]; }, P = huelle([s(i, -1), s(i, 1), s(j, 1), s(j, -1)]);
-    let y0 = 1e9, d = 1e9; for (let q = i; q <= j; q++) { y0 = Math.min(y0, w.y[q]); if (w.d[q]) d = Math.min(d, w.d[q]); } const E = [[0, -1, 0, y0 - .30]]; if (d < 1e9) E.push([0, 1, 0, -(d - .30)]);
-    for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); if (l > 1e-4) E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); }
-    const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y), y0: y0 - .30, zu: !!w.tunnel && d < 1e9 }, nr = K.push(k) - 1; box = [Math.min(box[0], k.x0), Math.min(box[1], k.z0), Math.max(box[2], k.x1), Math.max(box[3], k.z1)];
-    for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } } }
-  // Felder: Vierecke [x, z] mit Unter- und Obergrenze, in denen der alte Boden ganz wegfällt (Übergänge vom Ufer auf die Brücke)
-  for (const f of felder) { const P = huelle(f.p), E = [[0, -1, 0, f.y0], [0, 1, 0, -f.y1]]; for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); if (l > 1e-4) E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); }
-    const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y), y0: f.y0 }, nr = K.push(k) - 1; for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } }
-  // Unter den Brücken: Seitenwände der hohlen Platten weg, stehen bleibt ein Sturz
-  const nurWand = K.length; for (const b of bruecken) { const p = (i, j) => b.p[i * b.nv + j], q = b.nu - 1, v = b.nv - 1, wx = (a, c, w) => { const l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [a[0] - (c[0] - a[0]) / l * w, a[1] - (c[1] - a[1]) / l * w]; }, P = huelle([wx(p(0, 0), p(q, 0), 2.2), wx(p(0, v), p(q, v), 2.2), wx(p(q, v), p(0, v), 2.2), wx(p(q, 0), p(0, 0), 2.2)]), E = [[0, 1, 0, -([...b.h].sort((a, c) => a - c)[b.h.length >> 1] - .46)]];
-    for (let a = 0; a < P.length; a++) { const p = P[a], q = P[(a + 1) % P.length], nx = q[1] - p[1], nz = p[0] - q[0], l = Math.hypot(nx, nz); E.push([nx / l, 0, nz / l, -(nx * p[0] + nz * p[1]) / l]); } const X = P.map(p => p[0]), Y = P.map(p => p[1]), k = { E, x0: Math.min(...X), x1: Math.max(...X), z0: Math.min(...Y), z1: Math.max(...Y) }, nr = K.push(k) - 1; for (let a = Math.floor(k.x0 / Z); a <= Math.floor(k.x1 / Z); a++) for (let b = Math.floor(k.z0 / Z); b <= Math.floor(k.z1 / Z); b++) { const c = a * 4096 + b; netz.has(c) ? netz.get(c).push(nr) : netz.set(c, [nr]); } }
-  for (const k of K) box = [Math.min(box[0], k.x0), Math.min(box[1], k.z0), Math.max(box[2], k.x1), Math.max(box[3], k.z1)];
-  const um = (x0, z0, x1, z1) => { const s = new Set(); for (let a = Math.floor(x0 / Z); a <= Math.floor(x1 / Z); a++) for (let b = Math.floor(z0 / Z); b <= Math.floor(z1 / Z); b++) for (const q of netz.get(a * 4096 + b) || []) { const k = K[q]; if (k.x0 < x1 && k.x1 > x0 && k.z0 < z1 && k.z1 > z0) s.add(q); } return s; };
-  const nichts = (x0, z0, x1, z1) => { if (x1 < box[0] || x0 > box[2] || z1 < box[1] || z0 > box[3]) return true; for (let a = Math.floor(x0 / Z); a <= Math.floor(x1 / Z); a++) for (let b = Math.floor(z0 / Z); b <= Math.floor(z1 / Z); b++) if (netz.has(a * 4096 + b)) return false; return true; };
-  // Vieleck p (Ecken als Zahlenreihen, die ersten drei sind x y z) minus Prisma: Stücke ausserhalb
-  function minus(p, k) { const aus = []; for (const e of k.E) { const d = p.map(v => e[0] * v[0] + e[1] * v[1] + e[2] * v[2] + e[3]); if (d.every(v => v >= -1e-5)) return null; if (d.every(v => v <= 1e-5)) continue; const A = [], I = []; for (let i = 0; i < p.length; i++) { const j = (i + 1) % p.length; (d[i] > 0 ? A : I).push(p[i]); if (d[i] > 0 !== d[j] > 0) { const t = d[i] / (d[i] - d[j]), v = p[i].map((a, q) => a + (p[j][q] - a) * t); A.push(v); I.push(v); } } if (A.length > 2) aus.push(A); p = I; if (p.length < 3) return null; } return aus; }
-  /** Dreiecke eines Netzes schneiden. lies(ecke) gibt [x, y, z, …] in Metern; Ergebnis: null (nichts zu tun) oder { bleibt: Eckennummern, neu: flache Zahlen je Ecke } */
-  function netzSchneiden(ix, lies, b, wand = false, ort = null) { // ort(ecke, achse): nur der Ort, damit die vielen Dreiecke weitab ohne Umweg stehen bleiben
-    if (b && (b[2] < box[0] || b[0] > box[2] || b[3] < box[1] || b[1] > box[3] || !um(...b).size)) return null; const bleibt = [], neu = []; let hit = false;
-    for (let i = 0; i < ix.length; i += 3) { if (ort) { const p = ix[i], q = ix[i + 1], r = ix[i + 2], xa = ort(p, 0), xb = ort(q, 0), xc = ort(r, 0), za = ort(p, 2), zb = ort(q, 2), zc = ort(r, 2); if (nichts(Math.min(xa, xb, xc), Math.min(za, zb, zc), Math.max(xa, xb, xc), Math.max(za, zb, zc))) { bleibt.push(p, q, r); continue; } }
-      const T = [lies(ix[i]), lies(ix[i + 1]), lies(ix[i + 2])], X = T.map(v => v[0]), Zz = T.map(v => v[2]), s = um(Math.min(...X), Math.min(...Zz), Math.max(...X), Math.max(...Zz)); let L = [T], an = false;
-      if (Math.max(T[0][1], T[1][1], T[2][1]) > 3) for (const q of s) { if (q >= nurWand && !wand) continue; const N = []; for (const p of L) { const r = minus(p, K[q]); if (r === null) N.push(p); else { an = true; N.push(...r); } } L = N; }
-      if (!an) { bleibt.push(ix[i], ix[i + 1], ix[i + 2]); continue; } hit = true; for (const p of L) for (let j = 1; j + 1 < p.length; j++) neu.push(p[0], p[j], p[j + 1]); }
-    return hit ? { bleibt, neu } : null; }
-  return { netzSchneiden,
-    /** Wie drin, aber gegen die wirkliche Form statt gegen das umschliessende Rechteck */
-    genau: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand && !K[q].zu && K[q].E.every(e => e[1] || e[0] * x + e[2] * z + e[3] < r)),
-    drin: (x, z, r = 0) => [...um(x - r, z - r, x + r, z + r)].some(q => q < nurWand && !K[q].zu),
+  const K = schnittKern(wege, bruecken, felder), { netzSchneiden } = K;
+  return { ...K, daten: [wege, bruecken, felder],
     /** Beliebiges Netz mit Index: alle Eckenwerte bleiben in ihrer Zahlenart. Ort in der Welt = Ecke * m + (ox, oy, oz) */
     netzGeo(g, m = 1, ox = 0, oy = 0, oz = 0) { const L = Object.entries(g.attributes).map(([n, a]) => ({ n, z: a.itemSize, s: a.isInterleavedBufferAttribute ? a.data.stride : a.itemSize, o: a.isInterleavedBufferAttribute ? a.offset : 0, r: a.isInterleavedBufferAttribute ? a.data.array : a.array, norm: a.normalized })), p = L.findIndex(l => l.n === 'position'); L.unshift(...L.splice(p, 1)); const P = L[0], N0 = g.attributes.position.count;
       const r = netzSchneiden(g.index.array, i => { const v = [P.r[i * P.s + P.o] * m + ox, P.r[i * P.s + P.o + 1] * m + oy, P.r[i * P.s + P.o + 2] * m + oz]; for (let q = 1; q < L.length; q++) { const l = L[q]; for (let k = 0; k < l.z; k++) v.push(l.r[i * l.s + l.o + k]); } return v; }, null, false, (i, k) => P.r[i * P.s + P.o + k] * m + (k ? oz : ox)); if (!r) return g;
@@ -58,11 +30,10 @@ export function schnitt(wege, bruecken = [], felder = []) {
       const I = new Uint32Array(r.bleibt.length + r.neu.length); I.set(r.bleibt); for (let j = 0; j < r.neu.length; j++) I[r.bleibt.length + j] = N0 + j; a.setIndex(new THREE.BufferAttribute(I, 1)); a.boundingSphere = g.boundingSphere; return a; },
     /** Reine Dreieckslisten (Float32, x y z) */
     liste(P, wand = true) { const n = P.length / 9, ix = Array.from({ length: n * 3 }, (_, i) => i), r = netzSchneiden(ix, i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], null, wand, (i, k) => P[i * 3 + k]); if (!r) return P; const o = []; for (const i of r.bleibt) o.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); for (const v of r.neu) o.push(...v); return new Float32Array(o); },
-    /** Bodennetz mit gepackten Ecken (1/s m, Höhe ab 30 m); weiter: übrige Eckenwerte als [name, anzahl, faktor] */
-    boden(g, ox, oz, s, weiter, wand) { const p = g.attributes.position, r = netzSchneiden(g.index.array, i => { const v = [p.getX(i) / s + ox, p.getY(i) / s + 30, p.getZ(i) / s + oz]; for (const [n, z] of weiter) for (let k = 0; k < z; k++) v.push(g.attributes[n].getComponent(i, k)); return v; }, [ox - 129, oz - 129, ox + 129, oz + 129], wand, (i, k) => k ? p.getZ(i) / s + oz : p.getX(i) / s + ox); if (!r) return g;
-      const N = p.count + r.neu.length, P = new Float32Array(N * 3), W = weiter.map(([, z]) => new Float32Array(N * z)); for (let i = 0; i < p.count; i++) { P.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3); weiter.forEach(([n, z], q) => { for (let k = 0; k < z; k++) W[q][i * z + k] = g.attributes[n].getComponent(i, k); }); }
-      r.neu.forEach((v, j) => { const i = p.count + j; P.set([(v[0] - ox) * s, (v[1] - 30) * s, (v[2] - oz) * s], i * 3); let c = 3; weiter.forEach(([, z], q) => { for (let k = 0; k < z; k++) W[q][i * z + k] = v[c++]; }); });
-      const a = new THREE.BufferGeometry(); a.setAttribute('position', new THREE.BufferAttribute(P, 3)); weiter.forEach(([n, z], q) => a.setAttribute(n, new THREE.BufferAttribute(W[q], z))); const I = new Uint32Array(r.bleibt.length + r.neu.length); I.set(r.bleibt); for (let j = 0; j < r.neu.length; j++) I[r.bleibt.length + j] = p.count + j; a.setIndex(new THREE.BufferAttribute(I, 1)); a.boundingSphere = g.boundingSphere; return a; } };
+    /** Bodennetz mit gepackten Ecken (1/s m, Höhe ab 30 m); weiter: übrige Eckenwerte als [name, anzahl] */
+    boden(g, ox, oz, s, weiter, wand) { const roh = (n, z) => { const a = g.attributes[n], i = a.isInterleavedBufferAttribute, A = i ? a.data.array : a.array; return { A, s: i ? a.data.stride : a.itemSize, o: i ? a.offset : 0, z, n: a.count, f: a.normalized ? 1 / (2 ** (A.BYTES_PER_ELEMENT * 8 - 1) - 1) : 1 }; };
+      const r = K.bodenRoh(roh('position', 3), weiter.map(([n, z]) => roh(n, z)), g.index.array, ox, oz, s, wand); if (!r) return g;
+      const a = new THREE.BufferGeometry(); a.setAttribute('position', new THREE.BufferAttribute(r.P, 3)); weiter.forEach(([n, z], q) => a.setAttribute(n, new THREE.BufferAttribute(r.M[q], z))); a.setIndex(new THREE.BufferAttribute(r.I, 1)); a.boundingSphere = g.boundingSphere; return a; } };
 }
 
 // ---------- Gestaltung ----------
