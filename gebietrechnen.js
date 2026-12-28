@@ -1,6 +1,7 @@
 // Aussenquartiere entpacken: reines Rechnen ohne three.js, damit es in einem eigenen Faden läuft. Ablage: gebiet/kachel.py und gebiet/buendel.py
 import { seebad } from './seebaddaten.js';
 import { mittagsplatz } from './platzdaten.js';
+import { suedrand } from './suedranddaten.js';
 import { inhalt, netz } from './boden.js';
 import { decke, pfeilerlicht } from './hochstrassenfeld.js';
 export const RAND = 20, LB = 256 + 2 * RAND;
@@ -25,7 +26,7 @@ export function kachel(b) {
   { const d = feld('h'), h = R.h = new Uint16Array(65536); for (let j = 0; j < 256; j++) for (let i = 0, v = 0; i < 256; i++) h[j * 256 + i] = v = v + d[j * 256 + i] & 65535; }
   for (const k of ['s', 'w', 'g', 'baum', 'hecke', 'leuchte']) R[k] = feld(k);
   umlegen(R, /^(gehweg|hof|asphalt|kies)$/, 'rasen', .8, 154); umlegen(R, /^(rand|bord)$/, 'mauer', .5, 70, true);
-  schuerze(R); seebad(R); mittagsplatz(R);
+  schuerze(R); seebad(R); mittagsplatz(R); suedrand(R);
   const nur = R.leuchte; R.leuchte = pfeilerlicht(R); R.licht = licht(R); R.leuchte = nur; decke(R); return R;
 }
 /** Steile, zusammenhängende Flächen einem anderen Belag geben: Hänge aus Asphalt werden Wiese (über 37 Grad und höher als 1,2 m), hohe Ränder und Borde werden Mauer.
