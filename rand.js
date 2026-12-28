@@ -2,6 +2,7 @@
 // nicht, aus Augenhöhe wird es zu einem beigen Schmierer. Hier entsteht daraus eine Karte der Flächen, die das Umland scharf zeichnet.
 // Daten: randdaten.js (rand/rand.py). Bäume sind nach Regeln gesetzt, nicht vermessen.
 import * as THREE from 'three';
+import { bauzone } from './baustelle.js';
 import daten from './randdaten.js';
 /** Farben des Umlands: Rot und Blau = Fahrbahn, Blau = Gehweg oder Schotter, Grün = Garten, nur Rot = Wasser */
 export const GLSL_RAND = `uniform sampler2D tRand;uniform vec4 uRand;uniform float uRandDa;
@@ -22,6 +23,6 @@ export async function stadtrand({ U, hoehen, wald, mobil }) {
   zug(0, '#00f', w => w < 4); zug(3.6, '#00f', w => w >= 6); zug(0, '#f0f', w => w >= 4);
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = mobil ? 4 : 8; U.tRand.value = t; U.uRand.value.set(J.x0, J.z0, breit, tief); U.uRandDa.value = 1;
   // Bäume stehen auf dem groben Gelände des Umlands, im Handy jeder zweite
-  const B = ba.length / 5, L = []; for (let i = 0; i < B; i += mobil ? 2 : 1) { const x = ba[i] / 4, z = ba[B + i] / 4, y = hoehen(x, z); if (y !== null) L.push(x, y - .15, z, ba[2 * B + i] / 10, ba[3 * B + i] / 10, ba[4 * B + i]); }
+  const B = ba.length / 5, L = []; for (let i = 0; i < B; i += mobil ? 2 : 1) { const x = ba[i] / 4, z = ba[B + i] / 4, y = hoehen(x, z); if (y !== null && !bauzone(x, z)) L.push(x, y - .15, z, ba[2 * B + i] / 10, ba[3 * B + i] / 10, ba[4 * B + i]); }
   const W = wald(L.length / 6); W.netz.name = 'Bäume am Stadtrand'; W.dazu(new Float32Array(L), new Float32Array(0)); W.netz.castShadow = false; return W;
 }

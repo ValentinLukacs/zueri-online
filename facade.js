@@ -62,11 +62,12 @@ void facade(){
   if(st>.5&&v<eave){
     vec3 T=vec3(-sin(vR1.z),0.,-cos(vR1.z)),N=vec3(cos(vR1.z),0.,-sin(vR1.z)),V=normalize(cameraPosition-vW);
     vec3 vt=vec3(dot(V,T),V.y,max(dot(V,N),.34));
-    float fh=3.1,sp=3.,ww=1.7,wh=1.5,si=.95; vec3 fr=vec3(.75),sur=c;
+    float spi=na>1.5&&na<2.5?step(1.5,seed):0.; /* Spital: enges Steinraster (kampus.py) */ float fh=3.1,sp=3.,ww=1.7,wh=1.5,si=.95; vec3 fr=vec3(.75),sur=c;
     if(st<1.5){fh=2.75;sp=2.15+seed*.5;ww=.95;wh=1.45;si=.8;sur=mix(base*1.12,vec3(.52,.47,.38),.55);}
     else if(gs>.5){ sur=base*1.10; if(gs<1.5){fh=3.7;sp=2.75+seed*.35;ww=1.15;wh=2.15;si=.72;}else if(gs<2.5){fh=3.85;sp=3.5+seed*.5;ww=9.;wh=2.55;si=.62;}else{fh=3.6;sp=2.5+seed*.3;ww=1.62;wh=1.95;si=.78;} }
     else if(st<2.5){fh=3.45;sp=2.6+seed*.7;ww=1.12;wh=2.05;si=.75;sur=mix(base*1.15,vec3(.60,.55,.45),.5);}
     else if(na>2.5){fh=3.02;sp=2.9+hs*1.2;ww=1.35+fract(hs*5.)*.8;wh=2.3;si=.14;fr=hs>.35?vec3(.06,.058,.055):vec3(.30,.21,.13);}
+    else if(spi>.5){fh=3.5;sp=1.74;ww=1.18;wh=1.80;si=.98;fr=vec3(.24,.215,.18);sur=base*1.05;}
     else if(na>1.5){fh=2.8;sp=3.1+hs*1.1;ww=1.75+fract(hs*5.)*.8;wh=1.42;si=.88;fr=hs<.7?vec3(.72):vec3(.24,.17,.11);sur=mix(base,vec3(.58),.35);}
     else if(na>.5){fh=2.9;sp=2.75+hs*.6;ww=1.1+fract(hs*5.)*.15;wh=1.4;si=.85;fr=vec3(.74);sur=mix(base*1.12,vec3(.66,.63,.56),.5);}
     else if(st<3.5){sp=2.7+seed*1.4;ww=1.5+seed*.9;wh=1.55;}
@@ -109,7 +110,10 @@ void facade(){
       if(fl<.5&&!sf){float j=abs(fract(v/.46)-.5)*.46;pat*=1.-.28*(1.-smoothstep(.012,.02+px,.23-j)); fN.y+=sign(fract(v/.46)-.5)*.95*(1.-smoothstep(.010,.034,.23-j))*nah;}
     }
     if(na>2.5){ /* Klinker, wo die Farbe es verlangt, sonst glatter Putz mit Fugen je Geschoss */ if(base.r>base.b*2.1){ float ro=floor(v/.077),br=h21(vec2(floor(u/.29+.5*mod(ro,2.))+hs*50.,ro)),jh=abs(fract(v/.077)-.5)*.077,jv=abs(fract(u/.29+.5*mod(ro,2.))-.5)*.29,fu=min(.0385-jh,.145-jv),nz=1.-smoothstep(.012,.05,px); pat*=1.+(br-.5)*.55*nz; pat=mix(pat,vec3(.34,.31,.27),(1.-smoothstep(.004,.007+px,fu))*nz*.7); if(nah>0.)fN.y+=sign(fract(v/.077)-.5)*.4*(1.-smoothstep(.004,.012,.0385-jh))*nah; } else { pat*=1.-.25*(1.-smoothstep(.008,.012+px,min(fy,FH-fy))); } }
-    if(na>1.5&&na<2.5){ float j=min(fy,FH-fy); if(fract(hs*7.)>.55){ /* sichtbare Decken */ float k=1.-smoothstep(.10,.10+px,j); pat=mix(pat,vec3(.47,.46,.43)*(.85+.25*dirt),k); pat*=1.-.3*k*(1.-smoothstep(.0,.03+px,abs(j-.10))); } if(fract(hs*11.)>.62&&fl>.5&&abs(fy-si-wh*.5)<wh*.5+.05&&W>6.&&min(u,W-u)>.35)pat=mix(pat,base*vec3(.62,.60,.58),.8); /* Fensterband */ }
+    if(spi>.5){ // Pfeiler, Brüstungsplatten, Deckenband, Quader im Erdgeschoss, dunkle Dachkante
+      float pf=abs(fx)-(cw*.5-.15),bp=bx(vec2(fx,fy),vec2(0.,.50),vec2(cw*.5-.22,.36)); pat=mix(pat,sur*1.10,1.-smoothstep(0.,px,-pf)); pat*=1.-.30*(1.-smoothstep(.0,.03+px,abs(pf))); if(fl>.5||v>2.){ pat*=1.-.13*(1.-smoothstep(0.,px,bp)); pat*=1.-.34*(1.-smoothstep(.0,.022+px,abs(bp))); } float db=min(fy,FH-fy); pat=mix(pat,sur*.97,1.-smoothstep(.07,.07+px,db)); pat*=1.-.22*(1.-smoothstep(.0,.02+px,abs(db-.08))); fN.x+=sign(fx)*.5*nah*(1.-smoothstep(.0,.03,abs(pf)));
+    }
+    if(na>1.5&&na<2.5&&spi<.5){ float j=min(fy,FH-fy); if(fract(hs*7.)>.55){ /* sichtbare Decken */ float k=1.-smoothstep(.10,.10+px,j); pat=mix(pat,vec3(.47,.46,.43)*(.85+.25*dirt),k); pat*=1.-.3*k*(1.-smoothstep(.0,.03+px,abs(j-.10))); } if(fract(hs*11.)>.62&&fl>.5&&abs(fy-si-wh*.5)<wh*.5+.05&&W>6.&&min(u,W-u)>.35)pat=mix(pat,base*vec3(.62,.60,.58),.8); /* Fensterband */ }
     if(na<.5&&st>2.5&&st<4.5&&seed>.35){float j=min(fy,FH-fy);pat*=1.-.22*(1.-smoothstep(.01,.03+px,j));}
     if(zg>.5){ float eg=1.-smoothstep(gf-.02,gf+.02,v),ro=floor(v/.077),br=h21(vec2(floor(u/.26+.5*mod(ro,2.))+hs*50.,ro)),jh=abs(fract(v/.077)-.5)*.077,jv=abs(fract(u/.26+.5*mod(ro,2.))-.5)*.26,fu=min(.0385-jh,.13-jv),nz=1.-smoothstep(.012,.05,px); /* Backstein: rot, das Erdgeschoss hell gestrichen, dazwischen ein Band */
       vec3 zi_=mix(c*(.80+.40*br)*mix(vec3(1.),vec3(1.10,1.02,.92),step(.85,br)),vec3(.50,.49,.45)*(.86+.14*br)*(.80+.25*dirt),eg); pat=mix(mix(c,vec3(.47,.46,.42)*(.8+.25*dirt),eg),zi_,nz); pat=mix(pat,mix(vec3(.30,.27,.23),pat*.72,eg),(1.-smoothstep(.004,.004+px+.003,fu))*nz*.8); if(nah>0.)fN.y+=sign(fract(v/.077)-.5)*.5*(1.-smoothstep(.004,.012,.0385-jh))*nah;
