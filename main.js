@@ -42,7 +42,7 @@ import { schiffsstege } from './stege.js';
 import { stegwasser, ohneDamm } from './stegwasser.js';
 import { mittagsplatzBau, terrasseBau } from './verweilen.js';
 import { seebadBau } from './seebad.js';
-import { suedrandBau } from './suedrand.js';
+import { suedrandBau } from './suedrand.js'; import { wandbilder } from './kahl.js';
 import { unterdeck } from './unterdeck.js';
 import { bahnHoehe } from './hochstrassenfeld.js';
 import { baustelle, bauzone } from './baustelle.js';
@@ -445,6 +445,7 @@ async function build() {
   await luft(); sektoren(fg, fm);
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(arr(Int16Array, C.fbv), 3)); { /* Tiefgaragen und Häuser im Hang lägen als oranges Dach im Boden: was in der Nähe keine 2,2 m herausschaut, fällt weg */ const V = arr(Int16Array, C.fbv), I = arr(Uint32Array, C.fbi), n = V.length / 3, tief = new Uint8Array(n), o = new Uint32Array(I.length); let m = 0;
     for (let i = 0; i < n; i++) { const x = V[i * 3] / 5, z = V[i * 3 + 2] / 5; if (x < -2400 || x > 1600 || z < -1900 || z > 5400) continue; const h = umlandHoehe(x, z); if (h !== null && V[i * 3 + 1] / 5 < h + 2.2) tief[i] = 1; }
+    /* ferne Häuser, die auf der Grenze in einem nahen stecken (kahl/randhaus.py) */ for (let i = 0; i < (rund?.fern?.length || 0); i += 2) tief.fill(1, rund.fern[i], rund.fern[i + 1]);
     for (let i = 0; i < I.length; i += 3) { if (tief[I[i]] && tief[I[i + 1]] && tief[I[i + 2]]) continue; o[m++] = I[i]; o[m++] = I[i + 1]; o[m++] = I[i + 2]; } bg.setIndex(new THREE.BufferAttribute(o.slice(0, m), 1)); }
   const bm = new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }); bm.onBeforeCompile = s => { Object.assign(s.uniforms, U, { tFar: { value: farT }, uFb: { value: new THREE.Vector4(...fb) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
@@ -814,7 +815,7 @@ let hof = null;
 let umlandHoehe = null, randWald = null; async function randLaden() { randWald = await stadtrand({ U, hoehen: umlandHoehe, wald: gruen.wald, mobil: mobile }); }
 async function hoefeLaden() { hof = hoefe({ scene, volk, groundAt, belag: bauM.belag, fest: festeZelle, falsch: q => { const g = groundAt(q[0], q[2]); return g === null || Math.abs(g - q[1]) > .6 || bau.neu?.(q) || hb.lage.drin(q[0], q[2], .6) || torweg(q[0], q[2], .9, q[1] + .5) || schere?.genau(q[0], q[2], 1) || bauzone(q[0], q[2]); } }); schatten.dirty = true; }
 /** Unispital: Vorfahrt, Notaufnahme, Landeplatz, Park (spital.js) */
-let usz = null, bauplatz = null, hochbau = null, unten64 = null, bad = null, landung = null, terrasse = null, mittag = null, suedrand = null; function spitalLaden() { usz = spital({ scene, volk, groundAt, belag: bauM.belag, fest: festeZelle, nacht: () => U.uNight.value }); bauplatz = baustelle({ scene, fest: festeZelle, nacht: () => U.uNight.value }); landung = schiffsstege({ scene, volk, U, nacht: () => U.uNight.value }); terrasse = terrasseBau({ scene, volk, U, nacht: () => U.uNight.value }); schatten.dirty = true; }
+let usz = null, bauplatz = null, hochbau = null, unten64 = null, bad = null, landung = null, terrasse = null, mittag = null, suedrand = null; function spitalLaden() { usz = spital({ scene, volk, groundAt, belag: bauM.belag, fest: festeZelle, nacht: () => U.uNight.value }); bauplatz = baustelle({ scene, fest: festeZelle, nacht: () => U.uNight.value }); landung = schiffsstege({ scene, volk, U, nacht: () => U.uNight.value }); terrasse = terrasseBau({ scene, volk, U, nacht: () => U.uNight.value }); if (rund?.bild) wandbilder(scene, rund.bild, tex).catch(e => console.error('Wandbilder fehlen:', e.message)); schatten.dirty = true; }
 /** Marroni, Flohmarkt, freie Stühle, Strassenkunst, Wasserspiel und die Leute dazu (plaetze.js) */
 async function plaetzeLaden() {
   const [d, t] = await Promise.all([gz('data/platz.txt'), gz('data/platz_teile.txt')]), raus = {}, zelle = (x, z) => Math.floor((H / 2 - z) * 4) * W * 4 + Math.floor((x + W / 2) * 4); volk.ich.platz = raus;
@@ -829,7 +830,8 @@ function buescheFest() { const zellen = (x, z, r, trifft) => { for (let u = -r; 
   for (const [x, , z, a, l] of gruen.hecken) { const c = Math.cos(a), n = Math.sin(a); zellen(x, z, .75, (u, v) => Math.abs(u * c - v * n) < .55 * l && Math.abs(u * n + v * c) < .2); } }
 let laeufe = null, rund = null;
 const runden = ru => { for (let i = 0; i < rund.w.length; i += 4) { const r = rund.w[i] * 8, [b, e, n, z, y] = rund.k[rund.w[i + 1]]; ru[r] = b; ru[r + 1] = e; ru[r + 2] = ru[n * 8 + 2] % 16; ru[r + 3] = ru[n * 8 + 3]; ru[r + 4] = ru[n * 8 + 4]; ru[r + 5] = -1; /* keine Haustüre */ ru[r + 7] = y; }
-  /* hohe freie Wände, die als Brandmauer galten */ for (let i = 0; i < rund.f.length; i += 2) { const r = rund.f[i] * 8, n = rund.f[i + 1] * 8; ru[r + 2] = ru[n + 2] % 16; ru[r + 3] = ru[n + 3]; ru[r + 5] = -1; } };
+  /* hohe freie Wände, die als Brandmauer galten */ for (let i = 0; i < rund.f.length; i += 2) { const r = rund.f[i] * 8, n = rund.f[i + 1] * 8; ru[r + 2] = ru[n + 2] % 16; ru[r + 3] = ru[n + 3]; ru[r + 5] = -1; }
+  /* kahle Wände (kahl/waehlen.py): Fenster wie am übrigen Haus oder eine Brandmauer mit Spuren */ if (rund.kahl) for (let i = 0; i < rund.kahl.length; i += 3) { const r = rund.kahl[i] * 8, n = rund.kahl[i + 1] * 8; if (ru[r + 2] % 16) continue; if (n >= 0) { ru[r + 2] = ru[n + 2] % 16; ru[r + 3] = ru[n + 3]; } ru[r + 5] = rund.kahl[i + 2]; } };
 
 async function verkehrLaden() {
   const [R, Qu, Sp] = (await Promise.all([gz('data/regeln.txt'), gz('data/querung.txt'), gz('data/velospur.txt')])).map(d => JSON.parse(new TextDecoder().decode(d))), platzfrei = q => !hb.lage.drin(q[0], q[2], .5) && !inPoly(bau.weg_moebel, q[0], q[2]) && !schere?.drin(q[0], q[2], .3) && !torweg(q[0], q[2]), richt = (r, s) => { const a = at(r, s - 1), b = at(r, s + 1), l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return [(b[0] - a[0]) / l, (b[2] - a[2]) / l]; };
