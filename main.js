@@ -800,8 +800,11 @@ function testen(fertig, stand) { probe = leistungstest({ allesDa, neueGroesse: (
 let bereitNach = 0, menuNach = 0;
 /** Übersetzt alle Shader im Hintergrund, bevor sie gebraucht werden. Sonst steht das Bild beim ersten Boot, Regen oder Auto kurz still */
 async function uebersetzen(hoechstens = 25000) { renderer.setRenderTarget(bild.A); const w = renderer.compileAsync(scene, cam).catch(() => { }); renderer.setRenderTarget(null); await Promise.race([w, new Promise(r => setTimeout(r, hoechstens))]); }
+/** Gleichmässige Schritte: Ein verpasstes Bild zeigt 33 statt 17 ms, die Welt soll deswegen nicht springen. Der Schritt folgt dem Mittel, der Rest wird über die nächsten Bilder nachgeholt */
+const takt = { m: 0, rest: 0, schritt(ms) { if (ms > 90 || !this.m) { this.m = Math.min(ms, 50); this.rest = 0; return ms; } this.m += (ms - this.m) * .12; this.rest += ms - this.m; const n = this.rest * .15; this.rest -= n; return Math.max(1, this.m + n); } };
+let beruehrt = 0; for (const k of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove']) addEventListener(k, () => { beruehrt = performance.now(); }, { passive: true, capture: true });
 function frame(now) {
-  requestAnimationFrame(frame); if (window.__hold || !probe && grafik.warten(now)) return; const ms = now - last; last = now; const dt = Math.min(.05, ms / 1000 || .016); T += dt; const a = performance.now(); if (probe) probe.vor(dt); step(dt); if (probe) probe.bild(ms, performance.now() - a, now); else if (!ctl.menu) grafik.bild(ms, now); tempoanzeige.bild(ms);
+  requestAnimationFrame(frame); if (window.__hold || !probe && grafik.warten(now, mobile && ctl.menu && menu?.begonnen && performance.now() - beruehrt > 3000 ? 30 : 0 /* Pause: Akku schonen */)) return; const ms = now - last; last = now; const dt = Math.min(.05, takt.schritt(ms) / 1000 || .016); T += dt; const a = performance.now(); if (probe) probe.vor(dt); step(dt); const r = performance.now() - a; if (probe) probe.bild(ms, r, now); else if (!ctl.menu) grafik.bild(ms, now, r); tempoanzeige.bild(ms);
 }
 // Stehendes braucht je Bild keine neue Lage
 function ruhen() { for (const o of scene.children) if (o.isMesh && !o.userData.regt && !o.material.isMeshBasicMaterial) { o.updateMatrix(); o.matrixAutoUpdate = false; } }

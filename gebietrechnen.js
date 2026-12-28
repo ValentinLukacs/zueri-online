@@ -27,7 +27,15 @@ export function kachel(b) {
   for (const k of ['s', 'w', 'g', 'baum', 'hecke', 'leuchte']) R[k] = feld(k);
   umlegen(R, /^(gehweg|hof|asphalt|kies)$/, 'rasen', .8, 154); umlegen(R, /^(rand|bord)$/, 'mauer', .5, 70, true);
   schuerze(R); seebad(R); mittagsplatz(R); suedrand(R);
-  const nur = R.leuchte; R.leuchte = pfeilerlicht(R); R.licht = licht(R); R.leuchte = nur; decke(R); return R;
+  const nur = R.leuchte; R.leuchte = pfeilerlicht(R); R.licht = licht(R); R.leuchte = nur; auftritt(R); decke(R); return R;
+}
+/** Die Höhen, auf denen man geht (1 m), an den sichtbaren Boden angleichen: Beide stammen aus verschiedenen Rastern und lagen bis 30 cm auseinander, Schuhe steckten im Asphalt */
+function auftritt({ boden, h }) {
+  const S = new Float32Array(65536).fill(-1e9); for (const g of boden) { if (/^(mauer|stab|bogen|weiss|gelb|reihen)$/.test(g.name)) continue; const { P, I } = g;
+    for (let i = 0; i < I.length; i += 3) { const a = I[i] * 4, b = I[i + 1] * 4, c = I[i + 2] * 4, ax = P[a] / 128 + 127.5, az = 127.5 - P[a + 2] / 128, bx = P[b] / 128 + 127.5, bz = 127.5 - P[b + 2] / 128, cx = P[c] / 128 + 127.5, cz = 127.5 - P[c + 2] / 128, d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-6) continue;
+      const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), x1 = Math.min(255, Math.floor(Math.max(ax, bx, cx))), z0 = Math.max(0, Math.ceil(Math.min(az, bz, cz))), z1 = Math.min(255, Math.floor(Math.max(az, bz, cz)));
+      for (let q = z0; q <= z1; q++) for (let p = x0; p <= x1; p++) { const k = q * 256 + p; if (!h[k]) continue; const u = ((bz - cz) * (p - cx) + (cx - bx) * (q - cz)) / d, v = ((cz - az) * (p - cx) + (ax - cx) * (q - cz)) / d; if (u < 0 || v < 0 || u + v > 1) continue; const y = (u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1]) / 128, e = y + 40 - h[k] / 100; if (e < .5 && e > -.5 && y > S[k]) S[k] = y; } } }
+  for (let k = 0; k < 65536; k++) if (S[k] > -1e8) h[k] = Math.round((S[k] + 40) * 100);
 }
 /** Steile, zusammenhängende Flächen einem anderen Belag geben: Hänge aus Asphalt werden Wiese (über 37 Grad und höher als 1,2 m), hohe Ränder und Borde werden Mauer.
     steil = grösster Anteil der Normalen nach oben, hoch in 1/128 m, einzeln: die Höhe zählt je Dreieck statt je Fläche */

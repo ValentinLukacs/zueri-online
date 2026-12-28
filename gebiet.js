@@ -79,11 +79,13 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
     if (R.tram.length || R.bahn.length) arbeit.push([t, () => { for (const o of schienen(R.tram, R.bahn)) { t.netze.push(o); scene.add(o); } }]);
     if (hand) arbeit.push([t, () => { for (const o of hand.kachel(t.c, t.r, R.schild)) { o.userData.fein = 260; t.netze.push(o); scene.add(o); } }]);
     arbeit.push([t, () => nachreichen(t)]);
-    arbeit.push([t, () => { t.wald = wald.dazu(R.baum, R.hecke); }]);
+    arbeit.push([t, () => { t.wald = []; return stueckweise(wald.dazu(R.baum, R.hecke, t.wald)); }]);
     arbeit.push([t, () => { t.fertig = true; for (const o of t.netze) if (!o.userData.regt) { o.updateMatrix(); o.matrixAutoUpdate = false; } MA[t.r * 8 + t.c + 23] = 255; maske.needsUpdate = true; stand++; moebelNeu = true; geaendert(t); t.bereit?.(); }]);
   }
   /** Strassenraum aus suedstrasse.js: kommt mit der Kachel oder, wenn sie schon steht, nachträglich */
-  let strasse = null; const nachreichen = t => { if (!strasse || t.nachgereicht) return; t.nachgereicht = true; for (const o of strasse.kachel(t.c, t.r)) { o.userData.fein = o.userData.weit; t.netze.push(o); scene.add(o); } };
+  let strasse = null; const nachreichen = t => { if (!strasse || t.nachgereicht) return; t.nachgereicht = true; return stueckweise(strasse.kachel(t.c, t.r), l => { for (const o of l) { o.userData.fein = o.userData.weit; t.netze.push(o); scene.add(o); } }); };
+  /** Ein Bau, der sich mit yield unterbrechen lässt: je Bild höchstens 2 ms. Gibt eine Funktion zurück, die wahr liefert, solange noch etwas fehlt */
+  const stueckweise = (g, fertig = () => {}) => { const weiter = () => { const t0 = performance.now(); do { const q = g.next(); if (q.done) { fertig(q.value); return false; } } while (hetzen || performance.now() - t0 < 2); return true; }; return weiter; };
   let moebelNeu = false; const art = { leuchte: 1, bench: 1, waste_basket: 1, fountain: 1, traffic_signals: 1 };
   function moebelBauen() { moebelNeu = false; const L = {}; for (const k in art) { L[k] = []; for (const t of K.values()) if (t.fertig) { if (k === 'leuchte') for (let i = 0; i < t.leuchte.length; i += 4) L[k].push([t.leuchte[i], t.leuchte[i + 1], t.leuchte[i + 2], t.leuchte[i + 3]]); else L[k].push(...t[k]); } } moebel(L); }
   async function holen(q) {
@@ -101,7 +103,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
       if (laedt < 3 && performance.now() - fehler > 4000) { let b = null, g = R; for (const q of alle) { if (K.has(q.k)) continue; const d = weg(q, p, wo); if (d < g) { g = d; b = q; } } if (b) holen(b); }
       for (const t of [...K.values()]) if (weg(t, p, wo) > R + 170) abbauen(t);
       for (const t of K.values()) for (const o of t.netze) if (o.userData.fein) o.visible = weit(t, p.x, p.z) + Math.max(0, p.y - 60) < o.userData.fein; }
-    const t0 = performance.now(); let n = 0; while (arbeit.length && performance.now() - t0 < (hetzen ? 40 : 2.5) && (hetzen || n++ < 3)) arbeit.shift()[1](); if (!arbeit.length && moebelNeu) moebelBauen(); wald.schritt(p);
+    const t0 = performance.now(); let n = 0; while (arbeit.length && performance.now() - t0 < (hetzen ? 40 : 2.5) && (hetzen || n++ < 3)) { const a = arbeit[0], r = a[1](); /* eine Funktion zurück heisst: in Stücken weiter */ if (typeof r === 'function') a[1] = r; else if (!r) arbeit.shift(); } if (!arbeit.length && moebelNeu) moebelBauen(); wald.schritt(p);
   }
   let hetzen = false, anker = null, ankerBis = 0;
   /** Alles im Umkreis von m Metern um x, z laden */

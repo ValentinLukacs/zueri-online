@@ -20,7 +20,7 @@ export function leistungstest(s, fertig, stand) {
   let gewartet = 0, ruhig = 0, laden = !s.allesDa(), regeln = 11; const los = () => { laden = false; if (regeln) { s.reise(s.orte[12]); stand('Grafik wird auf dein Gerät eingestellt'); } else { s.grafik.halt = true; naechster(); } };
   const lauf = { mass: 1, vor(dt) { s.ctl.yaw += dt * .55; s.ctl.pitch = -.02; s.ctl.jy = 0; }, bild(ms, rechnen, jetzt) {
     if (laden) { gewartet += ms / 1000; ruhig = s.allesDa() ? ruhig + ms : 0; if (ruhig > 1500 || gewartet > LADEN) { zuerst = performance.now(); los(); } return; }
-    if (regeln > 0) { s.grafik.bild(ms, jetzt); if ((regeln -= Math.min(ms, 500) / 1000) <= 0) { s.grafik.halt = true; naechster(); } return; } t += ms / 1000; if (t > VOR && ms < 2000) { l.push(ms); js.push(rechnen); } if (t > VOR + DAUER || performance.now() - zuerst > 9e4) naechster(); }, abbrechen() { ab = true; regeln = 0; laden = false; naechster(); } };
+    if (regeln > 0) { s.grafik.bild(ms, jetzt, rechnen); if ((regeln -= Math.min(ms, 500) / 1000) <= 0) { s.grafik.halt = true; naechster(); } return; } t += ms / 1000; if (t > VOR && ms < 2000) { l.push(ms); js.push(rechnen); } if (t > VOR + DAUER || performance.now() - zuerst > 9e4) naechster(); }, abbrechen() { ab = true; regeln = 0; laden = false; naechster(); } };
   if (laden) { s.reise(s.orte[7]); stand('Die Stadt lädt noch fertig'); } else los();
   return lauf;
 }

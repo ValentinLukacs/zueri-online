@@ -2,7 +2,7 @@
 // Standorte aus hofdaten.js (pipeline/hoefe.py). Je Feld von 256 m ein Netz, das beim Näherkommen entsteht.
 import * as THREE from 'three';
 import daten from './hofdaten.js';
-import { suedquartier } from './suedquartier.js';
+import { suedquartier, ganz } from './suedquartier.js';
 import { orteSued } from './suedstrasse.js';
 import { markierungen } from './strasse.js';
 
@@ -26,7 +26,7 @@ export function hoefe({ scene, volk, groundAt, falsch, fest, belag }) {
         if (!f.L) { if (d < nah) { nah = d; wahl = k; } } else for (const o of f.L) o.visible = d < o.userData.weit * .55;
       }
       if (!wahl) return; const f = K.get(wahl); f.L = [];
-      for (const [T, weit] of Q.kachel(wahl)) { const o = T.netz(stoff); if (!o) continue; o.name = 'Hof'; o.userData.weit = weit; scene.add(o); f.L.push(o); }
+      for (const [T, weit] of ganz(Q.kachel(wahl))) { const o = T.netz(stoff); if (!o) continue; o.name = 'Hof'; o.userData.weit = weit; scene.add(o); f.L.push(o); }
       neu?.();
     } };
 }

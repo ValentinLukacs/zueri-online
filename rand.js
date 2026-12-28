@@ -24,5 +24,5 @@ export async function stadtrand({ U, hoehen, wald, mobil }) {
   const t = new THREE.CanvasTexture(cv); t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = mobil ? 4 : 8; U.tRand.value = t; U.uRand.value.set(J.x0, J.z0, breit, tief); U.uRandDa.value = 1;
   // Bäume stehen auf dem groben Gelände des Umlands, im Handy jeder zweite
   const B = ba.length / 5, L = []; for (let i = 0; i < B; i += mobil ? 2 : 1) { const x = ba[i] / 4, z = ba[B + i] / 4, y = hoehen(x, z); if (y !== null && !bauzone(x, z)) L.push(x, y - .15, z, ba[2 * B + i] / 10, ba[3 * B + i] / 10, ba[4 * B + i]); }
-  const W = wald(L.length / 6); W.netz.name = 'Bäume am Stadtrand'; W.dazu(new Float32Array(L), new Float32Array(0)); W.netz.castShadow = false; return W;
+  const W = wald(L.length / 6); W.netz.name = 'Bäume am Stadtrand'; for (const _ of W.dazu(new Float32Array(L), new Float32Array(0), [])); W.netz.castShadow = false; return W;
 }

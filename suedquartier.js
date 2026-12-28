@@ -63,10 +63,12 @@ function planke(T, q, boden) {
 }
 
 /** Q: Teil «quartier» aus ausbau.txt. Gibt je Kachel die Netze und die gesperrten Punkte */
+/** Einen Bau, der sich unterbrechen lässt, in einem Zug fertigstellen */
+export const ganz = g => { let q; do q = g.next(); while (!q.done); return q.value; };
 export function suedquartier(Q, groundAt) {
   const F = new Map(), schluessel = (x, z) => Math.floor(x / 256) + '_' + Math.floor((z - 1024) / 256), feld = k => F.get(k) || (F.set(k, []), F.get(k)), fest = [];
   for (const n in DING) for (const p of Q[n] || []) { feld(schluessel(p[0], p[2])).push([n, p]); const t = TIEF[n]; if (!t) continue; const b = n === 'container' ? p[4] * .66 : t[1], c = Math.cos(p[3]), s = Math.sin(p[3]); for (let u = -t[0]; u <= t[0] + .01; u += .24) for (let v = -b; v <= b + .01; v += .24) fest.push([p[0] + c * u + s * v, p[2] - s * u + c * v]); }
   for (const q of Q.zaun || []) { feld(schluessel(q[1], q[2])).push(['zaun', q]); for (let i = 1; i + 3 < q.length; i += 2) for (const t of [0, .5]) fest.push([q[i] + (q[i + 2] - q[i]) * t, q[i + 1] + (q[i + 3] - q[i + 1]) * t]); }
   for (const q of Q.planke || []) { feld(schluessel(q[1], q[2])).push(['planke', q]); for (let i = 1; i + 3 < q.length; i += 2) for (let t = 0; t < 1; t += .125) fest.push([q[i] + (q[i + 2] - q[i]) * t, q[i + 1] + (q[i + 3] - q[i + 1]) * t]); }
-  return { fest, kachel(k) { const L = F.get(k); if (!L) return []; const G = topf(), T = topf(); /* Grosses bleibt weiter sichtbar als Kleines */ for (const [n, p] of L) { if (n === 'zaun') { zaun(T, p, groundAt); continue; } if (n === 'planke') { planke(G, p, groundAt); continue; } const y = groundAt(p[0], p[2]) ?? p[1]; DING[n](['schopf', 'tramp', 'schaukel', 'container', 'stewi', 'pingpong'].includes(n) ? G : T, ort(p[0], y, p[2], p[3]), ...p.slice(4), p[0], p[2]); } return [[G, 260], [T, 120]]; } };
+  return { fest, *kachel(k) { const L = F.get(k); if (!L) return []; const G = topf(), T = topf(); /* Grosses bleibt weiter sichtbar als Kleines */ for (const [n, p] of L) { yield; if (n === 'zaun') { zaun(T, p, groundAt); continue; } if (n === 'planke') { planke(G, p, groundAt); continue; } const y = groundAt(p[0], p[2]) ?? p[1]; DING[n](['schopf', 'tramp', 'schaukel', 'container', 'stewi', 'pingpong'].includes(n) ? G : T, ort(p[0], y, p[2], p[3]), ...p.slice(4), p[0], p[2]); } return [[G, 260], [T, 120]]; } };
 }
