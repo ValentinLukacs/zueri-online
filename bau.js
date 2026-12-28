@@ -110,7 +110,7 @@ export function materialien(U, tex, licht) {
   g.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vM=uv;vNW=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight;' + RAUSCH).replace('#include <color_fragment>', '')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight;uniform vec3 uTag;' + RAUSCH).replace('#include <color_fragment>', '')
       .replace('#include <emissivemap_fragment>', /* glsl */`
       { vec3 N=normalize(vNW),R=normalize(vec3(N.z,0.,-N.x)),V=normalize(vW-cameraPosition); float shop=step(.5,vColor.g); float id=vColor.r,id2=vColor.b;
         vec3 d=vec3(dot(V,R),V.y,-dot(V,N)); vec3 rm=mix(vec3(3.4,2.75,4.2),vec3(5.2,3.4,6.),shop); vec3 p=vec3(vM.x+rm.x*.5+(id-.5)*mix(1.2,.2,shop),vM.y+mix(.8,.12,shop),0.);
@@ -125,7 +125,7 @@ export function materialien(U, tex, licht) {
             else { c=mix(vec3(.24,.36,.33),vec3(.85,.82,.74),step(fract(w.y*2.4),.10)); c=mix(c,rh*.8+.1,step(.5,fract(w.y*2.4))*step(fract(w.x*9.),.6)*step(.35,rh.y)*step(w.y,2.3)); } }
           else { vec2 b=abs(fract(q*vec2(.62,.5))-vec2(.5,.62)); c=mix(c,.2+.5*vec3(bh(vec2(z,1.)),bh(vec2(z,2.)),bh(vec2(z,3.))),step(b.x,.22)*step(b.y,.14)); c=mix(c,vec3(.20,.12,.08),step(w.y,.95)*step(.35,bh(vec2(z,5.)))); } }
         if(shop>.5){ vec2 lp=vec2(rm.x*.5,1.8); float k=(lp.y-p.z)/max(d.z,.02); vec3 lh=p+d*k; float lx=abs(fract(lh.x/1.6)-.5)*1.6; if(k<t&&k>0.){ float b=smoothstep(.17,.14,length(vec2(lx,(lh.y-2.35)*1.3)));c=mix(c,vec3(3.2,2.3,1.2),b);} }
-        float tief=exp(-t*mix(.42,.16,shop)); float an=step(mix(.46,.0,shop),id); 
+        float tief=exp(-t*mix(.42,.16,shop)); float an=shop>.5?mix(.16+.5*step(uTag.x,23.)*step(12.,uTag.x),1.,smoothstep(8.6,8.9,uTag.x-.6*id)*(1.-smoothstep(18.6,18.9,uTag.x-.6*id))):step(1.-uTag.y*1.2,id); 
         vec3 raum=c*(tief*mix(.20,.30,shop)*(1.-uNight)+ (1.-uNight)*shop*.10 + an*uNight*vec3(1.,.66,.36)*mix(1.5*warm,1.7,shop)*(.45+.7*exp(-distance(h,vec3(rm.x*.5,rm.y,rm.z*.45))*.45)));
         // Vorhang direkt hinter der Scheibe
         if(shop<.5){ float ws=.62; float off=.10+.28*id2; float fa=.5+.5*sin(vM.x*70.+sin(vM.y*3.)*.8); float vo=smoothstep(off,off-.02,abs(abs(vM.x)-ws)*1.) ; vo=step(ws-off-.05,abs(vM.x))*step(.25,id2);

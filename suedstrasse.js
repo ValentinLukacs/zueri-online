@@ -1,5 +1,6 @@
 // Strassenraum in der Enge und in Wollishofen: Haltestellen mit Wartehalle, Fahrleitung der Linie 7, Farbe auf der Fahrbahn.
 // Standorte aus data/gebiet/ausbau.txt (gebiet/strasse_sued.py). Alles liegt je Kachel vor und kommt und geht mit ihr.
+import { kafiOffen, kafiZahl, uhr } from './tageslauf.js';
 import { deckBei } from './hochstrassenfeld.js';
 import * as THREE from 'three';
 import { setzerei } from './schilder.js';
@@ -19,7 +20,7 @@ const GRAU = [.30, .31, .32], HELL = [.62, .63, .63], DUNKEL = [.055, .06, .065]
 const mal3 = (f, k) => f.map(v => v * k), lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, TUCH = ['#c8493a', '#2f6fa3', '#e6d9b8', '#3f8a6a', '#e0a63a', '#f0ece2'].map(lin), STREIF = ['#f0ece2', '#e6d9b8', '#e0a63a'].map(lin);
 /** Unbewegtes aus gebiet/orte_sued.py, das es als Vorlage schon gibt: Tische, Schirme, Stühle, Kübel, Marktstände, Velos, Boote an Land. Als Bauer für volk.dazuSued */
 export const orteSued = farben => ({ W, S, gruppe, lage, sperre }) => { const F = farben, velos = Object.keys(S).filter(n => /^velo_/.test(n) && !/_f$/.test(n));
-  gruppe(W.tisch, 105, 0, 2, p => { const [x, y, z, a, f, sch, st] = p; S.tisch2.setze(lage(x, y, z, a)); if (sch) S.schirm2.setze(lage(x + .12, y, z + .1, a), F.markise[f]); for (const w of st) S.stuhl2.setze(lage(x + Math.cos(w) * .72, y, z - Math.sin(w) * .72, w + Math.PI / 2)); });
+  gruppe(W.tisch, 105, 0, 2, p => { const [x, y, z, a, f, sch, st] = p; const auf = kafiOffen(uhr.h, kafiZahl(x, z)); S.tisch2.setze(lage(x, y, z, a)); if (sch) S.schirm2.setze(lage(x + .12, y, z + .1, a, auf ? 1 : .17, 1, auf ? 1 : .17), F.markise[f]); if (!auf) st.forEach((_, j) => S.stuhl2.setze(lage(x + Math.cos(st[0]) * .66, y + j * .085, z - Math.sin(st[0]) * .66, st[0] + Math.PI / 2 + j * .03))); else for (const w of st) S.stuhl2.setze(lage(x + Math.cos(w) * .72, y, z - Math.sin(w) * .72, w + Math.PI / 2)); });
   for (const p of W.tisch) for (const [u, v] of [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2]]) sperre(p[0] + u, p[2] + v);
   gruppe(W.kuebel, 120, 0, 2, p => S['kuebel_' + p[4]].setze(lage(p[0], p[1], p[2], p[3], p[5], p[5], p[5]))); for (const p of W.kuebel) sperre(p[0], p[2]);
   gruppe(W.stand, 200, 0, 2, p => S['stand_' + p[4]].setze(lage(p[0], p[1], p[2], p[3]), F.markise[p[5]])); for (const p of W.stand) { const c = Math.cos(p[3]), s = Math.sin(p[3]); for (let v = -1.2; v < 1.3; v += .2) for (const u of [-.3, -.1, .1, .3]) sperre(p[0] + c * u + s * v, p[2] - s * u + c * v); }

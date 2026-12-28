@@ -1,3 +1,4 @@
+import { GLSL_TAG } from './tageslauf.js';
 import { GLSL_LADEN } from './stil.js';
 import { GLSL_LICHT } from './licht.js';
 // Prozedurale Fassaden: Lage, Breite, Traufhöhe, Stil und Farbe jeder Wand kommen aus den Daten,
@@ -14,7 +15,7 @@ vR0=texelFetch(tRuns,rc,0); vR1=texelFetch(tRuns,rc+ivec2(1,0),0);
 vF=fuv*.01;
 vec3 objectNormal=vec3(cos(vR1.z),0.,-sin(vR1.z));
 `;
-export const facadeFragPars = GLSL_LADEN + GLSL_LICHT + /* glsl */`
+export const facadeFragPars = GLSL_TAG + GLSL_LADEN + GLSL_LICHT + /* glsl */`
 uniform sampler2D tAusl,tAuslT;
 varying vec2 vF; varying vec3 vW;
 flat varying vec4 vR0; flat varying vec4 vR1;
@@ -184,7 +185,7 @@ void facade(){
       float d2=bx(q2,wc,vec2(hw,hh)); if(arch){float ay=wc.y+hh-hw;if(q2.y>ay)d2=max(d2,length(q2-vec2(0.,ay))-hw);}
       vec3 gt=mix(ladenTon(lf),vec3(.022,.021,.020),.55); float in1=1.-smoothstep(-px,0.,d);
       vec3 g=vec3(.018,.024,.028); float gr=.06; vec3 em=vec3(0.);
-      float lit=step(1.-(sf?.85:.34),r2)*uNight; vec3 warm=mix(vec3(1.,.56,.22),vec3(1.,.74,.44),rn); if(fract(rn*29.)>.93)warm=vec3(.45,.62,1.)*(.8+.3*sin(uTime*2.3+rn*90.)*sin(uTime*3.7+rn*40.));
+      float offen=sf?ladenAuf(la,h21(vec2(seed*77.,floor(vF.x/9.)))):1.; float lit=(sf?.85*mix(.12+.35*(1.-step(23.,uTag.x))*step(12.,uTag.x),1.,offen):step(1.-(st>3.5?uTag.z:uTag.y),r2))*uNight; vec3 warm=mix(vec3(1.,.56,.22),vec3(1.,.74,.44),rn); if(fract(rn*29.)>.93)warm=vec3(.45,.62,1.)*(.8+.3*sin(uTime*2.3+rn*90.)*sin(uTime*3.7+rn*40.));
       if(door){g=mix(vec3(.10,.055,.03),vec3(.05,.09,.07),step(.5,rn))*(.8+.3*step(.06,abs(abs(q2.x)-.25)));gr=.5;lit=0.;}
       else if(tower){g=vec3(.05)*(.5+smoothstep(.2,.5,abs(fract(q2.y/.28)-.5)));gr=.8;lit=0.;}
       else{ float panes=9.;
@@ -199,6 +200,10 @@ void facade(){
         if(sf){ float m=clamp(wh/2.5,.86,1.2),G=2.*hw,np=max(1.,ceil(G/(3.2*m)*.86)),pw=G/np,pi=clamp(floor((q2.x+hw)/pw),0.,np-1.),px0=q.x+hw-(pi+.5)*pw,ze=max(1.,pw/(3.2*m)); float ha=mod(ci+pi,2.); vec2 sk=vec2(1./(m*ze),1./m); if(h21(vec2(ci*3.+pi,seed*51.))>.5)sk.x=-sk.x;
           float ti; vec2 pk=vec2(px0,q.y-si)*sk; vec3 b=auslage(ha<.5?la:lb,pk,clamp(-vt.xy/vt.z,-2.4,2.4)*sk,dFdx(vF)*sk,dFdy(vF)*sk,ti);
           b*=1.-.16*ti*(1.-uNight*.5); g=b*.26; em+=b*(.30*(1.-uNight)+1.05*uNight);
+          float lk_=ha<.5?la:lb; offen=ladenAuf(lk_,h21(vec2(seed*77.,lk_))); float gz=h21(vec2(seed*31.,lk_)),gitter=step(4.5,lk_)*step(lk_,9.5)>.5||lk_>28.5?0.:lk_>17.5&&lk_<19.5?1.:step(gz,.46),spaet=max(step(22.8+gz,uTag.x),step(uTag.x,5.)); // Schmuck und Uhren immer hinter Gitter, Lokale nie
+          float zu=1.-offen; em*=mix(1.,mix(mix(.34,.30,uNight),.05,spaet),zu); g*=mix(1.,.6,zu);
+          float unterkante=si+2.*hh*(gitter>.5?offen*1.02:1.1); if(gitter>.5&&q2.y>unterkante){ float la2=fract(q2.y/.085),fe=smoothstep(.02,.05,px),hell=mix(.55+.55*smoothstep(0.,.5,la2)*(1.-smoothstep(.72,1.,la2)),.80,fe); vec3 gf=gz<.15||lk_>17.5?vec3(.30,.31,.32):gz<.32?vec3(.42,.41,.38):vec3(.20,.22,.23); float loch=step(.30,abs(fract(q2.x/.13)-.5))*step(.30,abs(la2-.5))*(1.-fe); g=gf*hell; em*=.30*(1.-loch)+.10*fe*loch; em*=step(.5,gz); if(q2.y<unterkante+.07)g=vec3(.07); }
+          else if(zu>.5&&gitter<.5&&nah>0.){ vec2 sc=vec2(px0+pw*.5-.42,q.y-si-min(1.05,hh)); float ka=bx(sc,vec2(0.),vec2(.15,.10)); if(ka<0.&&pi<.5){ float ze=step(abs(sc.y-.03),.012)*step(abs(sc.x),.11)+step(abs(sc.y+.015),.007)*step(abs(sc.x),.08)+step(abs(sc.y+.05),.007)*step(abs(sc.x),.09); g=mix(vec3(.62,.58,.50),vec3(.45,.06,.05),clamp(ze,0.,1.)); em=g*.12*uNight; } }
           float fre2=pow(1.-clamp(dot(V,N),0.,1.),3.); g=mix(g,vec3(.46,.52,.58)*(1.-.92*uNight),.05+.72*fre2); em*=1.-.78*fre2; gr=.04;
           panes=min(abs(q2.x+hw-pi*pw),abs(q2.x+hw-(pi+1.)*pw)); }
         float sto=0.; if(na>1.5&&!sf&&!door){ float tl=r2<.24?.35+.6*fract(r2*37.):r2<.5?.10:0.,yo=wc.y+hh-2.*hh*tl; sto=step(yo,q2.y)*step(.001,tl); }

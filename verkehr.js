@@ -57,10 +57,10 @@ export function verkehr({ R, wege, wagen, punkt, zufall, blocked = () => false }
     // Wer ist an welcher Kreuzung
     for (const z of zonen) z.da.length = 0; for (const c of wagen) { if (c.weg) continue; const Z = weg[c.wi].z; let i = c.zi || 0; if (i >= Z.length || i && c.s - M.HALB < Z[i - 1].b) i = 0; while (i < Z.length && c.s - M.HALB > Z[i].b) i++; c.zi = i; const z = Z[i]; c.z0 = null; if (z && z.a - c.s < 75) { c.z0 = z; c.drin = c.s + M.HALB > z.a; zonen[z.n].da.push(c); } }
     // Ausser Sichtnähe genügt jedes vierte Bild; dazwischen rollt der Wagen geradeaus weiter, damit er in der Ferne nicht ruckt
-    bild++; for (const c of wagen) { c.offen = (c.offen || 0) + dt; if (w.cam && (c.id + bild) % 4 && c.offen < .15 && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > FERN) { if (!c.weg) { c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; } continue; } const d = c.offen; c.offen = 0; fahre(c, d, w); }
+    bild++; const voll = w.anteil ?? 1; for (const c of wagen) { if (voll < 1 && !c.weg && c.id * .6180339 % 1 > voll + .02 && w.cam && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > 260) { c.weg = true; continue; } /* zu dieser Stunde daheim: verschwindet nur weit weg */ c.offen = (c.offen || 0) + dt; if (w.cam && (c.id + bild) % 4 && c.offen < .15 && Math.abs(c.x - w.cam.x) + Math.abs(c.z - w.cam.z) > FERN) { if (!c.weg) { c.x += c.dx * c.v * dt; c.z += c.dz * c.v * dt; } continue; } const d = c.offen; c.offen = 0; fahre(c, d, w); }
   }
   function fahre(c, dt, w) {
-    const W = weg[c.wi]; if (c.weg) { punkt(c.w, 3, P); if (naechstes(c, P[0], P[2], P[1], 6) >= 0) return; c.weg = false; c.s = 0; c.v = 6; c.b = 0; lege(c); koerper(c); }
+    const W = weg[c.wi]; if (c.weg) { if (w.anteil < 1 && c.id * .6180339 % 1 > w.anteil) return; punkt(c.w, 3, P); if (naechstes(c, P[0], P[2], P[1], 6) >= 0) return; c.weg = false; c.s = 0; c.v = 6; c.b = 0; lege(c); koerper(c); }
     c.hupZeit = Math.max(0, (c.hupZeit || 0) - dt); c.ausZeit = Math.max(0, (c.ausZeit || 0) - dt); c.schleich = Math.max(0, (c.schleich || 0) - dt); const vorn = c.s + M.HALB, bw = c.v * c.v / (2 * M.BREMS); let D = 99, vVor = 0, grund = 0, soll = (W.v[Math.min(W.v.length - 1, Math.floor(c.s / 4 + .5))] ?? 80) / 10; soll *= .93 + zufall(c.id * 3 + 1) * .12;
     const halt = (d, g) => { if (d < D) { D = d; grund = g; vVor = 0; } };
     // 1. Was auf dem eigenen Weg steht oder fährt
