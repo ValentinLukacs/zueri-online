@@ -18,11 +18,11 @@ export class Schatten {
   }
   /** Nach dem Laden und immer, wenn etwas dazukommt: welche Netze stehen, welche sich bewegen */
   ordne() {
-    const st = [], be = []; this.anzahl = this.scene.children.length; for (const o of this.scene.children) { let wirft = false, regt = false; o.traverse(q => { if (q.castShadow && q.isMesh) wirft = true; if (q.userData.regt) regt = true; }); if (wirft) (regt ? be : st).push(o); }
+    const st = [], be = []; this.anzahl = this.scene.children.length; for (const o of this.scene.children) { if (o.userData.buendel && o.boundingSphere) continue; /* wirft im Block */ let wirft = false, regt = false; o.traverse(q => { if (q.castShadow && q.isMesh) wirft = true; if (q.userData.regt) regt = true; }); if (wirft) (regt ? be : st).push(o); }
     this.stehend = st; this.bewegt = be;
   }
   scheibenBauen() { // etwa gleich schwere Teile
-    const last = o => { let n = 0; o.traverse(q => { if (q.castShadow && q.geometry) n += (q.geometry.index?.count ?? q.geometry.attributes.position.count) * (q.isInstancedMesh ? q.count : 1) + 3e3; }); return n; };
+    const last = o => { let n = 0; if (o.userData.istBuendel) return this.buendel.last(o); o.traverse(q => { if (q.castShadow && q.geometry) n += (q.geometry.index?.count ?? q.geometry.attributes.position.count) * (q.isInstancedMesh ? q.count : 1) + 3e3; }); return n; };
     const L = Array.from({ length: this.scheiben }, () => ({ n: 0, l: [] })); for (const [n, o] of this.stehend.filter(o => o.visible).map(o => [last(o), o]).sort((a, b) => b[0] - a[0])) { const k = L.reduce((a, b) => b.n < a.n ? b : a); k.n += n; k.l.push(o); } return L.map(k => k.l);
   }
   /** Lage der Sonne und Ausschnitt, auf ganze Bildpunkte der Karte gerundet, damit die Kanten nicht flimmern */
@@ -53,7 +53,7 @@ export class Schatten {
     r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, r.properties.get(von).__webglFramebuffer); gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); r.setRenderTarget(alt);
   }
   zeichne(lichter, cam) {
-    const a = this.auftrag, [D, A, B] = this.karten; if (!a) return; frei(); const l = lichter.includes(this.sun) ? [this.sun] : lichter; let frisch = a.bewegt;
+    const a = this.auftrag, [D, A, B] = this.karten; if (!a) return; frei(); this.buendel?.offen(); const l = lichter.includes(this.sun) ? [this.sun] : lichter; let frisch = a.bewegt;
     if (a.voll) { this.vorne = { ...a.voll, karte: this.vorne?.karte ?? A }; this.malen(l, cam, this.vorne.karte, this.vorne, this.stehend, true); this.zahl.stehend++; }
     else if (this.hinten) {
       const h = this.hinten, k = this.vorne.karte === A ? B : A; this.malen(l, cam, k, h.lage, h.teile[h.i], h.i === 0); if (++h.i >= h.teile.length) { this.vorne = { ...h.lage, karte: k }; this.hinten = null; frisch = true; this.zahl.stehend++; }

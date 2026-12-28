@@ -80,7 +80,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
     if (hand) arbeit.push([t, () => { for (const o of hand.kachel(t.c, t.r, R.schild)) { o.userData.fein = 260; t.netze.push(o); scene.add(o); } }]);
     arbeit.push([t, () => nachreichen(t)]);
     arbeit.push([t, () => { t.wald = wald.dazu(R.baum, R.hecke); }]);
-    arbeit.push([t, () => { t.fertig = true; MA[t.r * 8 + t.c + 23] = 255; maske.needsUpdate = true; stand++; moebelNeu = true; geaendert(t); t.bereit?.(); }]);
+    arbeit.push([t, () => { t.fertig = true; for (const o of t.netze) if (!o.userData.regt) { o.updateMatrix(); o.matrixAutoUpdate = false; } MA[t.r * 8 + t.c + 23] = 255; maske.needsUpdate = true; stand++; moebelNeu = true; geaendert(t); t.bereit?.(); }]);
   }
   /** Strassenraum aus suedstrasse.js: kommt mit der Kachel oder, wenn sie schon steht, nachträglich */
   let strasse = null; const nachreichen = t => { if (!strasse || t.nachgereicht) return; t.nachgereicht = true; for (const o of strasse.kachel(t.c, t.r)) { o.userData.fein = o.userData.weit; t.netze.push(o); scene.add(o); } };

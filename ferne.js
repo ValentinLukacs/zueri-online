@@ -28,6 +28,7 @@ export async function einfacher(g, fehler = FEHLER.slice(0, 2), mal = 1, rand = 
   if (a?.fehlt) { while (still()) await schlaf(500); const t = performance.now(); a = await frage({ art: 'rechne', von: a.id }); if (!eile) await schlaf((performance.now() - t) * 1.5); /* Pause, damit das Handy nicht heiss läuft und das Spiel seine Kerne behält */ } const aus = a?.aus;
   if (!aus) return null; let voll = g.index?.count ?? n; return aus.map(ix => { if (!ix.length || ix.length > voll * SPART) return null; voll = ix.length; const f = new THREE.BufferGeometry(); for (const k in g.attributes) if (!g.attributes[k].isInstancedBufferAttribute) f.setAttribute(k, g.attributes[k]); f.setIndex(new THREE.BufferAttribute(ix, 1)); f.boundingSphere = g.boundingSphere?.clone() ?? null; f.boundingBox = g.boundingBox?.clone() ?? null; return f; });
 }
+/** Könnte dieses Netz noch einfachere Formen bekommen? */ export const offen = o => !o.userData.ferne && zahl(o.geometry) >= VIEL;
 /** Festes Netz anmelden. nurDa: nur, wenn die Formen schon gerechnet sind. rand: Der Umriss bleibt, damit zwischen Kacheln keine Fugen aufgehen */
 export async function netz(o, rand = false, nurDa = false) {
   const g = o.geometry; if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || g.isInstancedBufferGeometry || g.groups.length > 1 || !g.attributes.position.array?.length || zahl(g) < VIEL || o.userData.ferne) return; o.updateMatrixWorld(); g.boundingSphere || g.computeBoundingSphere(); g.boundingBox || g.computeBoundingBox();
