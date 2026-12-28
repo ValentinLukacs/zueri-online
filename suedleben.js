@@ -5,7 +5,7 @@ const SCHRITT = 2, TEMPO = 9.6; // Meter zwischen zwei Punkten einer Runde; Reis
 
 export function suedleben({ daten, volk, groundAt, trams, mobil }) {
   let licht = null; // Farbe einer Ampelanlage: (Anlage, Phase) → 0 grün, 1 gelb, 2 rot
-  const ich = volk.ich, D = volk.D, erste = D.auto.length; ich.gangDazu(daten.gang.map(a => Array.from(auspacken(a)))); ich.stehDazu(daten.steh); D.auto.push(...daten.park);
+  const ich = volk.ich, D = volk.D, erste = D.auto.length; ich.gangDazu(daten.gang.map(a => Array.from(auspacken(a)))); if (daten.spazier) ich.gangDazu(daten.spazier.map(a => Array.from(auspacken(a[0]))), daten.spazier.map(a => a[1])); ich.stehDazu(daten.steh); D.auto.push(...daten.park);
   /* Leute, die am Streifen queren (gebiet/querung_sued.py): [Weg, [[Strecke von, bis, 1]…], [Mitte des Streifens x, z, halbe Breite der Fahrbahn]] */
   const quer = ich.querDazu((daten.quer || []).map(([a, q]) => [Array.from(auspacken(a)), q])).map((g, i) => [g, daten.quer[i][2]]);
   /** Runde mit Höchsttempo je Punkt: in Kurven langsamer, rechtzeitig davor gebremst */
