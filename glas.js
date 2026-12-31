@@ -6,11 +6,24 @@ const strahl = (T, bild, uv, at, tief, n) => `float y=0.,y0=0.,h=0.,h0=.1; bool 
   for(float i=1.;i<=${n};i++){ if(i>n)break; y=${T}*i/n; h=textureLod(${bild},${at}(za,${uv}(p,d,y)),0.).r*${tief}-y;
     if(h<0.&&h0>=0.){ float a=y0,b=y,hb=h; for(int j=0;j<5;j++){ float m=(a+b)*.5,hm=textureLod(${bild},${at}(za,${uv}(p,d,m)),0.).r*${tief}-m; if(hm<0.){b=m;hb=hm;}else a=m; } if(hb>-dk){y=b;h=hb;da=true;break;} }
     y0=y; h0=h; }`;
-export const GLSL_GLAS = /* glsl */`
-uniform sampler2D tAusl,tAuslT,tStub,tStubT;
+/** Spiegelbild der Strasse, gerechnet aus der Richtung: für Scheiben, Autolack und Metall */
+export const GLSL_SPIEGELBILD = /* glsl */`
 float gh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
-// Schaufenster: Strahl durch die Tiefenkarte der Auslage. p Lage auf der Scheibe in Metern der Kachel, d Weg je Meter Tiefe
+// Was sich in der Scheibe spiegelt: Himmel mit Wolken, darunter die Häuser gegenüber mit ihren Fenstern
+vec3 spiegelbild(vec3 Rf,float s,float nacht,float px){
+  float az=atan(Rf.z,Rf.x),ho=.34+.20*gn(vec2(az*4.,s*8.))+.05*step(.5,gh(vec2(floor(az*6.),s))),wi=.012+px*.6,hi=smoothstep(ho-wi,ho+wi,Rf.y);
+  vec3 him=mix(vec3(.60,.70,.82),vec3(.25,.43,.72),clamp(Rf.y*1.25,0.,1.)); him=mix(him,vec3(.93,.95,.97),smoothstep(.46,.78,gn(Rf.xz/max(Rf.y,.15)*1.3))*.75);
+  float hs=gh(vec2(floor(az*6.),s+3.)); vec3 wd=hs<.3?vec3(.46,.40,.30):hs<.55?vec3(.40,.33,.27):hs<.8?vec3(.42,.42,.39):vec3(.38,.27,.20);
+  vec2 f=vec2(az*(11.+9.*hs),Rf.y*(7.+3.*fract(hs*9.))+hs); float vz=gh(floor(f)+s); f=fract(f); float fe=smoothstep(.45,.52,f.x)*smoothstep(.96,.89,f.x)*smoothstep(.38,.46,f.y)*smoothstep(1.,.92,f.y); /* jedes Haus mit eigenem Takt */
+  vec3 geg=mix(wd,mix(vec3(.13,.13,.14),vec3(.34,.38,.43),step(.6,vz)*.8),fe*(1.-smoothstep(.02,.10,px)*.6)); geg*=.86+.24*gn(vec2(az*3.,Rf.y*5.)+s); geg=mix(geg,vec3(.17,.16,.155),smoothstep(.02,-.03,Rf.y));
+  float an=step(.80,vz);
+  return mix(mix(geg,him,hi),mix(mix(fe*an,.05,smoothstep(.02,.085,px))*vec3(.30,.19,.09),vec3(.030,.038,.066),hi),nacht);
+}
+`;
+export const GLSL_GLAS = /* glsl */`
+uniform sampler2D tAusl,tAuslT,tStub,tStubT;
+${GLSL_SPIEGELBILD}// Schaufenster: Strahl durch die Tiefenkarte der Auslage. p Lage auf der Scheibe in Metern der Kachel, d Weg je Meter Tiefe
 vec2 auslUv(vec2 p,vec2 d,float y){ vec2 q=p+d*y; return clamp(vec2(q.x/3.2+.5,(max(q.y,0.)+.2*y)/2.6667),vec2(.004,.006),vec2(.996,.994)); }
 vec2 auslAt(vec2 za,vec2 u){ return vec2((za.x+u.x)/5.,1.-(za.y+1.-u.y)/6.); }
 // Je schräger der Blick und je näher die Scheibe, desto feiner die Schritte
@@ -32,16 +45,6 @@ vec3 stube(float k,vec2 p,vec2 d,vec2 gx,vec2 gy,out float tief){
   vec3 wa=textureLod(tStub,stubAt(za,vec2(d.x>0.?.97:.03,.80)),5.).rgb; vec2 q=p+d*te; // Tapete der Rückwand läuft um die Ecke
   if(ty<tx)return mix(vec3(.80,.77,.70),wa,.18)*(.55+.55*exp(-dot(vec2(q.x*.7,te-1.7),vec2(q.x*.7,te-1.7))*.7))*(1.-.22*smoothstep(ST-.5,ST,te));
   return wa*(.62+.28*smoothstep(0.,1.6,q.y))*(q.y<.11?1.25:1.);
-}
-// Was sich in der Scheibe spiegelt: Himmel mit Wolken, darunter die Häuser gegenüber mit ihren Fenstern
-vec3 spiegelbild(vec3 Rf,float s,float nacht,float px){
-  float az=atan(Rf.z,Rf.x),ho=.34+.20*gn(vec2(az*4.,s*8.))+.05*step(.5,gh(vec2(floor(az*6.),s))),wi=.012+px*.6,hi=smoothstep(ho-wi,ho+wi,Rf.y);
-  vec3 him=mix(vec3(.60,.70,.82),vec3(.25,.43,.72),clamp(Rf.y*1.25,0.,1.)); him=mix(him,vec3(.93,.95,.97),smoothstep(.46,.78,gn(Rf.xz/max(Rf.y,.15)*1.3))*.75);
-  float hs=gh(vec2(floor(az*6.),s+3.)); vec3 wd=hs<.3?vec3(.46,.40,.30):hs<.55?vec3(.40,.33,.27):hs<.8?vec3(.42,.42,.39):vec3(.38,.27,.20);
-  vec2 f=vec2(az*(11.+9.*hs),Rf.y*(7.+3.*fract(hs*9.))+hs); float vz=gh(floor(f)+s); f=fract(f); float fe=smoothstep(.45,.52,f.x)*smoothstep(.96,.89,f.x)*smoothstep(.38,.46,f.y)*smoothstep(1.,.92,f.y); /* jedes Haus mit eigenem Takt */
-  vec3 geg=mix(wd,mix(vec3(.13,.13,.14),vec3(.34,.38,.43),step(.6,vz)*.8),fe*(1.-smoothstep(.02,.10,px)*.6)); geg*=.86+.24*gn(vec2(az*3.,Rf.y*5.)+s); geg=mix(geg,vec3(.17,.16,.155),smoothstep(.02,-.03,Rf.y));
-  float an=step(.80,vz);
-  return mix(mix(geg,him,hi),mix(fe*an*vec3(.30,.19,.09),vec3(.030,.038,.066),hi),nacht);
 }
 // Vorhang: rgb Stoff, a Dichte. q Lage auf der Scheibe (x Mitte, y ab Sims), b halbe Breite, h Höhe
 vec4 vorhang(vec2 q,float b,float h,float a,float c,float px){

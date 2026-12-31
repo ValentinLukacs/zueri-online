@@ -3,6 +3,7 @@ import { fussgang, schluessel } from './fussgang.js';
 import { aufStrasse } from './bruecken_daten.js';
 import { durchTunnel, umGruben, inGrube } from './tunnels.js';
 import * as THREE from 'three';
+import { GLSL_SPIEGELBILD } from './glas.js';
 import { WETTER, druecke } from './winter.js';
 import * as STIL from './stil.js';
 import { begegnungen, MASS } from './begegnung.js';
@@ -31,9 +32,10 @@ function werkstoff(U) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }), patch = (s, tiefe) => {
     s.uniforms.uTime = U.uTime; s.uniforms.uNight = U.uNight; s.uniforms.tLicht = U.tLicht; s.uniforms.uLM = U.uLM;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec3 tA,tB,tC,tD; attribute vec2 gang; uniform float uTime; varying vec3 vTon,vWl; varying float vPl,vErk;
+      attribute vec3 tA,tB,tC,tD; attribute vec2 gang; uniform float uTime; varying vec3 vTon,vWl,vLo; varying vec2 vUs; varying float vPl,vErk;
       vec3 drehe(vec3 p,float h,float a){float c=cos(a),s=sin(a);p.y-=h;return vec3(c*p.x-s*p.y,s*p.x+c*p.y+h,p.z);}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vLo=position; vUs=uv;
       { float g=floor(uv.x+.5),pl=floor(uv.y+.5),t=gang.x*6.2832+gang.y; vErk=smoothstep(0.,1.5,position.y)*(.7+.3*sin(position.z*5.));vPl=gang.y<-3.5&&pl==4.?14.:gang.y<-2.5&&pl==2.?13.:gang.y<-1.5&&(pl==3.||pl==4.)?12.:pl; vTon=pl==1.||pl==5.||pl==7.||pl==15.?tA:pl==8.||pl==11.?tB:pl==9.?tC:pl==10.?tD:vec3(1.);
         vec3 wo=instanceMatrix[3].xyz;
         if(gang.y>=0.&&g>.5&&g<4.5){ float s=(g==1.||g==4.)?1.:-1.,w=sin(t)*s; if(g<2.5){ float kn=max(0.,sin(t*1.+(s>0.?1.9:5.04)))*.85; if(transformed.y<.52)transformed=drehe(transformed,.50,-kn); transformed=drehe(transformed,.92,w*.46); } else { if(transformed.y<1.16)transformed=drehe(transformed,1.16,.30); transformed=drehe(transformed,1.42,w*.42); } }
@@ -43,17 +45,42 @@ function werkstoff(U) {
         if(pl==5.)transformed.y+=sin(uTime*2.1+wo.x*1.7+transformed.z*3.+transformed.x*2.)*.012; }`).replace('#include <project_vertex>', '#include <project_vertex>\nvWl=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
   };
   m.onBeforeCompile = s => { patch(s);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon;varying float vPl,vErk;uniform float uNight;varying vec3 vWl;' + GLSL_LICHT)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat pl=floor(vPl+.5);diffuseColor.rgb*=vTon;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pl==1.||pl==17.?.26:pl==15.?.17:pl==16.?.2:pl==2.?.07:pl==3.||pl==4.||pl==12.||pl==14.?.2:roughness;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTon,vLo;varying vec2 vUs;varying float vPl,vErk;uniform float uNight;varying vec3 vWl;' + GLSL_LICHT + GLSL_SPIEGELBILD + GLSL_LACK)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat pl=floor(vPl+.5);diffuseColor.rgb*=vTon;float nahL=1.-smoothstep(9.,16.,length(vViewPosition));if(nahL>0.)gebraucht(diffuseColor.rgb,pl,nahL);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pl==1.||pl==17.?.26:pl==15.?.17:pl==16.?.2:pl==2.?.07:pl==3.||pl==4.||pl==12.||pl==14.?.2:pl==21.?.42:pl==20.?.4:roughness;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=pl==16.?.9:pl==15.?.18:0.;')
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif(pl==6.){normal=normalize(vNormal);}')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pl==18.?diffuseColor.rgb*(.9+1.3*uNight):pl==19.?diffuseColor.rgb*mix(.07,.34,uNight):pl==3.?diffuseColor.rgb*(.15+7.*uNight):pl==4.?diffuseColor.rgb*(.1+3.*uNight):pl==14.?vec3(4.2,.10,.05)*(1.-.35*uNight):pl==6.||pl==5.?diffuseColor.rgb*.10*(1.-uNight):pl==13.?vec3(1.,.60,.27)*uNight*(.20+.30*vErk):vec3(0.);totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;'); };
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pl==18.?diffuseColor.rgb*(.9+1.3*uNight):pl==19.?diffuseColor.rgb*mix(.07,.34,uNight):pl==3.?diffuseColor.rgb*(.15+7.*uNight):pl==4.?diffuseColor.rgb*(.1+3.*uNight):pl==14.?vec3(4.2,.10,.05)*(1.-.35*uNight):pl==6.||pl==5.?diffuseColor.rgb*.10*(1.-uNight):pl==13.?vec3(1.,.60,.27)*uNight*(.20+.30*vErk):vec3(0.);totalEmissiveRadiance+=diffuseColor.rgb*lichtBei(vWl,vec3(0.),1.)*uNight*.42;')
+      .replace('#include <opaque_fragment>', 'if(pl==15.||pl==16.||pl==1.||pl==2.||pl==17.||pl==21.)outgoingLight=lack(outgoingLight,normal,pl,nahL);\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'leben';
   const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); d.onBeforeCompile = s => patch(s, true); d.customProgramCacheKey = () => 'lebenT';
   return [m, d];
 }
 
+// Aus der Nähe: Klarlack und Chrom spiegeln die Strasse, Strassenmöbel haben Staub, Schlieren und abgeplatzte Farbe, Nummernschilder eine Nummer
+const GLSL_LACK = /* glsl */`
+const int ZF[24]=int[24](476721,17966,143492,4238,476198,8735,476198,1582,72018,31810,1033153,1582,475678,17966,1016900,4360,476718,17966,476719,1070,1016900,8735,575039,17969);
+float punkt(int z,ivec2 q){ if(q.x<0||q.x>4||q.y<0||q.y>6)return 0.; int r=6-q.y; return float((r<4?ZF[z*2]>>((3-r)*5+4-q.x):ZF[z*2+1]>>((6-r)*5+4-q.x))&1); }
+float ziffer(int z,vec2 p){ p=p*vec2(5.,7.)-.5; ivec2 q=ivec2(floor(p)); vec2 f=p-floor(p); return mix(mix(punkt(z,q),punkt(z,q+ivec2(1,0)),f.x),mix(punkt(z,q+ivec2(0,1)),punkt(z,q+ivec2(1,1)),f.x),f.y); }
+void gebraucht(inout vec3 c,float pl,float nah){
+  if(pl==20.){ vec2 q=vec2(vUs.x/.84,(vUs.y-20.)/.84)+.5; float k=(q.x-.185)/.645*8.6,n=0.; if(k>0.&&k<8.6&&q.y>.17&&q.y<.83){ float i=k<2.?floor(k):k<2.6?-1.:floor(k-.6); float x=k<2.?fract(k):fract(k-.6); int z=i<0.?-1:i<.5?10:i<1.5?11:int(fract(sin(dot(vTon,vec3(127.1,311.7,74.7))*43.+i*78.233)*43758.5453)*9.99);
+      if(i>1.5&&i<2.5)z=max(z,1); if(z>=0){ float w=max(fwidth(q.y)*5.,.06); n=smoothstep(.5-w,.5+w,ziffer(z,vec2((x-.10)/.80,(q.y-.17)/.66))); } } c=mix(c,vec3(.02),n*nah); return; }
+  if(pl==15.){ float s=smoothstep(.62,.18,vLo.y)*(.35+.65*gn(vLo.xz*vec2(3.,9.)+vLo.y*4.)); c=mix(c,vec3(.17,.155,.135),s*.34*nah); return; }
+  if(pl!=21.)return;
+  float w=atan(vLo.z,vLo.x+.001)*.35; vec2 q=vec2(w+vLo.x*.6-vLo.z*.4,vLo.y); vec2 id=floor(vWl.xz*.5)*3.17; float px=length(fwidth(vLo));
+  float st=smoothstep(.42,.02,vLo.y)*(.45+.55*gn(q*vec2(9.,5.)+id)); c=mix(c,vec3(.16,.145,.125),st*.5*nah); // Spritzwasser am Fuss
+  c*=1.-.20*nah*smoothstep(.48,.80,gn(vec2(q.x*26.,vLo.y*1.5)+id)); // Regenschlieren
+  c*=.93+.14*gn(q*5.+id);
+  float fe=1.-smoothstep(.002,.010,px),ab=smoothstep(.885,.915,gn(q*70.+id)*.60+gn(q*8.+id*1.7)*.46+smoothstep(.30,.0,vLo.y)*.06); c=mix(c,vec3(.13,.10,.085),ab*fe*nah*.8); // abgeplatzte Farbe
+}
+vec3 lack(vec3 b,vec3 nr,float pl,float nah){
+  float d=length(vViewPosition),weg=1.-smoothstep(45.,80.,d); if(weg<=0.)return b;
+  vec3 V=normalize(vWl-cameraPosition),N=normalize((vec4(nr,0.)*viewMatrix).xyz); float t=clamp(-dot(V,N),0.,1.); vec3 R=reflect(V,N);
+  if(pl==15.)R=normalize(R+(vec3(gn(vLo.xy*2.3),gn(vLo.yz*2.1+7.),gn(vLo.zx*1.9+3.))-.5)*.035);
+  vec3 sp=spiegelbild(R,3.7,uNight,max(length(fwidth(R))*.5,pl==16.?.02:.085)); float F=.04+.96*pow(1.-t,5.);
+  if(pl==16.)return mix(b,sp*vec3(.80,.81,.83),.62*weg);
+  float k=pl==15.?1.15:pl==2.?1.:pl==21.?.45:.8; if(pl==15.)b*=1.-.14*weg; return b*(1.-F*.6*weg)+sp*(F*k+(pl==15.?.010:.0))*weg;
+}`;
 /** Eine Vorlage mit fester Höchstzahl. setze() füllt, fertig() überträgt. */
 class Schwarm {
   /** Alle Schwärme, und wo die Kamera steht: Was weit weg ist, zeichnet der Schwarm mit einfacheren Formen aus ferne.js */
