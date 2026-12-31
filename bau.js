@@ -5,6 +5,8 @@ import { GLSL_LICHT } from './licht.js';
 import { TUER_GLSL } from './flur.js';
 import { kannLoch } from './ohneloch.js';
 import { GLSL_NASS } from './regen.js';
+import { GLSL_TAG } from './tageslauf.js';
+import { GLSL_GLAS } from './glas.js';
 
 const RAUSCH = /* glsl */`
 float bh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -106,35 +108,19 @@ export function materialien(U, tex, licht) {
   M.lampe = new THREE.MeshStandardMaterial({ color: 0xf6f1e4, roughness: .35, emissive: 0xffc27a, emissiveIntensity: 0 }); M.licht = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2dc, emissiveIntensity: 1.2 }); M.anzeige = new THREE.MeshBasicMaterial({ color: 0xffb21e });
   M.wasserb = new THREE.MeshStandardMaterial({ color: 0x3c6468, roughness: .04, transparent: true, opacity: .82 }); M.strahl = new THREE.MeshStandardMaterial({ color: 0xe6f2f5, roughness: .05, transparent: true, opacity: .55 }); M.glasklar = new THREE.MeshStandardMaterial({ color: 0xdfeceb, roughness: .03, transparent: true, opacity: .35 });
   // Fensterglas: gespiegelter Himmel, dahinter ein gerechneter Raum mit Möbeln, Vorhängen und Licht
-  const g = M.glas = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .045, metalness: 0, vertexColors: true, envMapIntensity: 1.6 });
+  const g = M.glas = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: .045, metalness: 0, vertexColors: true, envMapIntensity: .35 });
   g.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;vM=uv;vNW=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight;uniform vec3 uTag;' + RAUSCH).replace('#include <color_fragment>', '')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;varying vec2 vM;varying vec3 vNW;uniform float uNight;' + GLSL_TAG + GLSL_GLAS + 'const float LADENART[18]=float[18](0.,1.,2.,3.,4.,5.,8.,9.,10.,11.,14.,17.,18.,19.,20.,21.,25.,27.);\n').replace('#include <color_fragment>', '')
       .replace('#include <emissivemap_fragment>', /* glsl */`
-      { vec3 N=normalize(vNW),R=normalize(vec3(N.z,0.,-N.x)),V=normalize(vW-cameraPosition); float shop=step(.5,vColor.g); float id=vColor.r,id2=vColor.b;
-        vec3 d=vec3(dot(V,R),V.y,-dot(V,N)); vec3 rm=mix(vec3(3.4,2.75,4.2),vec3(5.2,3.4,6.),shop); vec3 p=vec3(vM.x+rm.x*.5+(id-.5)*mix(1.2,.2,shop),vM.y+mix(.8,.12,shop),0.);
-        vec3 iv=1./(d+sign(d)*1e-4); vec3 t3=(step(0.,d)*rm-p)*iv; t3.z=(rm.z-p.z)/max(d.z,.02); float t=min(t3.x,min(t3.y,t3.z)); vec3 h=p+d*t; vec3 c; float warm=.35+.65*id2;
-        vec3 wand=mix(mix(vec3(.62,.58,.50),vec3(.50,.55,.52),id),vec3(.70,.66,.58),shop);
-        if(t==t3.y){c=d.y>0.?vec3(.78,.76,.70):mix(vec3(.30,.18,.10),vec3(.42,.36,.30),shop)*(.8+.3*step(.5,fract(h.x*2.5+floor(h.z*1.2)*.5)));}
-        else{ vec2 w=t==t3.z?h.xy:h.zy; c=wand; vec2 q=vec2(w.x*.9+id*9.,w.y); float z=floor(q.x);
-          if(shop>.5){ float ar=floor(id*3.99); vec3 rh=mix(vec3(.62,.50,.38)*(.5+.9*bh(floor(w*vec2(9.,1.7))+1.)),vec3(bh(floor(w*vec2(9.,1.7))),bh(floor(w*vec2(9.,1.7))+3.),bh(floor(w*vec2(9.,1.7))+7.)),.42);
-            if(ar<1.){ c=mix(vec3(.24,.15,.09),mix(vec3(.45,.33,.22),rh,.45)*.9,step(.22,fract(w.y*1.7))*step(.10,fract(w.x*9.))*step(fract(w.y*1.7),.45+.5*rh.x)); c=mix(vec3(.55,.45,.33),c,step(w.y,2.5)); }
-            else if(ar<2.){ vec2 g=abs(fract(w*vec2(.55,.42)+vec2(.2,.18))-.5); float bi=step(g.x,.30)*step(g.y,.24); c=mix(vec3(.80,.76,.68),mix(vec3(.2,.3,.38),vec3(.75,.5,.3),smoothstep(.3,.7,bn(w*vec2(3.,4.)+id*40.))),bi*step(1.,w.y)); }
-            else if(ar<3.){ c=mix(vec3(.30,.10,.09),vec3(.16,.10,.07),step(w.y,1.15)); c=mix(c,vec3(.75,.58,.30),step(abs(w.y-1.18),.025)); }
-            else { c=mix(vec3(.24,.36,.33),vec3(.85,.82,.74),step(fract(w.y*2.4),.10)); c=mix(c,rh*.8+.1,step(.5,fract(w.y*2.4))*step(fract(w.x*9.),.6)*step(.35,rh.y)*step(w.y,2.3)); } }
-          else { vec2 b=abs(fract(q*vec2(.62,.5))-vec2(.5,.62)); c=mix(c,.2+.5*vec3(bh(vec2(z,1.)),bh(vec2(z,2.)),bh(vec2(z,3.))),step(b.x,.22)*step(b.y,.14)); c=mix(c,vec3(.20,.12,.08),step(w.y,.95)*step(.35,bh(vec2(z,5.)))); } }
-        if(shop>.5){ vec2 lp=vec2(rm.x*.5,1.8); float k=(lp.y-p.z)/max(d.z,.02); vec3 lh=p+d*k; float lx=abs(fract(lh.x/1.6)-.5)*1.6; if(k<t&&k>0.){ float b=smoothstep(.17,.14,length(vec2(lx,(lh.y-2.35)*1.3)));c=mix(c,vec3(3.2,2.3,1.2),b);} }
-        float tief=exp(-t*mix(.42,.16,shop)); float an=shop>.5?mix(.16+.5*step(uTag.x,23.)*step(12.,uTag.x),1.,smoothstep(8.6,8.9,uTag.x-.6*id)*(1.-smoothstep(18.6,18.9,uTag.x-.6*id))):step(1.-uTag.y*1.2,id); 
-        vec3 raum=c*(tief*mix(.20,.30,shop)*(1.-uNight)+ (1.-uNight)*shop*.10 + an*uNight*vec3(1.,.66,.36)*mix(1.5*warm,1.7,shop)*(.45+.7*exp(-distance(h,vec3(rm.x*.5,rm.y,rm.z*.45))*.45)));
-        // Vorhang direkt hinter der Scheibe
-        if(shop<.5){ float ws=.62; float off=.10+.28*id2; float fa=.5+.5*sin(vM.x*70.+sin(vM.y*3.)*.8); float vo=smoothstep(off,off-.02,abs(abs(vM.x)-ws)*1.) ; vo=step(ws-off-.05,abs(vM.x))*step(.25,id2);
-          vec3 vf=mix(vec3(.80,.78,.72),vec3(.62,.50,.40),step(.72,id2))*(.55+.45*fa); float rollo=step(.78,fract(id*7.31))*step(mix(2.2,.6,fract(id2*5.7)),vM.y); vo=max(vo,rollo); if(rollo>.5)vf=vec3(.74,.70,.60)*(.9+.1*step(.5,fract(vM.y*18.)));
-          raum=mix(raum,vf*(.13*(1.-uNight)+an*uNight*vec3(1.,.62,.32)*.75),vo); }
-        else { // Auslage
-          float ih=floor(id*97.+.5);
-          float au=smoothstep(1.05,.98,vM.y)*step(.40,vM.y); vec2 z=floor(vec2(vM.x*4.2,0.)); float hh=.45+.5*bh(z+ih*31.); float fx=abs(fract(vM.x*4.2)-.5); float ob=step(vM.y,hh)*step(fx,.30+.12*bh(z+2.)); raum=mix(raum,mix(vec3(.55,.47,.38),vec3(bh(z+ih),bh(z+ih+4.),bh(z+ih+8.)),.5)*(.22*(1.-uNight)+.5*uNight*vec3(1.,.75,.5)+.06),ob*au); }
-        float fres=pow(1.-clamp(-dot(V,N),0.,1.),4.); totalEmissiveRadiance=raum*(1.-.75*fres)*mix(1.,.92,uNight); diffuseColor.rgb=vec3(.012); }`);
+      { vec3 N=normalize(vNW),R=normalize(vec3(N.z,0.,-N.x)),V=normalize(vW-cameraPosition); float id=vColor.r,id2=vColor.b,ta=max(-dot(V,N),.05),px=max(fwidth(vM.x),fwidth(vM.y))+1e-4; vec2 d=vec2(dot(V,R),V.y)/max(ta,.34); vec3 aus;
+        if(vColor.g>.5){ // Laden: eine Auslage je Schaufenster, die Art gilt für ein ganzes Haus
+          float hz=gh(floor(vW.xz/13.)+3.),k=LADENART[int(min(hz*18.,17.))]; k+=k<2.5&&k>.5?floor(id*1.99):0.; vec2 mm=vec2(id2>.5?1.:-1.,1.)/1.12; vec2 p=vec2(vM.x-floor(vM.x/3.3+.5)*3.3,vM.y+.05)*mm; float ti,offen=ladenAuf(k,id);
+          vec3 b=auslage(k,p,clamp(d,-2.4,2.4)*mm,dFdx(vM)*mm,dFdy(vM)*mm,ti); float ob=smoothstep(2.05,2.40,p.y+max(d.y,0.)*ti*mm.y+.2*ti); b=mix(b,vec3(.62,.56,.46)*(1.-.35*exp(-ti)),ob); b*=1.-.16*ti*(1.-uNight*.5);
+          float F=.04+.96*pow(1.-ta,5.); vec3 Rf=reflect(V,N); Rf.y+=(gn(vM*1.3+id*9.)-.5)*.03; aus=b*mix(.46,1.05,uNight)*mix(mix(.55,.60,uNight),1.,offen)*(1.-F)+spiegelbild(Rf,id,uNight,px)*(F*1.05+mix(.075,.035,uNight)); }
+        else aus=hinterGlas(vec2(vM.x,vM.y),.62,1.9,.82,d,ta,reflect(V,N),id,id2,0.,step(1.-uTag.y*1.2,id),uNight,px,dFdx(vM),dFdy(vM));
+        totalEmissiveRadiance=aus; diffuseColor.rgb=vec3(.008); }`);
   };
   g.customProgramCacheKey = () => 'bauglas';
   return M;
