@@ -20,15 +20,20 @@ const STEIN = { putz: [2.5, 1, 1], sandstein: [2, 1, 1], haustein: [2.4, 1, 1.2]
 // Bodenbeläge des ganzen Zentrums: Material, Farbton
 /** Was einen Belag alt macht: ausgebesserte Flächen mit Teerfuge, Risse, Schachtdeckel, Kaugummi. p läuft der Strasse entlang, q ist die Lage in der Stadt, art 1 = Fahrbahn, sonst Trottoir */
 const ALTER = /* glsl */`
+float zk(float y,float s){ float i=floor(y); return mix(bh(vec2(i,s)),bh(vec2(i+1.,s)),y-i)-.5; } /* Zickzack statt Welle */
 float kante(vec2 d,float w,float px){ float m=max(d.x,d.y); return 1.-smoothstep(w,w+px,abs(m)); }
 vec3 belagsalter(vec2 p,vec2 q,float art){
   float px=max(fwidth(p.x),fwidth(p.y)),nah=1.-smoothstep(.02,.09,px),mit=1.-smoothstep(.10,.45,px); vec3 f=vec3(1.); if(mit<.01)return f;
   // lange Bahnen vom Belagseinbau, eine Fuge alle paar Meter
-  float bahn=art>.8?3.6:2.4,b=p.x/bahn,bi=floor(b); f*=1.+(bh(vec2(bi,floor(p.y/47.)))-.5)*.07*mit; f*=1.-.22*nah*(1.-smoothstep(.008,.012+px,abs(fract(b)-.5+.5*(step(fract(b),.5)*2.-1.))*bahn))*step(.35,bh(vec2(bi,floor(p.y/31.)+5.)));
+  float bahn=art>.8?3.6:2.4,b=p.x/bahn,bi=floor(b); f*=1.+(bh(vec2(bi,floor(p.y/47.)))-.5)*(art>.8?.15:.11)*mit;
+  if(art>.8){ float sp=abs(abs(fract(b)-.5)*bahn-.78); f*=1.-.085*mit*(1.-smoothstep(.10,.42,sp))*(.5+.5*bn(vec2(p.y*.12,bi*7.))); // Fahrspuren: von den Reifen dunkel poliert
+    float oel=smoothstep(.74,.90,bn(q*1.5+17.)*.66+bn(q*5.3+5.)*.40); f*=1.-.17*oel*mit; } // Öl und Abrieb
+  f*=1.-.10*mit*smoothstep(.52,.74,bn(vec2(p.x*1.3,p.y*.22)+bn(q*.6)*1.4)); /* Schmutz, vom Regen in Laufrichtung gezogen */ f*=1.-.22*nah*(1.-smoothstep(.008,.012+px,abs(fract(b)-.5+.5*(step(fract(b),.5)*2.-1.))*bahn))*step(.35,bh(vec2(bi,floor(p.y/31.)+5.)));
   // Flicken
   for(int i=0;i<2;i++){ vec2 z=i==0?vec2(11.,8.):vec2(5.3,19.),c=p/z+float(i)*.37,g=floor(c); float r=bh(g+float(i)*17.); if(r<.30){ vec2 m=vec2(bh(g+3.1),bh(g+7.7)),hs=i==0?vec2(.45+1.1*bh(g+1.3),.35+1.3*bh(g+2.9)):vec2(.30+.25*m.x,2.+4.5*bh(g+9.1)); vec2 d=abs((fract(c)-mix(vec2(.3),vec2(.7),m))*z)-hs; float k=max(d.x,d.y); float in_=1.-smoothstep(0.,.02+px,k); f*=mix(1.,(r<.17?.76:1.10)+.06*bh(g+4.),in_*mit); f*=1.-.42*nah*(1.-smoothstep(.012,.02+px,abs(k))); } }
   // Risse nur dort, wo der Belag müde ist
-  if(nah>.01){ float mued=smoothstep(.50,.62,bn(q*.055+31.)); if(mued>.01){ float r=1.; for(int i=0;i<2;i++){ vec2 u=i==0?p:p.yx; float w=i==0?3.1:6.3,x=u.x+(bn(vec2(u.y*.55,float(i)*9.))-.5)*1.1+(bn(vec2(u.y*2.6,4.))-.5)*.30+(bn(vec2(u.y*11.,7.))-.5)*.07,k=floor(x/w),da=smoothstep(.45,.55,bn(vec2(u.y*.16+k*3.7,k*5.1))),d=abs(fract(x/w)-.5)*w; r*=1.-.50*da*(1.-smoothstep(.004,.010+px*.8,d))*(1.-.35*step(.5,bh(vec2(k,2.)))); } f*=mix(1.,r,mued*nah); } }
+  if(nah>.01){ float mued=smoothstep(.50,.62,bn(q*.055+31.)); if(mued>.01){ float r=1.; for(int i=0;i<2;i++){ vec2 u=i==0?p:p.yx; float w=i==0?3.1:6.3,x=u.x+zk(u.y*.43,float(i)*9.)*1.3+zk(u.y*2.3,4.)*.26+zk(u.y*7.9,7.)*.085+zk(u.y*23.,8.)*.028,k=floor(x/w),da=smoothstep(.45,.55,bn(vec2(u.y*.16+k*3.7,k*5.1))),d=abs(fract(x/w)-.5)*w; r*=1.-.50*da*(1.-smoothstep(.0015,.006+px*.8,d+.004*bn(u*9.)))*(1.-.35*step(.5,bh(vec2(k,2.)))); }
+      float ne=smoothstep(.66,.74,bn(q*.33+53.)); if(ne>.01){ vec2 v=p*3.4+vec2(zk(p.y*9.,1.),zk(p.x*9.,2.))*.35,g=floor(v),l=fract(v); float a=9.,c2=9.; for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){ vec2 o=vec2(float(i),float(j)),z=o+.12+.76*vec2(bh(g+o+81.),bh(g+o+87.))-l; float e=dot(z,z); if(e<a){c2=a;a=e;}else c2=min(c2,e); } r*=1.-.34*ne*(1.-smoothstep(.02,.05+px*6.,sqrt(c2)-sqrt(a))); } /* Netzrisse wie Elefantenhaut */ f*=mix(1.,r,mued*nah); } }
   // Schachtdeckel aus Guss im Betonkranz, auf dem Trottoir kleine eckige Kappen
   { vec2 z=art>.8?vec2(9.,17.):vec2(5.,13.),c=p/z,g=floor(c); if(bh(g+41.)<(art>.8?.42:.34)){ vec2 d=(fract(c)-mix(vec2(.3),vec2(.7),vec2(bh(g+43.),bh(g+47.))))*z; bool rund=art>.8||bh(g+53.)<.3; float r=rund?length(d):max(abs(d.x),abs(d.y)),R=rund?.33:.19; if(r<R+.12){ float kr=1.-smoothstep(R+.07,R+.07+px,r); f=mix(f,vec3(1.22,1.19,1.12),kr*mit*(rund?.75:0.)); float eis=1.-smoothstep(R,R+px,r); vec2 w=d*(rund?11.:16.); float mu=rund?step(.32,abs(fract(w.x)-.5)+abs(fract(w.y)-.5)-.18):step(.3,fract(w.x+w.y)); vec3 gu=vec3(.46,.44,.42)*mix(1.,.72+.42*mu,nah); f=mix(f,gu,eis*mit); f*=1.-.6*nah*(1.-smoothstep(.008,.014+px,abs(r-R))); } } }
   // Kaugummi und Tropfen auf dem Trottoir
@@ -37,6 +42,23 @@ vec3 belagsalter(vec2 p,vec2 q,float art){
 export const BELAG = { asphalt: ['asphalt', 0xfffdfa, 1.62], gehweg: ['asphalt', 0xfff9f2, 2.25], reihen: ['pflaster', 0xffecd4, 1.25], bogen: ['bogen', 0xffefd8, 1.22], platten: ['platten', 0xfff0d6, 1.3], kies: ['kies', 0xffecc8, 1.2], rasen: ['rasen', 0xe6e6a6, 1.02], hof: ['asphalt', 0xfff6ea, 1.95], platzkies: ['kies', 0xe6dfd4, .98], schotter: ['kies', 0xcdbfb2, .62], treppe: ['platten', 0xfffaf0, 1.15], gelb: ['asphalt', 0xffc21a, 3.4], weiss: ['asphalt', 0xf6f4ee, 4.3], blau: ['asphalt', 0x1f63d6, 3.2], bord: ['bord', 0xb4b2a9], rand: ['bord', 0x908f8b], mauer: ['quader', 0xd2cabb], stab: ['asphalt', 0x4a5154] };
 const EINFACH = { patina: { roughness: .72, metalness: .12 }, gold: { color: 0xd9a441, metalness: .85, roughness: .34, emissive: 0xc98a30, emissiveIntensity: 0 }, messing: { color: 0xc79a4e, metalness: 1, roughness: .28 }, kupfer: { metalness: .75, roughness: .5 }, eisen: { metalness: .35, roughness: .48 }, lack: { roughness: .24, metalness: 0 }, auslage: { roughness: .99 }, stoff: { roughness: .95, side: THREE.DoubleSide }, blatt: { roughness: .7, side: THREE.DoubleSide }, gummi: { roughness: .85 }, stahl: { color: 0xb9b6b0, metalness: .7, roughness: .42 }, frontglas: { color: 0x0a0d11, roughness: .05, metalness: 0, vertexColors: false }, tramglas: { color: 0x0b0f13, roughness: .05, metalness: 0, vertexColors: false, emissive: 0xffd9a0, emissiveIntensity: 0 } };
 
+/** Strassenmöbel aus der Nähe: gestrichene Latten mit Maserung und blanken Sitzstellen, Eisen und Stahl mit Staub, Schlieren und Rost am Fuss. holz 1 = Latten, 0 = Metall und Stein. Ein Programm für alle */
+export function abgenutzt(m, U, holz = 0) {
+  const uHolz = { value: holz }; m.customProgramCacheKey = () => 'abgenutzt'; m.onBeforeCompile = s => { beleuchtet(s, U); s.uniforms.uHolz = uHolz;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;varying vec2 vSt;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vOb=position; vSt=vec2(0.);
+      #ifdef USE_INSTANCING
+      vSt=instanceMatrix[3].xz;
+      #endif`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vOb;varying vec2 vSt;uniform float uHolz;' + RAUSCH).replace('#include <color_fragment>', `#include <color_fragment>
+      { float nah=1.-smoothstep(8.,18.,length(vViewPosition)),px=length(fwidth(vOb)),fein=1.-smoothstep(.002,.012,px); vec2 st=fract(vSt*.137)*37.;
+        if(nah>0.){ if(uHolz>.5){ float q=vOb.y-vOb.z,la=floor(q*9.5+.3); float ton=bh(vec2(la,floor(st.x*3.))); diffuseColor.rgb*=1.+(ton-.5)*.30*nah;
+            float ma=bn(vec2(vOb.x*2.6+la*7.,q*95.)+st)*.6+bn(vec2(vOb.x*7.,q*210.)+st)*.4; diffuseColor.rgb*=mix(1.,.72+.50*ma,fein*nah);
+            float sitz=smoothstep(.34,.02,abs(abs(vOb.x)-.38))*step(vOb.y,.5),ab=smoothstep(.68,.82,bn(vec2(vOb.x*9.,q*46.)+st*1.3)*.62+ma*.30+sitz*.16); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.25,.17)*(.7+.6*ma),ab*nah*.5); }
+          else { float w=atan(vOb.z,vOb.x+.0001)*.3; vec2 q=vec2(w+vOb.x*.5,vOb.y); float fuss=smoothstep(.55,.02,vOb.y),sch=smoothstep(.48,.80,bn(vec2(q.x*30.,q.y*1.4)+st)); diffuseColor.rgb*=(.90+.22*bn(q*6.+st))*(1.-.18*sch*nah);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.135,.115),fuss*nah*(.25+.45*bn(q*vec2(14.,7.)+st))); float ro=smoothstep(.76,.83,bn(q*44.+st)*.55+bn(q*11.+st)*.35+fuss*.16); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.095,.045),ro*nah*fein*.8); } } }`); };
+  return m;
+}
 /** Hängt das Nachtlicht der Stadt an einen Werkstoff ohne eigenen Umbau. */
 export function beleuchtet(s, U) {
   s.uniforms.tLicht = U.tLicht; s.uniforms.uLM = U.uLM; s.uniforms.uNight = U.uNight;

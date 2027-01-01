@@ -9,7 +9,7 @@ import { gewitter } from './gewitter.js';
 import { gilt, SOLL, vorschau, grad } from './wetter.js';
 import * as STIL from './stil.js';
 import { Sky } from './lib/Sky.js';
-import { materialien, lese, fuege, fuegeSanft, TEX } from './bau.js';
+import { materialien, lese, fuege, fuegeSanft, TEX, abgenutzt } from './bau.js';
 import { Bild } from './bild.js';
 import { leben } from './leben.js';
 import { fussampeln, verkehrsbild } from './verkehrsbild.js';
@@ -518,7 +518,7 @@ let lampMat, volk;
 const SPITZEN = [[237.25, -174.25, 95.6, 100.3, 0.32], [147.25, 232.25, 71.6, 75.4, 0.3], [136.75, 246.75, 71.6, 75.2, 0.3], [-34.75, 287.25, 84, 87.9, 0.3], [-69.75, 141.25, 77.9, 82.5, 0.3]];
 function furniture() {
   for (const [x, z, a, b, r] of SPITZEN) add(new THREE.CylinderGeometry(.04, r, b - a, r > 1 ? 4 : 6).translate(x, (a + b) / 2, z), new THREE.MeshStandardMaterial({ color: r > 1 ? 0x5a4a40 : 0x9a8a5a, roughness: .6, metalness: r > 1 ? 0 : .5 }), true);
-  const iron = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: .55, metalness: .6 }), wood = new THREE.MeshStandardMaterial({ color: 0x7c2f22, roughness: .8 }), steel = new THREE.MeshStandardMaterial({ color: 0xa3a8ab, roughness: .4, metalness: .8 }), st = new THREE.MeshStandardMaterial({ color: 0xa39c8c, roughness: .9 });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x2b2f33, roughness: .55, metalness: .6 }), wood = new THREE.MeshStandardMaterial({ color: 0x7c2f22, roughness: .8 }), steel = new THREE.MeshStandardMaterial({ color: 0xa3a8ab, roughness: .4, metalness: .8 }), st = new THREE.MeshStandardMaterial({ color: 0xa39c8c, roughness: .9 }); abgenutzt(iron, U); abgenutzt(steel, U); abgenutzt(st, U); abgenutzt(wood, U, 1);
   lampMat = new THREE.MeshStandardMaterial({ color: 0xf4f0e6, emissive: 0xffc98a, emissiveIntensity: 0 });
   inst(cyl(.07, .07, 1, .5, 8), iron, C.stuetze.filter(q => { const [u, v] = hb.lage.uv(q[0], q[2]); return !inGrube(wege.tunnel, q[0], q[2]) && !(u > -171.5 && u < 440 && v > 3 && v < 135); }), null, p => p[3], 300);
   // Vierter Wert je Punkt: Richtung zur Fahrbahn bzw. Blickrichtung der Bank (Ost = 0, gegen den Uhrzeigersinn)
