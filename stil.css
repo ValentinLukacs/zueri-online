@@ -244,3 +244,12 @@ button:hover{background:#1d3550}button:focus-visible,input:focus-visible,a:focus
 #handy .stunden{list-style:none;margin:0 0 10px;padding:0}#handy .stunden li{display:grid;grid-template-columns:54px 30px 1fr auto;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid #ffffff1f;font-size:17px}#handy .jahr button{flex:1}
 /* Blick auf ein Zifferblatt: nur Gespräch, Auftrag und Knopf bleiben */
 .schaut :is(#map,#hilfe,#stick,#hops,#hupe,#geste,#handyauf,#wo,#viertel,#radio){visibility:hidden}
+
+/* Heute in Zürich */
+#handy [data-a=Heute]{--a:#b5622a}#handy .app[data-a=Heute]>i{position:relative}#handy .app .tupf{position:absolute;left:0;right:0;bottom:5px;justify-content:center;gap:4px;text-decoration:none}#handy .app .tupf i{width:7px;height:7px;border-width:1.5px;background:none}#handy .app .tupf .da{background:#fff;border-color:#fff}#handy [data-a=Heute] svg{transform:translateY(-4px)}
+#handy .tupf{display:flex;gap:6px;flex:none}#handy .tupf i{width:14px;height:14px;border-radius:50%;border:2px solid #ffffff8c;box-sizing:border-box}#handy .tupf .da{background:var(--licht);border-color:var(--licht)}
+#handy .tag{padding:2px 4px 14px}#handy .tag b{font-size:22px;line-height:1.15;display:block}#handy .tag p{margin:3px 0 0;font-size:16px;line-height:1.35;color:#dbe4ee}
+#handy .oben{display:flex;align-items:baseline;gap:10px}#handy .oben b{flex:1;font-size:19px;line-height:1.2}#handy .oben small{font-size:16px;color:#dbe4ee;font-variant-numeric:tabular-nums;white-space:nowrap}
+#handy .sache{position:relative}#handy .sache progress{appearance:none;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:#ffffff2b;display:block;margin:10px 0 4px}#handy .sache progress::-webkit-progress-bar{background:#ffffff2b}#handy .sache progress::-webkit-progress-value{background:var(--licht)}#handy .sache progress::-moz-progress-bar{background:var(--licht)}#handy .sache .zu{color:var(--licht);font-weight:600}#handy .noch{font-size:15px;color:#dbe4ee}
+#handy .sache.da{background:#ffffff0d}#handy .sache.da b,#handy .sache.da .oben small{color:#c9d3e0}#handy .gut{display:inline-block;margin-top:8px;padding:1px 12px;border:3px solid var(--licht);border-radius:7px;color:var(--licht);font:800 18px/1.3 Archivo,sans-serif;transform:rotate(-4deg)}
+#handy .reihe .leise{background:none;color:#dbe4ee;text-decoration:underline;text-underline-offset:3px;padding:0 8px}#handy .woche .tupf{margin:10px 0 6px}#handy .woche .tupf i{width:18px;height:18px}

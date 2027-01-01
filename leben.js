@@ -282,8 +282,8 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
   const steht_ = m => m > .5;
   /** Der Hund vor einem, und was geschieht, wenn man ihn streichelt */
   ich.hundBei = b => !ich.ort || ich.fahrt || ich.unten ? null : HU.beiMir(ich.ort, b); ich.gestreichelt = 0;
-  ich.streichle = ([h, o]) => { h.lieb = 6; ich.gestreichelt++; ich.beiHund?.(h); const m = o.m; if (!m) { if (h.wer === 'katze') TI.dank(h); return; } m.halt = Math.max(m.halt, 6.4); m.schau = 5; m.dreh = 4; m.takt = 12; m.art_ = 1; m.kind = false; const s = HUNDEWORT[(hunde_++ + Math.floor(ich.t)) % HUNDEWORT.length].map(q => q.replaceAll('{n}', h.name)); setTimeout(() => ich.sagt?.(m, s), 900); };
-  ich.gruess = q => { if (q[5].plan) return ARB.gruss(q[5]); const [m, f, , , , o] = q, c = Array.isArray(o) ? o[5] : o.c; m.art_ = 1; BG.gruesse(m, { kind: FG[f].alter < .4, telefon: /telefon/.test(c), eilig: /eilig|renn/.test(c), regen: U.uRegen.value > .3, stunde: ich.stunde }); };
+  ich.streichle = ([h, o]) => { h.lieb = 6; ich.gestreichelt++; ich.melde?.('tier', undefined, 1, h); ich.beiHund?.(h); const m = o.m; if (!m) { if (h.wer === 'katze') TI.dank(h); return; } m.halt = Math.max(m.halt, 6.4); m.schau = 5; m.dreh = 4; m.takt = 12; m.art_ = 1; m.kind = false; const s = HUNDEWORT[(hunde_++ + Math.floor(ich.t)) % HUNDEWORT.length].map(q => q.replaceAll('{n}', h.name)); setTimeout(() => ich.sagt?.(m, s), 900); };
+  ich.gruess = q => { ich.melde?.('gruezi', undefined, 1, q[5].plan ? q[5] : q[0]); if (q[5].plan) return ARB.gruss(q[5]); const [m, f, , , , o] = q, c = Array.isArray(o) ? o[5] : o.c; m.art_ = 1; BG.gruesse(m, { kind: FG[f].alter < .4, telefon: /telefon/.test(c), eilig: /eilig|renn/.test(c), regen: U.uRegen.value > .3, stunde: ich.stunde }); };
   /** Sitzt auf diesem Platz schon jemand? */
   ich.besetzt = (x, z) => fest.some(p => !p.weg && p.da !== false && /^sitz/.test(p[5]) && Math.abs(p[1] - x) < .62 && Math.abs(p[3] - z) < .62 && Math.hypot(p[1] - x, p[3] - z) < .62 && U.uRegen.value < .35);
   // --- Fahnenketten, Lichter darunter: ein festes Netz

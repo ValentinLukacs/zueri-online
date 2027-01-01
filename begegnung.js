@@ -58,14 +58,14 @@ export function begegnungen({ boden, laenge, sagt = () => { } }) {
     else if (hier && !m.sitzt && m.halt > 0 && d < .95 && d > .05 && ich.v < 1) { const q = Math.min(.45, (.95 - d) * 2.4) * dt; if (passt(x + rx * .3, z + rz * .3, y)) { m.sx += rx * q; m.sz += rz * q; m.df -= q; } }
     // Geste: weich hinein und hinaus
     if (m.ge && (m.ge === 'rempler' || m.gt > 0 || m.steh === 0 || m.steh === 1)) { m.gt += dt; const ein = m.ge === 'rempler' ? .10 : .28, aus = m.ge === 'rempler' ? .30 : .38; m.gw = klemm(0, 1, Math.min(m.gt / ein, (m.gl - m.gt) / aus)); if (m.gt >= m.gl) { m.ge = null; m.gw = 0; if (m.danach) { geste(m, m.danach); m.danach = null; } } }
-    if (m.spaeter && (m.spaeter[0] -= dt) <= 0) { const s = m.spaeter; m.spaeter = null; m.schau = Math.max(m.schau, 3); if (s[2]) sag(m, s[2], .15); geste(m, s[1]); }
+    if (m.spaeter && (m.spaeter[0] -= dt) <= 0) { const s = m.spaeter; m.spaeter = null; m.schau = Math.max(m.schau, 3); if (s[2]) sag(m, s[2], .15); geste(m, s[1]); if (s[3]) ich.zurueck?.(m); }
     // Hinschauen: wer nahe vorbeikommt, bekommt einen Blick; wer etwas aufführt, viele
     if (hier && ich.tut && ich.seit > .5 && d < 9 && !m.gemerkt) { m.gemerkt = 1; if (zufall() < (/tanz|jubeln/.test(ich.tut) ? .85 : /winken/.test(ich.tut) ? .8 : .25)) { m.schau = 4; antwort(m, d); } } if (!ich.tut) m.gemerkt = 0;
     m.schau -= dt; m.dreh -= dt; m.takt -= dt; if (hier && d < 3.2 && m.takt < 0) { m.takt = 5 + zufall() * 6; if (m.neugier > .45) m.schau = Math.max(m.schau, .7 + m.neugier); }
     const hin = Math.atan2(-dz, dx), rel = winkel(hin - w), z_ = hier && m.schau > 0 && Math.abs(rel) < 1.9 ? klemm(-1.05, 1.05, rel) : m.um || 0; m.kz = zu(m.kz, z_, 1 - Math.exp(-dt * 7)); m.kopf = zu(m.kopf, m.kz, 1 - Math.exp(-dt * 9)); return { d, hier, hin, rel }; }
 
   /** Was jemand tut, wenn die eigene Figur winkt, tanzt, klatscht */
-  function antwort(m, d) { const t = .35 + zufall() * .9; if (/winken/.test(ich.tut)) m.spaeter = [t, zufall() < .65 ? 'winken' : 'nicken', zufall() < .4 ? 'gruezi' : null]; else if (/tanz|jubeln|klatsch/.test(ich.tut)) { m.halt = Math.max(m.halt, 6 + zufall() * 6); m.dreh = m.schau = m.halt; m.spaeter = [t + zufall() * 2.5, zufall() < .75 ? 'klatschen' : 'nicken', d < 6 && zufall() < .3 ? 'tanz' : null]; } }
+  function antwort(m, d) { const t = .35 + zufall() * .9; if (/winken/.test(ich.tut)) m.spaeter = [t, zufall() < .65 ? 'winken' : 'nicken', zufall() < .4 ? 'gruezi' : null, 1]; else if (/tanz|jubeln|klatsch/.test(ich.tut)) { m.halt = Math.max(m.halt, 6 + zufall() * 6); m.dreh = m.schau = m.halt; m.spaeter = [t + zufall() * 2.5, zufall() < .75 ? 'klatschen' : 'nicken', d < 6 && zufall() < .3 ? 'tanz' : null]; } }
 
   /** Gehende. x, z: Ort auf dem Weg; ux, uz: Richtung; v: Tempo; g: { breit, starr } breit: rechts daneben geht noch jemand, starr: mit Wagen oder Schirm.
       Danach stehen in m: X, Z (wirklicher Ort), w (Blickrichtung), steh (0 geht, 1 steht), verz (Verspätung), df (zusätzlicher Weg der Füsse), kopf, ge/gt/gw (Geste) */

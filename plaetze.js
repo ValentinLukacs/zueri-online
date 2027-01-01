@@ -81,7 +81,7 @@ export function plaetze({ W, S, neu, frisch, gruppe, lage, zufall, stell, NR, ic
   raus.nah = () => { vor = null; if (ctl.fly || ctl.menu || ich.fahrt || fig.s.sitz) return null; for (const h of W.handel) if (Math.hypot(h[1] - pos.x, h[2] - pos.z) < 1.45 && Math.abs(h[3] + 1.7 - pos.y) < 1 && offen(h)) { vor = h; return { was: WAS[h[0]], vor: h }; } return null; };
   raus.tun = () => { const h = vor; if (!h || h.t && performance.now() - h.t < 2500) return !!h; h.t = performance.now(); const k = h[0], w = h.wer; fig.s.dahin = Math.atan2(-(w[3] - pos.z), w[1] - pos.x);
     if (PREISE[k] && ich.geld && !ich.geld.zahle(PREISE[k])) { redet(w, k === 'blasen' || k === 'musik' ? ['Macht nüt, lose choscht nüt.', 'Macht nichts, zuhören kostet nichts.'] : ['Das langt nöd ganz. Chunsch halt spöter nomal.', 'Das reicht nicht ganz. Komm später nochmals.']); return true; }
-    redet(w, wechsel(SAGT[k]));
+    redet(w, wechsel(SAGT[k])); ich.melde?.('stand', k);
     if (k === 'marroni' || k === 'wurst') isst = 1.1; if (k === 'blasen') { mehr = 9; u.uMehr.value.set(h[1], 0, h[2], 1); } if (w.m && !w.m.sitzt && !w[9]) ich.begegnung?.geste(w.m, 'nicken'); return true; };
-  raus.amStand = () => !!vor && PREISE[vor[0]] > 0; raus.W = W;
+  raus.amStand = () => !!vor && PREISE[vor[0]] > 0; raus.W = W; raus.offen = offen;
 }
