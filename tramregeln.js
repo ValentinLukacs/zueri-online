@@ -23,7 +23,7 @@ export const neu = s => ({ s, v: 0, h: 0, a: 0, ruhe: 100, tuer: false, ruckT: 0
 /** Ein Schritt. e: { hebel: −1 … 1, steig, grenze (m/s), sperre: Abstand zum Hindernis, vorne: Abstand zum Verkehr }. Gibt Ereignisse zurück: 'ruck', 'kurve', 'not' */
 export function fahre(t, e, dt) {
   const ev = []; let ziel = t.tuer ? Math.min(0, e.hebel) : e.hebel; ziel = Math.max(-1, Math.min(1, ziel)); t.h += Math.max(-dt * 2.6, Math.min(dt * 1.7, ziel - t.h)); if (Math.abs(ziel) < .02 && Math.abs(t.h) < .02) t.h = 0;
-  const not = e.sperre < 2 + t.v * t.v / (2 * F.not); let a = t.h > 0 ? F.an * t.h * Math.max(0, 1 - (t.v / F.v) ** 3) : F.brems * t.h; if (t.h < -.96) a = -F.brems * 1.15; if (not && t.v > .05) a = -F.not; else a -= F.roll + (e.steig || 0) * 2.2;
+  const not = e.sperre < 2 + t.v * t.v / (2 * F.not); const gr = e.griff ?? 1; let a = t.h > 0 ? F.an * gr * t.h * Math.max(0, 1 - (t.v / F.v) ** 3) : F.brems * gr * t.h; if (t.h < -.96) a = -F.brems * 1.15 * gr; if (not && t.v > .05) a = -F.not; else a -= F.roll + (e.steig || 0) * 2.2;
   if (e.vorne < 5 + t.v * t.v / 2.4) a = Math.min(a, t.v > .1 ? -Math.min(1.5, t.v * t.v / (2 * Math.max(.5, e.vorne - 3.5))) : 0); /* Verkehr auf dem Gleis: das Tram hält von selbst Abstand, ohne dass es ruckt */
   if (e.sperre < 2.4) { a = Math.min(a, -F.brems); } if (t.tuer && t.v < .05) a = 0; const v0 = t.v; t.v = Math.max(0, t.v + a * dt); if (t.v === 0 && (t.h <= 0 || t.tuer)) a = 0; const wahr = (t.v - v0) / dt, ruck = Math.abs(wahr - t.a); t.a += (wahr - t.a) * Math.min(1, dt * 6); t.s += (v0 + t.v) / 2 * dt; t.ruckT -= dt;
   // Wer bis zum Stillstand voll bremst, lässt alle nicken: das gleiche Gefühl wie im echten Tram

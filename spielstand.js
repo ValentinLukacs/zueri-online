@@ -1,5 +1,5 @@
 // Was zum Spielstand gehört und bei «Neues Spiel» verschwindet. Einstellungen (Grafik, Ton, Zeit, Wetter, Ansicht, Radio) und Fotos bleiben.
-const FORTSCHRITT = ['ort', 'geld', 'bussen', 'besitz', 'arbeit', 'auftraege', 'quartierpass', 'motive', 'nachrichten', 'einstieg', 'streife', 'blitzfoto', 'rundi', 'stadt'], FIGUR = ['figur2', 'figur3'], FLAGGE = 'neuesspiel';
+const FORTSCHRITT = ['ort', 'geld', 'bussen', 'besitz', 'arbeit', 'auftraege', 'quartierpass', 'motive', 'nachrichten', 'einstieg', 'streife', 'blitzfoto', 'rundi', 'stadt', 'tramdienst'], FIGUR = ['figur2', 'figur3'], FLAGGE = 'neuesspiel';
 const sicher = (f, sonst = null) => { try { return f(); } catch { return sonst; } };
 
 /** Gibt es etwas zum Weiterspielen? */

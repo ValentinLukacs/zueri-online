@@ -2,11 +2,9 @@
 // Regeln, Fahrphysik und Texte stehen in tramregeln.js, das Tram bewegt mitfahren.js (fuehre). Gespräch und Karte kommen aus auftraege.js.
 import * as THREE from 'three';
 import { REIHE, ORT, WEG, HALTE, LETZTER, REDEN as T, RUF, naechstes, istNacht, wartetAufDich } from './tramregeln.js';
-import { topf } from './suedstrasse.js';
+import { fahrpult } from './fahrpult.js';
 const klemm = (a, b, x) => Math.max(a, Math.min(b, x)), lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, el = (t, k, s) => { const e = document.createElement(t); if (k) e.className = k; if (s !== undefined) e.textContent = s; return e; };
 const SCHWAN = 1575, NACHLAUF = 4; // Gleismeter des Schwans, zwischen Rudolf-Brun-Brücke und Rathaus; so weit hinter dem Tram taucht Trudi auf
-const STIL = `#pult{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:3;display:grid;grid-template-columns:max-content max-content auto;max-width:calc(100vw - 60px);box-sizing:border-box;align-items:center;gap:4px 22px;padding:12px 22px;background:#0b1a2be8;color:#f2f5f7;border-radius:var(--rund,12px);font-family:"Archivo Narrow",Arial,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap}#pult[hidden]{display:none}#pult .v{font-size:44px;font-weight:700;line-height:1;min-width:2.1ch;text-align:right}#pult .v small{font-size:16px;font-weight:400;margin-left:5px}#pult .g{width:46px;height:46px;border-radius:50%;border:5px solid #d8242f;background:#fff;color:#111;display:grid;place-items:center;font-size:20px;font-weight:700}#pult.schnell .g{background:#ffd23c}#pult .n b{display:block;font-size:20px}#pult .n span{font-size:16px;color:#c4d0da;white-space:normal}#pult .weg{grid-column:1/-1;height:6px;border-radius:3px;background:#2a3b4d;position:relative}#pult .weg i{position:absolute;top:-4px;width:4px;height:14px;border-radius:2px;background:#f2f5f7}#pult .weg u{position:absolute;top:0;height:6px;border-radius:3px;background:#46c08a}#pult .h{position:absolute;right:-26px;top:0;bottom:0;width:14px;border-radius:7px;background:#0b1a2be8;overflow:hidden}#pult .h i{position:absolute;left:0;right:0;top:50%;height:0;background:#46c08a}#pult .h i.b{background:#e06a3f}body:has(#pult:not([hidden])) #tafel,.redet #pult,.schaut #pult{display:none}
-@media(pointer:coarse){#pult{bottom:auto;top:14px;padding:8px 16px;gap:3px 14px}#pult .v{font-size:32px}#pult .g{width:38px;height:38px;font-size:17px;border-width:4px}#pult .n b{font-size:17px}#pult .n span{font-size:14px}}@media(pointer:coarse) and (orientation:portrait){#pult{top:128px}}`;
 
 /** w: Werkzeuge aus auftraege.js */
 export function tramgeschichte(w) {
@@ -21,17 +19,8 @@ export function tramgeschichte(w) {
   // ---------- Halte: Tramspitze je Name, aus dem Fahrplan
   const halte = () => HALTE.map(n => { const q = R().plan.ab.find(q => q.hier === n); return { n, s: q.s }; });
 
-  // ---------- Fahrpult: Tisch, Hebel, Notknopf. Nur sichtbar, solange man fährt
-  const stoff = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }), GRAU = lin('#2c3036'), HELL = lin('#4a5058'), ROT = lin('#c0202a'), SCHWARZ = lin('#111316'), gelenk = [3.44, 1.42, .50];
-  const form = (f, m = stoff) => { const t = topf(); f(t, (x, y, z_) => [x, y, z_]); const o = t.netz(m); o.visible = false; o.matrixAutoUpdate = false; o.frustumCulled = false; o.castShadow = false; scene.add(o); return o; };
-  const tisch = form((t, o) => { for (let i = 0; i < 9; i++) { const a = -1 + i * .25 - .125, b = a + .25, k = u => 3.70 - u * u * .22, h = 1.36; t.vier([k(a) - .46, h, a], [k(a), h + .08, a], [k(b), h + .08, b], [k(b) - .46, h, b], i % 2 ? GRAU : GRAU.map(v => v * 1.08)); t.vier([k(a) - .46, .55, a], [k(a) - .46, h, a], [k(b) - .46, h, b], [k(b) - .46, .55, b], HELL); } t.stab([3.36, 1.38, -.52], [3.36, 1.43, -.52], .035, ROT, 12); t.quader(o, 3.44, 1.415, .50, .10, .012, .045, SCHWARZ); for (let i = 0; i < 4; i++) t.quader(o, 3.46, 1.42, -.32 + i * .075, .022, .012, .022, i === 1 ? lin('#d9a21b') : HELL); });
-  const hebel = form(t => { t.stab([0, 0, 0], [0, .15, 0], .011, HELL, 8); t.stab([0, .14, -.045], [0, .14, .045], .022, SCHWARZ, 10); });
-  // Tempo und nächster Halt stehen am Bildrand, dort liest man sie auch auf dem Handy
-
-  // ---------- Anzeige am Bildrand
-  document.head.append(el('style', '', STIL)); const tafel = el('div'); tafel.id = 'pult'; tafel.hidden = true; const v_ = el('div', 'v'), g_ = el('div', 'g'), n_ = el('div', 'n'), nb = el('b'), ns = el('span'), weg_ = el('div', 'weg'), fenster = el('u'), zeiger = el('i'), hb = el('div', 'h'), hi = el('i'); n_.append(nb, ns); weg_.append(fenster, zeiger); hb.append(hi); tafel.append(v_, g_, n_, weg_, hb); document.body.append(tafel);
-  let tuerV = null; function zeigePult() { const f = faehrt; if (tuerV !== (f && f.tuer)) { tuerV = f && f.tuer; w.knopfNeu?.(); } if (!f) { tafel.hidden = true; return; } tafel.hidden = false; const h = f.halte[f.k], rest = h ? h.s - f.s : 0, kmh = Math.round(f.v * 3.6); v_.innerHTML = `${kmh}<small>km/h</small>`; g_.textContent = f.tafel || ''; tafel.classList.toggle('schnell', kmh > (f.tafel || 99) * 1.12); nb.textContent = f.tuer ? f.halte[f.k - 1].n : h ? h.n : 'Endstation'; ns.textContent = f.tuer ? h ? 'Türen offen, vorwärts zum Abfahren' : 'Türen offen' : !h ? '' : rest > 0 ? `noch ${rest > 60 ? Math.round(rest / 10) * 10 : Math.round(rest)} m` : `${Math.round(-rest)} m zu weit`;
-    const nah = h && !f.tuer && rest < 60; weg_.style.visibility = nah ? 'visible' : 'hidden'; if (nah) { zeiger.style.left = klemm(0, 98, (60 - rest) / 70 * 100) + '%'; fenster.style.left = (60 - 2.6) / 70 * 100 + '%'; fenster.style.width = 5.2 / 70 * 100 + '%'; } const p = Math.abs(f.h) * 50; hi.className = f.h < 0 ? 'b' : ''; hi.style.height = p + '%'; hi.style.top = f.h > 0 ? 50 - p + '%' : '50%'; }
+  const pult = fahrpult(w);
+  const zeigePult = () => { const f = faehrt, h = f && f.halte[f.k], rest = h ? h.s - f.s : 0; pult.zeige(f, f && { n: f.tuer ? f.halte[f.k - 1].n : h ? h.n : 'Endstation', s: f.tuer ? h ? 'Türen offen, vorwärts zum Abfahren' : 'Türen offen' : !h ? '' : pult.weite(rest) }); };
 
   // ---------- Fahren
   const schwanAn = () => ist('letschti', 'fahr') && d().k <= 3 && !d().schwan, schwan = [1e6, 6, 1e6, 0]; let schwanDrin = false;
@@ -79,7 +68,7 @@ export function tramgeschichte(w) {
     if (parkt && !faehrt && R().eigen && (bezug += dt) > 1) { const q = bahn().ort ? R().eigen : null, o = q && at(q.s - 20); if (!ist('letschti', 'reden') && o && Math.hypot(o[0] - pos.x, o[2] - pos.z) > 95) { R().eigen = null; parkt = false; w.stelle(); } }
     zeigePult(); }
   const at = s => { const r = R(), l = r.l; let i = 0; while (i + 2 < r.d.length && r.d[i + 1] < s) i++; return [l[i * 3], l[i * 3 + 1], l[i * 3 + 2]]; };
-  function zeichne() { const m = faehrt && !bahn().an?.aussen && bahn().matrix?.(), an = !!m; tisch.visible = hebel.visible = an; if (!an) return; tisch.matrix.copy(m); hebel.matrix.copy(M.copy(m).multiply(setz(M2, gelenk[0], gelenk[1], gelenk[2]))).multiply(M2.makeRotationZ(-faehrt.h * .55)); }
+  const zeichne = () => faehrt && pult.zeichne(faehrt, bahn());
   /** Blick nach hinten, solange Trudi kommt: wie im Aussenspiegel rechts */
   function spiegelBlick() { if (!faehrt || !blickT || !lauf.an) return null; const [x, zz] = neben(lauf.s + 8.5, 1.95), e = leute.rtrudi.e; return { p: [x, (groundAt(x, zz) ?? 8) + 2.35, zz], z: [e[1], e[2] + 1.15, e[3]] }; }
   return { reihe: REIHE, da, traegt: () => null, punkte, ziele, balken: () => faehrt && L() ? [Math.round(faehrt.ruhe), 'Ruhe im Wagen'] : null, step, zeichne, beginnt() { }, spiegelBlick, S: { ziel: null }, get faehrt() { return faehrt; }, wartetAufDich: () => wartetAufDich(z()), losFahren };
