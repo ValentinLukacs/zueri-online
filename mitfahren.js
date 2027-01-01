@@ -8,6 +8,7 @@ const PULT = [2.72, 2.02, 0]; // Auge am Fahrpult, im vordersten Wagenteil
 const AUGE = 1.60, WG = 2; // eigener Platz: dritter Wagenteil, am Fenster rechts
 const PL = {}, platzVon = i => PL[i] ||= typ(i).sitze[typ(i).teile[WG][0]].filter(p => p[1] > .7).sort((a, b) => Math.abs(a[0] + .3) - Math.abs(b[0] + .3))[0];
 export const HILFE = '<b>Maus</b> umsehen, <b>V</b> Blick von aussen, <b>E</b> am Halt aussteigen';
+export const HILFE_PAD = '<b>Rechter Stick</b> umsehen, <b>R3</b> Blick von aussen, <b>X</b> am Halt aussteigen';
 
 export function mitfahren({ volk, teile, routes, TA, U, groundAt, blocked, fig, ctl, cam, pos, ton }) {
   const B = new THREE.Matrix4(), B2 = new THREE.Matrix4(), M = new THREE.Matrix4(), P = new THREE.Vector3(); let z = null, will = false, maus = 9, yawAlt = 0;

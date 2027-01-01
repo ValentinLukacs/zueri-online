@@ -24,6 +24,11 @@ export const HILFE = {
   velo: '<b>W S</b> treten und bremsen, <b>A D</b> lenken, <b>Leertaste</b> Hinterrad blockieren, <b>H</b> Klingel, <b>V</b> Ansicht, <b>E</b> absteigen',
   auto: '<b>W S</b> Gas und Bremse, <b>A D</b> lenken, <b>Leertaste</b> Handbremse, <b>H</b> Hupe, <b>V</b> Ansicht, <b>E</b> aussteigen',
   boot: '<b>W S</b> Gas vor und zurück, <b>A D</b> lenken, <b>H</b> Horn, <b>V</b> Ansicht, <b>E</b> am Ufer aussteigen' };
+/** dasselbe mit dem Gamepad */ export const HILFE_PAD = {
+  velo: '<b>Linker Stick</b> treten und lenken, <b>LT</b> bremsen, <b>A</b> Hinterrad blockieren, <b>B</b> Klingel, <b>X</b> absteigen',
+  toeffli: '<b>RT</b> Gas, <b>LT</b> Bremse, <b>linker Stick</b> lenken, <b>B</b> Klingel, <b>X</b> absteigen',
+  auto: '<b>RT</b> Gas, <b>LT</b> Bremse, <b>linker Stick</b> lenken, <b>A</b> Handbremse, <b>B</b> Hupe, <b>X</b> aussteigen',
+  boot: '<b>RT</b> vor, <b>LT</b> zurück, <b>linker Stick</b> lenken, <b>B</b> Horn, <b>X</b> am Ufer aussteigen' };
 
 /** Band, das hinter dem Fahrzeug liegen bleibt: Kielwasser oder Bremsspur */
 class Band {
@@ -194,5 +199,5 @@ export function fahren({ zuege, schiffe, scene, U, volk, kern, teile, wasser, W,
   function stelle(art, x, z, a, mehr) { const A = ART[art], y = art === 'boot' ? wasserAt(x, z) : groundAt(x, z); if (y === null) return null; const c = Math.cos(a), s = -Math.sin(a); for (let u = -A.lang; u <= A.lang; u += .4) for (const v of [-A.breit, 0, A.breit]) { const X = x + c * u - s * v, Z = z + s * u + c * v; if (art === 'boot' ? wasserAt(X, Z) === null || seeZu(X, Z) : blocked(X, Z) || groundAt(X, Z) === null) return null; } const q = [x, y, z, a, ...mehr]; q.eigen = true; liste[art].push(q); sperre(art, q, true); volk.neuZeichnen(); return q; }
   /** Ein hingestelltes Fahrzeug wieder wegnehmen */
   function entferne(art, q) { const l = liste[art], i = l.indexOf(q); if (i < 0) return; if (!q.weg) sperre(art, q, false); l.splice(i, 1); volk.neuZeichnen(); }
-  return { entferne, seeZu, kachelDa, teile, wolke, schrott, um, radler, dingeUm, istAuto, get an() { return z_; }, nah, ein, aus, schritt, kamera, zeichne, leeren, fein, karte, stelle, HILFE, glas, will(j = true) { will = j; }, get wartet() { return will; }, wasserAt, seeZu, ART, zst };
+  return { entferne, seeZu, kachelDa, teile, wolke, schrott, um, radler, dingeUm, istAuto, get an() { return z_; }, nah, ein, aus, schritt, kamera, zeichne, leeren, fein, karte, stelle, HILFE, HILFE_PAD, glas, will(j = true) { will = j; }, get wartet() { return will; }, wasserAt, seeZu, ART, zst };
 }

@@ -45,7 +45,7 @@ export function tramdienst(w) {
     const r = routes[d.weg], plan = D.fahrplan(d, r.plan.ab, s => auf(d.weg, s)); if (!plan) return; w.gast()?.aufgeben(); if (parkt) parkWeg(); const keim = (Date.now() / 1000 | 0) % 9973 + stand.dienste * 3.7; w.blende?.(() => { });
     pause(d, plan[0].s, plan[plan.length - 1].s); const v = bahn().fuehre({ i: d.weg, dienst: true, s: plan[0].s, halte: plan, nur: false, ereignis, sperre: () => A?.gleis?.zu ? A.gleis.s - A.f.s : 99 }); if (!v) { for (const q of routes) q.ruht = false; return; }
     A = { d, plan, f: v.fahr, T: 0, k: 0, h: [], keim, vf: D.vorfaelle(plan.length - 1, keim, !stand.dienste), rein: [], raus: [], gaeste: 0, nett: 0, grob: 0, zug: 0, sagt: 0, warn: 0, blick: 0 }; anHalt(0, true); w.stelle();
-    sage(w.mobil ? '<b>Linker Daumen</b> nach oben: fahren, nach unten: bremsen, loslassen: rollen. Weich anhalten, pünktlich sein.' : '<b>W</b> fahren, <b>S</b> bremsen, loslassen: rollen, <b>H</b> läuten, <b>V</b> Blick von aussen. Weich anhalten, pünktlich sein.', 9); }
+    sage(w.mobil ? '<b>Linker Daumen</b> nach oben: fahren, nach unten: bremsen, loslassen: rollen. Weich anhalten, pünktlich sein.' : w.pad?.() ? '<b>RT</b> fahren, <b>LT</b> bremsen, loslassen: rollen, <b>B</b> läuten, <b>R3</b> Blick von aussen. Weich anhalten, pünktlich sein.' : '<b>W</b> fahren, <b>S</b> bremsen, loslassen: rollen, <b>H</b> läuten, <b>V</b> Blick von aussen. Weich anhalten, pünktlich sein.', 9); }
 
   // ---------- Am Halt
   const wo = (k, zurueck, quer) => neben(A.d.weg, A.plan[k].s - zurueck, quer), TUER = [3.2, 9.5, 15.8, 22.1, 28.4, 34.7];

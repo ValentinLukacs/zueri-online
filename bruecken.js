@@ -28,6 +28,9 @@ export function unterkante(b, A) {
     const yk = A.w + b.kaempfer, ys = A.h((f[0] + f[1]) / 2, u) - b.scheitel; return min(h - b.scheitel * .75, yk + (max(ys, yk + .1) - yk) * (b.segment ? 1 - s * s : pow(max(0, 1 - pow(s, b.form)), 1 / b.form))); };
   return { felder, y, hb }; }
 
+/** Handläufe zum Hinaufklettern: p Punkte [x, Oberkante, z] alle paar Meter, sperr Pfosten, Kandelaber und Masten */
+export function gelaender(groundAt) { const R = []; for (const b of BRUECKEN) { if (!b.gel) continue; const A = achsen(b, groundAt), auf = b.gel === 'guss' ? 1.13 : b.gel === 'rosette' ? 1.09 : 1.18; for (const v of b.portal ? [0] : [0, 1]) { const n = max(4, round(A.K[v].L / 3)), p = [], sperr = [...(b.aufsatz ? [0, ...b.pf, 1] : []), ...(b.masten || [])].map(t => { const q = A.o(v, t, 0, 0); return [q[0], q[2]]; }); for (let i = 0; i <= n; i++) p.push(A.o(v, i / n, 0, A.H[v](i / n) + auf)); const X = p.map(q => q[0]), Z = p.map(q => q[2]); R.push({ p, sperr, hoch: auf - (b.gel === 'guss' || b.gel === 'rosette' ? .16 : .10), x0: min(...X) - 1.5, x1: max(...X) + 1.5, z0: min(...Z) - 1.5, z1: max(...Z) + 1.5 }); } } return R; }
+
 /** Leuchten für die Lichtkarte: [x, y, z, Stärke] */
 export function brueckenlampen(groundAt) { const R = []; for (const b of BRUECKEN) { const A = achsen(b, groundAt); for (const v of b.portal ? [0] : [0, 1]) { if (b.kandelaber) for (const t of [0, ...b.pf, 1]) { const y = A.H[v](t); R.push([...A.o(v, t, .12, y + 4.25), 1.1]); } for (const t of b.masten || []) R.push([...A.o(v, t, -1.2, A.H[v](t) + 8.6), 1.15]); } } return R; }
 
