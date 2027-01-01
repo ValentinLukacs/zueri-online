@@ -59,7 +59,7 @@ export const TEXT = {
 export function note({ halte, ruhe, nett = 0, grob = 0 }) { if (!halte.length) return 1; const n = halte.length, g = halte.reduce((s, h) => s + ({ genau: 1, noch: .6 }[h.wie] || 0), 0) / n, p = halte.reduce((s, h) => s + klemm(0, 1, 1 - (Math.abs(h.d) - 12) / 48), 0) / n; return klemm(1, 6, Math.round((1 + 5 * (.35 * klemm(0, 1, ruhe / 92) + .33 * p + .32 * g) + Math.min(2, nett) * .12 - grob * .15) * 4) / 4); }
 export const noteText = n => String(n).replace('.', ',');
 /** Lohn in Rappen: [fest, Zulage]. m: gefahrene Meter */
-export function lohn(fahrten, m, n, r) { const fest = Math.round((500 + fahrten * 450 + m * .45) * STUFEN[r][2] / 50) * 50; return [fest, Math.round(fest * (n >= 5.5 ? .5 : n >= 5 ? .3 : n >= 4 ? .1 : 0) / 50) * 50]; }
+export function lohn(fahrten, m, n, r) { const fest = Math.round((500 + fahrten * 350 + m * .45) * STUFEN[r][2] / 50) * 50; return [fest, Math.round(fest * (n >= 5.5 ? .5 : n >= 5 ? .3 : n >= 4 ? .1 : 0) / 50) * 50]; }
 export const urteil = n => n >= 6 ? ['Sächsi! So fahrt me Tram.', 'Eine Sechs! So fährt man Tram.'] : n >= 5 ? ['Sehr guet. D Lüüt händ nüt gmerkt, und das isch s Beschte.', 'Sehr gut. Die Leute haben nichts gemerkt, und das ist das Beste.'] : n >= 4 ? ['Gnüegend. Gnüegend isch au en Note.', 'Genügend. Genügend ist auch eine Note.'] : ['Ungnüegend. Aber s Tram isch na ganz, das zellt au.', 'Ungenügend. Aber das Tram ist noch ganz, das zählt auch.'];
 
 // ---------- Was bleibt
