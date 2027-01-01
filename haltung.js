@@ -24,6 +24,7 @@ export function haltung(J, QG, HG) {
   /** f: Person mit kopf (Ruhelage), bein, tief, zehe, g. L: Schichten { c, t, w, arm }, die erste ist die Grundlage; arm: nur Schultern, Arme und Hände ('R': nur rechts).
       W: { x, y, z, a, v, vx, vz, dt, luft, boden(x, z, y), blick, hoch, starr } */
   function rechne(f, L, W) {
+    if (W.wasser) return nass(f, W); n_.da = 0;
     const H = f.kopf, g = f.g, dt = Math.min(.05, W.dt || .016), neu = z.y === null || Math.hypot(W.x - z.x, W.z - z.z) > 1.2 || Math.abs(W.y - z.y) > 1.6;
     let hx = 0, hy = 0, hz = 0; L.forEach((s, i) => { const c = C[s.c], r = zeile(c, s.t), qs = s.arm ? lies(g, r, I.Spine1) : null, u = i ? s.w : 1; if (s.arm) { const zu = mal(R[I.Spine1], gegen(qs)); for (const b of s.arm === 'R' ? RECHTS : ARM) R[b] = misch(R[b], mal(zu, lies(g, r, b)), u); return; }
       for (let b = 0; b < nb; b++) { const q = lies(g, r, b); R[b] = i ? misch(R[b], q, u) : q; } const h = HG[g], j = Math.floor(r), k = r - j, x = o => h[j * 3 + o] * (1 - k) + (k ? h[j * 3 + 3 + o] * k : 0); hx += (x(0) * f.bein - hx) * u; hz += (x(2) * f.bein - hz) * u; hy += (bei(f.tief, r) - hy) * u; });
@@ -67,6 +68,29 @@ export function haltung(J, QG, HG) {
       const k = mal(um(0, 1, 0, s.d), mal(um(0, 0, 1, s.n), um(1, 0, 0, -s.q))); R[X] = mal(k, R[X]); R[Y] = mal(k, R[Y]); folge(H, Y); });
     for (let b = 0; b < nb; b++) schreib(b, R[b], P[b], H[b]);
     return aus;
+  }
+  // Im Wasser und im Sprung: Haltung allein aus Winkeln. Arme und Beine drehen um die Schulter- und Hüftachse (z), 0 hängt, π/2 zeigt nach vorn, π über den Kopf
+  const UNTER = J.knochen.map((_, b) => J.knochen.map((_, c) => c).filter(c => { for (let e = c; e >= 0; e = E[e]) if (e === b) return true; return false; })), GL = ['Left', 'Right'].map((s, i) => ({ v: i ? -1 : 1, A: I[s + 'Arm'], U: I[s + 'ForeArm'], O: I[s + 'UpLeg'], K: I[s + 'Leg'], X: I[s + 'Foot'] }));
+  const n_ = { da: 0, w: {} }, um_ = (b, q) => { for (const c of UNTER[b]) R[c] = mal(q, R[c]); };
+  /** art, ph (Takt 0 bis 1), k (Anspannung 0 bis 1). Werte: neig, rolle, je Seite arm, ab, ell, hueft, knie, fuss; kopf */
+  function zielNass({ art, ph = 0 }) {
+    const t = ph * 6.2832, S = Math.sin, g = { neig: 0, rolle: 0, kopf: .1, arm: [.1, .1], ab: [.15, .15], ell: [.2, .2], hueft: [0, 0], knie: [.1, .1], fuss: [.3, .3] };
+    if (art === 'kraul') { const a = [0, .5].map(o => { const u = (ph + o) % 1; return Math.PI - u * 6.2832; }), hol = a.map(w => Math.max(0, -S(w))); return { ...g, neig: 1.43, rolle: S(t) * .42, kopf: .42, arm: a, ab: hol.map(h => .12 + h * .30), ell: a.map((w, i) => .18 + hol[i] * 1.25 + Math.max(0, S(w)) * .45), hueft: [S(t * 3) * .24, -S(t * 3) * .24], knie: [.14 + Math.max(0, -S(t * 3 + .7)) * .35, .14 + Math.max(0, S(t * 3 + .7)) * .35], fuss: [.9, .9] }; }
+    if (art === 'brust') { const z = ph < .35 ? sanft(ph / .35) : ph < .6 ? 1 - sanft((ph - .35) / .25) : 0, b = ph < .4 ? sanft(ph / .4) : ph < .62 ? 1 - sanft((ph - .4) / .22) : 0; return { ...g, neig: 1.22 - z * .30, kopf: .75 + z * .1, arm: [2.85 - z * 1.35, 2.85 - z * 1.35], ab: [.1 + S(z * 3.14) * .75 + z * .1, .1 + S(z * 3.14) * .75 + z * .1], ell: [.1 + z * 1.2, .1 + z * 1.2], hueft: [b * .95, b * .95], knie: [.1 + b * 1.9, .1 + b * 1.9], fuss: [.9 - b * 1.1, .9 - b * 1.1], spreiz: b * .45 + (ph > .4 && ph < .62 ? .25 : 0) }; }
+    if (art === 'treib') return { ...g, neig: .16 + S(t) * .03, kopf: .06, arm: [.72 + S(t) * .2, .72 - S(t) * .2], ab: [.62 + S(t * 2) * .22, .62 + S(t * 2) * .22], ell: [.5, .5], hueft: [.45 + S(t) * .38, .45 - S(t) * .38], knie: [.75 - S(t) * .45, .75 + S(t) * .45], fuss: [.5, .5], spreiz: .2 };
+    if (art === 'kopf') return { ...g, neig: ph, kopf: -.15, arm: [3.0, 3.0], ab: [.02, .02], ell: [.05, .05], hueft: [.12 * (1 - Math.min(1, ph)), .12 * (1 - Math.min(1, ph))], fuss: [1, 1] };
+    if (art === 'bombe') return { ...g, neig: ph * .25, kopf: -.35, arm: [1.25, 1.25], ab: [.1, .1], ell: [.95, .95], hueft: [2.15, 2.15], knie: [2.2, 2.2], fuss: [.2, .2], krumm: .55 };
+    if (art === 'flug') return { ...g, neig: -.04, arm: [2.1 + S(t) * .5, 2.1 - S(t) * .5], ab: [.75, .75], ell: [.3, .3], hueft: [.35, -.08], knie: [.6, .25], fuss: [.7, .7] };
+    if (art === 'kletter') return { ...g, neig: .22, kopf: .2, arm: [2.4 + S(t) * .35, 2.4 - S(t) * .35], ab: [.12, .12], ell: [.5 - S(t) * .3, .5 + S(t) * .3], hueft: [.75 + S(t) * .6, .75 - S(t) * .6], knie: [1.1 + S(t) * .5, 1.1 - S(t) * .5], fuss: [.1, .1] };
+    return { ...g, arm: [.35, .35], ab: [.3, .3], fuss: [.2, .2] }; /* rand: steht oben und balanciert */
+  }
+  function nass(f, W) {
+    const H = f.kopf, g = f.g, Z = zielNass(W.wasser), w = n_.w, k = n_.da ? 1 - Math.exp(-Math.min(.05, W.dt || .016) * (W.wasser.art === 'kraul' ? 20 : 11)) : 1; n_.da = 1; Z.spreiz ??= 0; Z.krumm ??= 0;
+    for (const q in Z) if (Array.isArray(Z[q])) { w[q] ||= [0, 0]; for (let i = 0; i < 2; i++) w[q][i] += (q === 'arm' ? winkel(Z[q][i] - w[q][i]) : Z[q][i] - w[q][i]) * k; } else w[q] = (w[q] ?? 0) + (Z[q] - (w[q] ?? 0)) * k;
+    const r = zeile(C.warten, 0); for (let b = 0; b < nb; b++) R[b] = lies(g, r, b); um_(I.Spine, um(0, 0, 1, -w.krumm)); um_(I.Neck, um(0, 0, 1, w.kopf + w.krumm * .5));
+    GL.forEach((G, i) => { const z_ = a => um(0, 0, 1, a), x_ = a => um(1, 0, 0, a); um_(G.U, z_(w.ell[i])); um_(G.A, mal(z_(w.arm[i] - w.krumm), x_(G.v * w.ab[i]))); um_(G.K, z_(-w.knie[i])); um_(G.X, z_(-w.fuss[i])); um_(G.O, mal(z_(w.hueft[i]), x_(G.v * w.spreiz))); });
+    const q = mal(um(0, 0, 1, -w.neig), um(0, 1, 0, w.rolle)), c = [0, 1.25 * f.bein, 0]; for (let b = 0; b < nb; b++) R[b] = mal(q, R[b]); P[0] = plus(c, dreh(q, minus(H[0], c))); for (let b = 1; b < nb; b++) folge(H, b);
+    z.y = W.y; z.oy = W.y; z.x = W.x; z.z = W.z; z.a = W.a; z.f.forEach(s => { s.g = W.y; s.p = null; }); for (let b = 0; b < nb; b++) schreib(b, R[b], P[b], H[b]); return aus;
   }
   function schreib(b, q, p, h) { const [x, y, z_, w] = q, o = b * 12, m = [1 - 2 * (y * y + z_ * z_), 2 * (x * y - z_ * w), 2 * (x * z_ + y * w), 2 * (x * y + z_ * w), 1 - 2 * (x * x + z_ * z_), 2 * (y * z_ - x * w), 2 * (x * z_ - y * w), 2 * (y * z_ + x * w), 1 - 2 * (x * x + y * y)]; for (let k = 0; k < 3; k++) { for (let j = 0; j < 3; j++) aus[o + k * 4 + j] = m[k * 3 + j]; aus[o + k * 4 + 3] = p[k] - (m[k * 3] * h[0] + m[k * 3 + 1] * h[1] + m[k * 3 + 2] * h[2]); } }
   return { rechne, z, ARM, spine: I.Spine1, neu() { z.y = null; } };

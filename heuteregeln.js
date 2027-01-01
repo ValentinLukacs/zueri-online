@@ -24,6 +24,8 @@ export const GRUPPEN = [
     { id: 'velo', art: 'eigen', t: 'Velotour', s: 'Anderthalb Kilometer auf dem Velo, wohin du willst.', was: 'velo', n: 1500, ein: 'm', lohn: 800, wo: 'velo' },
     { id: 'boot', art: 'eigen', t: 'Aufs Wasser', s: 'Nimm ein Boot und fahr 800 Meter hinaus. Die Schwäne haben Vortritt.', was: 'boot', n: 800, ein: 'm', lohn: 900, wo: 'boot' },
     { id: 'fuss', art: 'eigen', t: 'Eine Runde zu Fuss', s: 'Geh einen Kilometer durch die Stadt. Gassen zählen gleich viel wie Strassen.', was: 'fuss', n: 1000, ein: 'm', lohn: 900 },
+    { id: 'sprung', art: 'wasser', t: 'Ein Sprung in die Limmat', s: 'Steig auf ein Brückengeländer und spring. Wer sich im Flug zusammenzieht, spritzt höher.', was: 'bruecke', n: 1, lohn: 900, wo: 'schwumm' },
+    { id: 'enten', art: 'wasser', t: 'Fünf Badeenten finden', s: 'Walti auf der Münsterbrücke vermisst zwölf. Fünf genügen für heute.', was: 'ente', n: 5, lohn: 1200, wo: 'schwumm' },
     rundi('chopf', 'Chopfstei-Klassiker', 'Mit dem Velo durchs Niederdorf. Die Zeit ist heute egal, ankommen zählt.'),
     rundi('quai', 'Quai-Rundi', 'Mit dem Auto der Sihl entlang und über die Quaibrücke. Ankommen zählt.'),
     rundi('toeffli', 'Töffli-Rundi', 'Eine Runde durchs Wollihood. Ankommen zählt, auch mit Rückenwind.'),
@@ -40,6 +42,7 @@ export const GRUPPEN = [
   { name: 'Leute', schluss: 'tier', liste: [
     gruss('hb', -106, -504, 190, 'beim Hauptbahnhof', 3, 'Grüss drei Leute rund um den Bahnhofplatz. Ja, auch die Eiligen.'), gruss('dorf', 150, -196, 190, 'im Niederdorf', 4, 'Grüss vier Leute in den Gassen des Niederdorfs.'), gruss('bahnhofstr', -215, 60, 240, 'an der Bahnhofstrasse', 4, 'Grüss vier Leute an der Bahnhofstrasse. Die Uhren schauen nicht zurück, die Leute schon.'), gruss('quai', 87, 200, 200, 'am Limmatquai', 3, 'Grüss drei Leute am Limmatquai.'),
     { id: 'winken', art: 'geste', t: 'Winken, bis jemand winkt', s: 'Wink Leuten zu, bis drei zurückwinken oder nicken. Winken ist bei den Aktionen.', was: 'zurueck', n: 3, lohn: 900 },
+    { id: 'petanque', art: 'spiel', t: 'Eine Partie Pétanque', s: 'Auf dem Platzspitz, in der Stadthausanlage oder auf dem Lindenhof. Gewinnen ist nicht nötig.', was: 'petanque', n: 1, lohn: 1100, wo: 'petanque' },
     { id: 'applaus', art: 'geste', t: 'Applaus auf der Strasse', s: 'Klatsche bei jemandem, der auf der Strasse Musik macht. Bei Regen machen sie Pause.', was: 'applaus', n: 1, lohn: 900, wo: 'stand:musik' },
     { id: 'tier', art: 'tier', t: 'Zwei Tiere streicheln', s: 'Hund oder Katze, Hauptsache, sie mögen es. Gassigänger gibt es überall.', was: 'tier', n: 2, lohn: 900 }, { id: 'tier1', art: 'tier', t: 'Jemandem den Kopf kraulen', s: 'Streichle einen Hund oder eine Katze. Zuerst langsam hingehen.', was: 'tier', n: 1, lohn: 700 },
     { id: 'marroni', art: 'zahl', t: 'Heissi Marroni', s: 'Kauf eine Tüte Marroni an einem der Häuschen. Kostet Fr. 8.–, dafür gibt es warme Hände.', was: 'stand', bei: 'marroni', n: 1, lohn: 1700, wo: 'stand:marroni' }, { id: 'wurst', art: 'zahl', t: 'Bratwurst mit Bürli', s: 'Am Stand beim Bellevue, Fr. 9.50. Senf ist Verhandlungssache, in Zürich eher nicht.', was: 'stand', bei: 'wurst', n: 1, lohn: 1850, wo: 'stand:wurst' },
