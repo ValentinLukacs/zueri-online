@@ -76,7 +76,7 @@ export function sparen(w) {
   // ---------- Je Bild
   let T = 0, langt = false;
   function step(dt) { LM.emissiveIntensity = U.uNight.value * 2.6; if (ctl.menu) return; if ((T += dt) < .25) return; const d = T; T = 0; if (!heim && w.fz()?.teile && w.raum()?.tueren) nachHause(); stelle(); if (ruhe > 0) ruhe -= d; if ((hoiT -= d) < 0) gruesst();
-    if (melden.length && ruhe <= 0 && !w.auf().rede && document.getElementById('fertig').hidden && !w.tel()?.offen) { const [q, st] = melden.shift(); ruhe = 9; sage(`<b>${nameVon(q)}: ${R.STUFEN[st][1]}.</b> ${R.STUFEN[st][2]}`, 9); w.tel()?.schreibt?.('verein', `Grüezi! Mer redet über dich, und zwar guet. I jedem Quartier staht es Plätzli mit eme gälbe Kässeli. Wer bekannt isch, darf öppis stifte.`, [['Quartiere ansehen', 'app', 'Sparen']], 'platz_neu'); }
+    if (melden.length && ruhe <= 0 && !w.auf().rede && document.getElementById('fertig').hidden && !w.tel()?.offen) { const [q, st] = melden.shift(); ruhe = 9; sage(`<b>${nameVon(q)}: ${R.STUFEN[st][1]}.</b> ${R.STUFEN[st][2]}`, 9); w.tel()?.schreibt?.('verein', `Grüezi! Mer redet über dich, und zwar guet. I jedem Quartier staht es Plätzli mit eme gälbe Kässeli. Wer bekannt isch, darf öppis stifte.`, [['Quartiere ansehen', 'app', 'Sparen']], 'platz_neu', 'Guten Tag! Man redet über dich, und zwar gut. In jedem Quartier steht ein Plätzli mit einem gelben Kässeli. Wer bekannt ist, darf etwas stiften.'); }
     const z = zielJetzt(); if (!z) langt = false; else if (geld.stand >= z.preis) { if (!langt && !w.auf().rede) { langt = true; sage(`<b>Es langt!</b> ${z.name}, ${franken(z.preis)}. Du hast es zusammen.`, 7); } } else langt = false; }
   const zielJetzt = () => R.ziel(s.ziel, MOEBEL, nameVon);
   /** Alles für die Seite im Handy */

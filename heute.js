@@ -52,7 +52,7 @@ export function heute(w) {
     if ((prueft += dt) >= .25) { beobachte(prueft); prueft = 0; if (T > 6 && !w.neu()) { zeig(); gruss(); } }
     if (sichert > 0 && (sichert > 8 || (sichert += dt) > 6)) { sichert = 0; merke(); } }
   /** Neuer Tag: einmal kurz sagen, was es Neues gibt. Beim ersten Mal erklärt es eine Nachricht */
-  function gruss() { const n = H.tagVon(jetzt()), A = w.auf(); if (n > s.tag) { s = H.aufTag(s, n); merke(); begruesst = false; melden.length = 0; } if (begruesst || T < 20 || A.rede || A.z.laufend || A.jobs.some(j => j.an) || w.rundi()?.an || w.tel()?.offen || melden.length || !document.getElementById('fertig').hidden) return; begruesst = true; if (ruhe > 0) return;
+  function gruss() { const n = H.tagVon(jetzt()), A = w.auf(); if (n > s.tag) { s = H.aufTag(s, n); merke(); begruesst = false; melden.length = 0; } if (begruesst || T < 20 || w.lose?.() || A.rede || A.z.laufend || A.jobs.some(j => j.an) || w.rundi()?.an || w.tel()?.offen || melden.length || !document.getElementById('fertig').hidden) return; begruesst = true; if (ruhe > 0) return;
     if (w.tel()?.schreibt('stadt', 'Neu jeden Tag: drei kleine Sachen in der Stadt, für alle dieselben. Mach sie, wenn du Lust hast. Was liegen bleibt, ist nicht schlimm.', [['Heute ansehen', 'app', 'Heute']], 'heute_neu')) return;
     if (!s.hat.some(v => v > 0) && s.gruesst !== s.tag) { s = { ...s, gruesst: s.tag }; A.sage(`<b>${H.DATUM(s.tag)}.</b> ${H.spruch(s.tag)}`, 6); ruhe = 6; } }
   ich.melde = melde; if (ich.begegnung) ich.begegnung.ich.zurueck = m => melde('zurueck', undefined, 1, m);
