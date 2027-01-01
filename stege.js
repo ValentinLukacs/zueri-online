@@ -38,6 +38,6 @@ export function schiffsstege({ scene, volk, U, nacht }) {
     const m = H.netz(holzstoff(U, [dx, dz])); G.add(m); holz.push(m); });
   const farbe = nachts(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide }), U), licht = new THREE.MeshBasicMaterial({ vertexColors: true }), l = L.netz(licht); l.castShadow = l.receiveShadow = false; const fl = lichtflecken(flecken); G.add(fl); G.add(F.netz(farbe), l, liste(bilder, nachts(new THREE.MeshStandardMaterial({ map: tafelbild(), roughness: .6 }), U)));
   const deck = (x, z, r) => STEGE.some(s => { const a = x - s.a[0], b = z - s.a[1], u = a * s.d[0] + b * s.d[1], v = -a * s.d[1] + b * s.d[0]; return u > -r && u < s.L + r && Math.abs(v) < s.w / 2 + r; });
-  volk.D.boot = volk.D.boot.filter(q => !(q[2] < 860 && deck(q[0], q[2], 1.9)) && Math.hypot(q[0] + 63.3, q[2] - 761.4) > 24);
+  { const b = volk.D.boot.filter(q => !(q[2] < 860 && deck(q[0], q[2], 1.9)) && Math.hypot(q[0] + 63.3, q[2] - 761.4) > 24); volk.D.boot.length = 0; volk.D.boot.push(...b); /* dieselbe Liste behalten, leben.js zeichnet aus ihr */ };
   volk.ich.stehDazu(leute); scene.add(G); return { G, schritt(cam) { const d = Math.hypot(cam.position.x + 40, cam.position.z - 745); G.visible = d < 850; if (G.visible) { licht.color.setScalar(.75 + 2.6 * nacht()); fl.visible = nacht() > .03; fl.material.color.setScalar(.42 * nacht()); } } };
 }

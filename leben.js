@@ -1,4 +1,5 @@
 // Strassenleben: ein einziger Werkstoff für alle Teile, je Vorlage ein Zeichenaufruf. Unbewegtes wird nur im Umkreis der Kamera gezeigt.
+import { umBrunnen } from './brunnenregeln.js';
 import { fussgang, schluessel } from './fussgang.js';
 import { aufStrasse } from './bruecken_daten.js';
 import { durchTunnel, umGruben, inGrube } from './tunnels.js';
@@ -203,6 +204,7 @@ export async function leben({ ruecke = null, frei = null, dazu = {}, wege2 = [],
   D.gang.push(...wege2); { const m = []; D.gang.forEach(l => { const n = artVon(quartierBei(l[0], l[1])).mehr; for (let j = 1; j < n; j++) { const u = (j % 2 ? .55 : -.55) * Math.ceil(j / 2); m.push(daneben(l, u)); } }); D.gang.push(...m); for (const w of [0, .45, -.4]) D.gang.push(...trottoir.map(l => l.map((c, i) => { const a = Math.max(0, (i & ~1) - 2), b = Math.min(l.length - 2, (i & ~1) + 2), dx = l[b] - l[a], dz = l[b + 1] - l[a + 1], e = Math.hypot(dx, dz) || 1; return c + (i & 1 ? dx : -dz) / e * w; }))); } // Quartiere, deren Fusswege in den Daten fehlen, bekommen mehr Leute auf denselben Wegen
   /* Wege, die auf der Fahrbahn entlangführten, liegen auf dem Gehweg (data/gehwege.txt aus pipeline/gehwege.py), Schlüssel wie bei den Übergängen */
   const roh = D.gang; if (gehwege) D.gang = D.gang.map(l => { let L = 0; for (let i = 2; i < l.length; i += 2) L += Math.hypot(l[i] - l[i - 2], l[i + 1] - l[i - 1]); const e = gehwege[schluessel(l, L)]; if (e === undefined) return l; if (!e) return null; const n = []; let x = 0, z = 0; for (let i = 0; i < e.length; i += 2) n.push((x += e[i]) / 10, (z += e[i + 1]) / 10); return n; }).filter(Boolean);
+  D.gang = D.gang.map(umBrunnen); // um die grossen Brunnen herum, nicht hindurch
   const JUNG = nr('jin', 'kofi', 'lea', 'mira', 'ravi', 'dario', 'sofie');
   const arbM = { mensch, ueber: (...a) => ueber(...a), sichtbar: (...q) => sichtbarN.push(q), nah: (...q) => merkeNah(...q) };
   let takt8 = -1; const HU = hunde({ scene, U, boden: (x, z) => groundAt(x, z), mobil }); ich.hunde = HU; let hunde_ = 0; const TI = ich.tiere = tiere({ scene, U, mobil, boden: (x, z) => groundAt(x, z), frei: (x, z) => !ich.zu?.(x, z), hunde: HU, ich, ton: () => ich.klang }); const ARB = ich.arbeit = arbeiter({ kleid: (i, f) => kleid(i, f), tiere: () => TI, volk: { D, S, V_, ich, neuerSchwarm: (g, m = 1) => new Schwarm(scene, g, mat, m) }, scene, U, mobil, bg: () => BG, handOrt: (...a) => handOrt(...a), boden: (x, z) => groundAt(x, z), frei: (x, z) => !ich.zu?.(x, z) });

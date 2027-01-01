@@ -43,7 +43,7 @@ export function heute(w) {
     if (a.x !== undefined) return w.frei(mit(a)); if (!art) return null;
     if (art.startsWith('rundi:')) return mit(w.rundi()?.liste().find(r => r.id === art.slice(6))?.ort);
     if (art.startsWith('stand:')) return mit(stand(art.slice(6)));
-    if (art === 'velo') return w.ziele.velo(); if (art === 'cafe') return w.ziele.cafe(); if (art === 'hb') return { x: -112.3, z: -600.1, name: 'Hauptbahnhof' };
+    if (art === 'brunnen' || art === 'aussicht') return A.sammel?.wohin(art) || null; if (art === 'velo') return w.ziele.velo(); if (art === 'cafe') return w.ziele.cafe(); if (art === 'hb') return { x: -112.3, z: -600.1, name: 'Hauptbahnhof' };
     if (art === 'boot') return mit(naechster(volk.D.boot.filter(q => !q.weg).map(q => ({ x: q[0], z: q[2] }))), 'Boote'); if (art === 'tram') return mit(naechster(w.halte()), 'Haltestelle');
     return mit(A.jobs.flatMap(j => j.liste()).find(q => q.id === art)?.ort); }
 

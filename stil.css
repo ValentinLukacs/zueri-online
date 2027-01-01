@@ -255,3 +255,6 @@ button:hover{background:#1d3550}button:focus-visible,input:focus-visible,a:focus
 #handy .reihe .leise{background:none;color:#dbe4ee;text-decoration:underline;text-underline-offset:3px;padding:0 8px}#handy .woche .tupf{margin:10px 0 6px}#handy .woche .tupf i{width:18px;height:18px}
 
 .badet #tun{bottom:7%}@media(pointer:coarse){.badet #tun{bottom:196px}}
+#handy .stempel{display:flex;flex-wrap:wrap;gap:7px;margin:14px 2px 6px}#handy .stempel i{width:31px;height:31px;border-radius:50%;border:2px dashed #ffffff4d;display:grid;place-items:center;font:700 14px/1 "Archivo Narrow",Arial,sans-serif;color:#ffffff80;box-sizing:border-box}#handy .stempel i.da{border:3px solid var(--licht);color:var(--licht);transform:rotate(var(--d))}#handy .seiten button{flex:1}
+
+body.aussicht :is(#map,#geld,#smsbox,#wo,#viertel,#auftrag,#ziel,#radio,#fertig,#hops,#geste){opacity:0!important;pointer-events:none!important;transition:opacity .25s}
