@@ -5,7 +5,7 @@ import * as R from './sparregeln.js';
 import { MOEBEL } from './waren.js';
 import { form } from './arbeiter.js';
 import { tagVon } from './heuteregeln.js';
-import { quartierBei, nameVon } from './quartier.js';
+import { spielQuartier, quartierBei, nameVon } from './quartier.js';
 import { franken } from './geld.js';
 const D2 = Math.hypot, lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, NAH = 130;
 const HOLZ = lin('#a8703c'), HOLZD = lin('#8f5d31'), EISEN = lin('#23282c'), GELB = lin('#f0b41e'), WEISS = lin('#f2ede0'), ROT = lin('#c0392f'), MESS = lin('#b9934a');
@@ -30,7 +30,7 @@ export function veloteile() {
 /** w: { scene, U, volk, pos, ctl, fig, geld, groundAt, frei, fest, abseits, baenke, auf(), fz(), raum(), tel(), ton(), neuesBild() } */
 export function sparen(w) {
   const { scene, U, volk, pos, ctl, fig, geld } = w, ich = volk.ich; let s = R.leer(); try { s = R.lade(JSON.parse(localStorage.getItem('sparen'))); } catch { }
-  const merke = () => { try { localStorage.setItem('sparen', JSON.stringify(s)); } catch { } }, sage = (t, d = 6) => w.auf().sage(t, d), tag = () => tagVon(new Date()), hier = () => { const o = w.raum()?.ort || pos; return quartierBei(o.x, o.z); };
+  const merke = () => { try { localStorage.setItem('sparen', JSON.stringify(s)); } catch { } }, sage = (t, d = 6) => w.auf().sage(t, d), tag = () => tagVon(new Date()), hier = () => { const o = w.raum()?.ort || pos; return spielQuartier(quartierBei(o.x, o.z)); };
 
   // ---------- Ruf: hört mit, was geschieht
   const schon = new WeakMap(), melden = []; let ruhe = 0;

@@ -1,11 +1,17 @@
 // Kreise und Quartiere: welcher Ort gehört wohin, wie belebt ist er zu welcher Stunde, wer ist unterwegs. Dazu der Quartierpass.
 // Nur Regeln, ohne Bild und ohne Zeitgeber. Dieselbe Datei kann später auf dem Server laufen. Daten: kreise/bau.py
-let R = null, D = null, A = null; // A: Raster der Aussenquartiere, 8 m
-export function ladeQuartiere(d) { D = d; R = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { R.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } return d; }
+let R = null, D = null, A = null, TI = null, TA = null; // A: Raster der Aussenquartiere, 8 m. TI, TA: gebräuchliche Ortsnamen (orte/bauen.py)
+const entpackt = (r, n) => { const o = new Uint8Array(n); let k = 0; for (let i = 0; i < r.length; i += 2) { o.fill(r[i], k, k + r[i + 1]); k += r[i + 1]; } return o; };
+export function ladeQuartiere(d) { D = d; R = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { R.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } if (d.teil) TI = { r: entpackt(d.teil.raster, d.b * d.h), n: d.teil.name, m: d.teil.mitte }; return d; }
 /** Amtliche Nummer des Quartiers, 0 auf dem See. Die Zehnerstelle ist der Kreis */
 /** Quartiere südlich der Innenstadt (gebiet/quartier.py): eigenes Raster, Grenzen und Namen kommen zu den bisherigen */
-export function ladeAussen(d) { A = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { A.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } D.linien.push(...d.linien); for (const q in d.name) D.name[q] ??= d.name[q]; for (const q in d.mitte) D.mitte[q] ??= d.mitte[q]; }
+export function ladeAussen(d) { A = new Uint8Array(d.b * d.h); let k = 0; for (let i = 0; i < d.raster.length; i += 2) { A.fill(d.raster[i], k, k + d.raster[i + 1]); k += d.raster[i + 1]; } if (d.teil) TA = { r: entpackt(d.teil.raster, d.b * d.h), n: d.teil.name, m: d.teil.mitte }; D.linien.push(...d.linien); for (const q in d.name) D.name[q] ??= d.name[q]; for (const q in d.mitte) D.mitte[q] ??= d.mitte[q]; }
 export const quartierBei = (x, z) => !R ? 0 : A && z >= 1024 ? A[Math.min(479, Math.floor((z - 1024) / 8)) * 256 + Math.max(0, Math.min(255, Math.floor((x + 1792) / 8)))] : R[Math.max(0, Math.min(D.h - 1, Math.floor((z + 1024) / 4))) * D.b + Math.max(0, Math.min(D.b - 1, Math.floor((x + 768) / 4)))];
+/** So nennt man den Ort: Niederdorf statt Quartier Rathaus, Bellevue statt Hochschulen. Leer auf dem See */
+export const teilBei = (x, z) => A && z >= 1024 ? TA ? TA.n[TA.r[Math.min(479, Math.floor((z - 1024) / 8)) * 256 + Math.max(0, Math.min(255, Math.floor((x + 1792) / 8)))]] : '' : TI ? TI.n[TI.r[Math.max(0, Math.min(D.h - 1, Math.floor((z + 1024) / 4))) * D.b + Math.max(0, Math.min(D.b - 1, Math.floor((x + 768) / 4)))]] : '';
+export const teile = () => ({ ...TI?.m, ...TA?.m });
+/** Für Ruf, Plätzli und Pass zählen angeschnittene Quartiere zum Nachbarn */
+export const spielQuartier = q => ({ 41: 42, 44: 42, 33: 31, 34: 31, 23: 21 })[q] || q;
 export const kreisVon = q => Math.floor(q / 10), nameVon = q => D?.name[q] || 'Zürichsee';
 
 // Belebung über den Tag, Stützpunkte [Stunde, Anteil]. Von Hand gesetzt. Der Nachtanteil folgt der Zahl der bewilligten Nachtcafés je Quartier (Stadt Zürich, 2025)
@@ -26,6 +32,8 @@ export const ART = {
   23: { tag: 'wohnen', wer: { eil: .08, lauf: .08, handy: .08, wagen: .10, kind: .12, paar: .18 }, stimme: .8, nacht: 0, mehr: 2 },
   31: { tag: 'wohnen', wer: { eil: .10, lauf: .05, handy: .12, wagen: .06, kind: .08, paar: .20 }, stimme: .9, nacht: .3, mehr: 1 },
   24: { tag: 'see', wer: { eil: .16, lauf: .11, handy: .08, wagen: .06, kind: .08, paar: .20 }, stimme: .8, nacht: .3, mehr: 1 },
+  41: { tag: 'wohnen', wer: { eil: .08, lauf: .04, handy: .12, wagen: .06, kind: .08, paar: .22 }, stimme: 1, nacht: .5, mehr: 2 },
+  34: { tag: 'wohnen', wer: { eil: .06, lauf: .04, handy: .10, wagen: .08, kind: .10, paar: .22 }, stimme: .9, nacht: .4, mehr: 1 },
   42: { tag: 'ausgang', wer: { eil: .03, lauf: .01, handy: .16, wagen: .03, kind: .03, paar: .40 }, stimme: 1.4, nacht: 1, mehr: 3, jung: .6 },
   51: { tag: 'ausgang', wer: { eil: .05, lauf: .02, handy: .18, wagen: .04, kind: .04, paar: .30 }, stimme: 1.2, nacht: .8, mehr: 3, jung: .8 },
   61: { tag: 'wohnen', wer: { eil: .06, lauf: .04, handy: .08, wagen: .08, kind: .10, paar: .16 }, stimme: .8, nacht: .1, mehr: 2 },
