@@ -2,6 +2,7 @@
 // Koordinaten wie in der Innenstadt (x Ost, z Süd). Spalte c = floor(x / 256), Zeile r = floor((z - 1024) / 256).
 import { lagen, bahnen, deckBei } from './hochstrassenfeld.js';
 import { HALB } from './hochstrassendaten.js';
+import { molenfeld } from './hafenenge.js';
 import * as THREE from 'three';
 import { teile, kachel, speicher, RAND, LB } from './gebietrechnen.js';
 const V3 = THREE.Vector3, FB = 768, LF = 1024, W = 1536, H = 2048; // Kantenlängen: Fenster der Kollision, Fenster des Nachtlichts, Innenstadt
@@ -90,7 +91,7 @@ export async function gebiet({ scene, lade, liste, kern, stadt, wand, dach, bela
   function moebelBauen() { moebelNeu = false; const L = {}; for (const k in art) { L[k] = []; for (const t of K.values()) if (t.fertig) { if (k === 'leuchte') for (let i = 0; i < t.leuchte.length; i += 4) L[k].push([t.leuchte[i], t.leuchte[i + 1], t.leuchte[i + 2], t.leuchte[i + 3]]); else L[k].push(...t[k]); } } moebel(L); }
   async function holen(q) {
     const t = { ...q, netze: [], weg: [], laedt: true }; K.set(q.k, t); t.da = new Promise(f => t.bereit = f);
-    try { const b = await bytes(q); if (K.get(q.k) !== t) return; const R = await rechne(b); if (K.get(q.k) !== t) return; Object.assign(t, { h: R.h, deck: R.deck, s: R.s, w: R.w, g: R.g, wl: R.wl, licht: R.licht, leuchte: R.leuchte, bench: R.bench, waste_basket: R.waste_basket, fountain: R.fountain, traffic_signals: R.traffic_signals, schild: R.schild, laedt: false }); versperre(t); veraltet = true; aufbauen(t, R); }
+    try { const b = await bytes(q); if (K.get(q.k) !== t) return; const R = await rechne(b); if (K.get(q.k) !== t) return; Object.assign(t, { h: R.h, deck: R.deck, s: R.s, w: R.w, g: R.g, wl: R.wl, licht: R.licht, leuchte: R.leuchte, bench: R.bench, waste_basket: R.waste_basket, fountain: R.fountain, traffic_signals: R.traffic_signals, schild: R.schild, laedt: false }); molenfeld(t); versperre(t); veraltet = true; aufbauen(t, R); }
     catch (e) { if (K.get(q.k) === t) { K.delete(q.k); t.bereit(); } console.error('Gebiet', q.k, e.message); fehler = performance.now(); }
   }
   let fehler = -1e9;
