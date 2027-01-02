@@ -126,7 +126,7 @@ export function leugeschichte(w) {
   let stand = '';
   function step(dt) {
     richte(); const c = w.cam.position, nahHB = D2(c.x + 148, c.z + 544), nahHaf = D2(c.x - DENKMAL.x, c.z - DENKMAL.z); if (!laedt && Object.keys(LEU).length === 3 && Math.min(nahHB, nahHaf) < 330) baue();
-    if (form) { const s = schals(z()); for (const q of Object.values(LEU)) { const e = q.k === 'hafe' ? nahHaf : nahHB; q.o3.visible = e < (q.k === 'hafe' ? 700 : 330); let u = s[q.k]; if (K?.k === q.k && K.ph === 'griff') { const a = K.i / GRIFFE, b = (K.i + 1) / GRIFFE; u = a + (b - a) * sanft((K.t - .35) / (K.g[K.i].ende * .6)); } q.schal.visible = u > .01 && e < 200; if (Math.abs(u - q.u) > .002) { q.u = u; q.teil(u); w.neuesBild?.(); } } }
+    if (form) { const s = schals(z()); for (const q of Object.values(LEU)) { const e = q.k === 'hafe' ? nahHaf : nahHB; q.o3.visible = e < (q.k === 'hafe' ? w.mobil ? 380 : 700 : w.mobil ? 130 : 200); let u = s[q.k]; if (K?.k === q.k && K.ph === 'griff') { const a = K.i / GRIFFE, b = (K.i + 1) / GRIFFE; u = a + (b - a) * sanft((K.t - .35) / (K.g[K.i].ende * .6)); } q.schal.visible = u > .01 && e < 200; if (Math.abs(u - q.u) > .002) { q.u = u; q.teil(u); w.neuesBild?.(); } } }
     const k = L() ? L().id + L().s : ''; if (k !== stand) { stand = k; ertappt = 0; if (!folgt()) lauf = null; if (ist('gchnuepft', 'hb')) WT = 0; }
     if (wartet && !w.rafft() && dunkel(welt.h)) nacht(); else if (wartet && !ist('glismet', 'wart')) wartet = false;
     if (folgt()) wegStep(dt); else if (leute.godi.da) { if (amHafen()) stell('godi', ...ORT.hafe, Math.atan2(-(DENKMAL.z + 1 - ORT.hafe[1]), DENKMAL.x - ORT.hafe[0]), 'schauen'); else { const [x, zz] = ORT.godi; stell('godi', x, zz, sitzA, 'sitz_ruhig'); } }

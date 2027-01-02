@@ -58,7 +58,7 @@ export function auftraege(w) {
   function stelle() { hr.fertig();
     const da = new Set(['rosmarie', 'ruedi', 'mira', ...zunft.slice(0, 4).map(q => q.id)]), f = z.fertig;
     for (const k in LADEN) { if (ist('znueni', 'linde') && d().offen[0] === k) da.add('linde_' + k); else if (ist('znueni', 'bringen') && d().offen.length === 1 && d().offen[0] === k) da.add('dario_' + k); else da.add(k); }
-    if (ist('boeoegg') || f.boeoegg) for (const q of zunft) da.add(q.id); if (ist('giige', 'halt') || ist('giige', 'heim')) da.add('esther'); if (f.giige && !ist('giige')) for (const q of hoerer) da.add(q.id); for (const q of zusatz) for (const k of q.da()) da.add(k);
+    if (ist('boeoegg') || f.boeoegg) for (const q of zunft) da.add(q.id); if (ist('giige', 'halt') || ist('giige', 'heim')) da.add('esther'); if (f.giige && !ist('giige')) for (const q of hoerer) da.add(q.id); for (const q of zusatz) for (const k of q.da()) da.add(k); if (za?.steht) for (const k of za.doppelt()) da.delete(k);
     for (const k in leute) { const q = leute[k]; if (q.gast) continue; q.da = da.has(k); q.e.weg = !q.da; } const m = leute.mira; m.clip = m.e[5] = f.giige && !ist('giige') ? 'geige' : 'handy'; m.a = Math.PI / 2; if (m.clip === 'geige') m.e[6] = 0;
     if (da.has('esther')) stelleEsther(); fig.s.traegt = ist('boeoegg', 'heim') ? 'kopf' : ist('giige', 'heim') ? 'kasten' : ist('znueni') ? 'sack' : laeuft()?.traegt() || null; gast?.stelleNeu(); wegT = 0; zielT = null; zeigKarte();
   }
