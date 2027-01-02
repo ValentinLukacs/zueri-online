@@ -1,7 +1,7 @@
 // Bewegungen am Geländer und am Ufer als Schlüsselbilder: Hände und Füsse haben feste Griffe und Tritte, dazwischen läuft alles weich.
 // Ohne Bild. Gerechnet im Rahmen der Kante: x voraus (übers Geländer, aufs Land), y hoch, z rechts, 0/0 ist die Kante, in Metern.
 // Werte je Bild: b Becken, neig Neigung nach vorn, krumm, kopf, rolle; je Seite (links, rechts) H Hand [x, y, z] mit hw (1 = fest), F Knöchel [x, y, z] mit fw und fn (Spitze hoch); sonst Winkel wie in haltung.js
-const GRUND = { bx: 0, by: 0, bz: 0, neig: 0, krumm: 0, kopf: .1, rolle: 0 }, SEITE = { hx: 0, hy: 0, hz: 0, hw: 0, griff: 1, arm: .1, ab: .15, ell: .2, fx: 0, fy: 0, fz: 0, fn: 0, fw: 0, hueft: 0, knie: .1, fuss: .3, spreiz: 0 };
+const GRUND = { bx: 0, by: 0, bz: 0, neig: 0, krumm: 0, kopf: .1, rolle: 0, gier: 0 }, SEITE = { hx: 0, hy: 0, hz: 0, hw: 0, griff: 1, arm: .1, ab: .15, ell: .2, fx: 0, fy: 0, fz: 0, fn: 0, fw: 0, hueft: 0, knie: .1, fuss: .3, spreiz: 0, fd: 0, kp: 0 };
 const G = Object.keys(GRUND), S = Object.keys(SEITE), N = G.length + 2 * S.length, NAME = [...G, ...S.map(k => k + 0), ...S.map(k => k + 1)], NR = Object.fromEntries(NAME.map((k, i) => [k, i]));
 const klemm = (a, b, x) => Math.max(a, Math.min(b, x)), sanft = u => u * u * (3 - 2 * u);
 

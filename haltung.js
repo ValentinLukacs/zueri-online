@@ -25,7 +25,7 @@ export function haltung(J, QG, HG) {
   /** f: Person mit kopf (Ruhelage), bein, tief, zehe, g. L: Schichten { c, t, w, arm }, die erste ist die Grundlage; arm: nur Schultern, Arme und Hände ('R': nur rechts).
       W: { x, y, z, a, v, vx, vz, dt, luft, boden(x, z, y), blick, hoch, starr } */
   function rechne(f, L, W) {
-    if (W.wasser) return W.wasser.v ? zielen(f, W) : nass(f, W); if (n_.da) { weich(.24); n_.da = 0; }
+    if (W.wasser) return W.wasser.v ? zielen(f, W) : W.wasser.clip ? sitzt(f, W) : nass(f, W); if (n_.da) { weich(.24); n_.da = 0; }
     const H = f.kopf, g = f.g, dt = Math.min(.05, W.dt || .016), neu = z.y === null || Math.hypot(W.x - z.x, W.z - z.z) > 1.2 || Math.abs(W.y - z.y) > 1.6;
     let hx = 0, hy = 0, hz = 0; L.forEach((s, i) => { const c = C[s.c], r = zeile(c, s.t), qs = s.arm ? lies(g, r, I.Spine1) : null, u = i ? s.w : 1; if (s.arm) { const zu = mal(R[I.Spine1], gegen(qs)); for (const b of s.arm === 'R' ? RECHTS : ARM) R[b] = misch(R[b], mal(zu, lies(g, r, b)), u); return; }
       for (let b = 0; b < nb; b++) { const q = lies(g, r, b); R[b] = i ? misch(R[b], q, u) : q; } const h = HG[g], j = Math.floor(r), k = r - j, x = o => h[j * 3 + o] * (1 - k) + (k ? h[j * 3 + 3 + o] * k : 0); hx += (x(0) * f.bein - hx) * u; hz += (x(2) * f.bein - hz) * u; hy += (bei(f.tief, r) - hy) * u; });
@@ -109,14 +109,21 @@ export function haltung(J, QG, HG) {
     const r = zeile(C.warten, 0); for (let b = 0; b < nb; b++) R[b] = lies(g, r, b); const fussR = SEITE.map(({ X, Y }) => [R[X], R[Y]]), handR = HAND.map(h => R[h.X]), co = Math.cos(W.a), si = Math.sin(W.a), dx = o[0] - W.x, dz = o[2] - W.z, V_ = [co * dx - si * dz, o[1] - W.y, si * dx + co * dz];
     um_(I.Spine, um(0, 0, 1, -w('krumm'))); um_(I.Neck, um(0, 0, 1, w('kopf') * -1)); const z_ = a => um(0, 0, 1, a), x_ = a => um(1, 0, 0, a);
     GL.forEach((G, i) => { um_(G.U, z_(w('ell', i))); um_(G.A, mal(z_(w('arm', i) - w('krumm')), x_(G.v * w('ab', i)))); um_(G.K, z_(-w('knie', i))); um_(G.X, z_(-w('fuss', i))); um_(G.O, mal(z_(w('hueft', i)), x_(G.v * w('spreiz', i)))); });
-    const q = mal(um(0, 0, 1, -w('neig')), um(1, 0, 0, w('rolle'))); for (let b = 0; b < nb; b++) R[b] = mal(q, R[b]); P[0] = [V_[0] + w('bx'), V_[1] + w('by'), V_[2] + w('bz')]; for (let b = 1; b < nb; b++) folge(H, b);
+    const qg = um(0, 1, 0, w('gier')), q = mal(qg, mal(um(0, 0, 1, -w('neig')), um(1, 0, 0, w('rolle')))), d_ = (...u) => dreh(qg, u); for (let b = 0; b < nb; b++) R[b] = mal(q, R[b]); P[0] = [V_[0] + w('bx'), V_[1] + w('by'), V_[2] + w('bz')]; for (let b = 1; b < nb; b++) folge(H, b);
     GL.forEach((G, i) => { const fw = klemm(0, 1, w('fw', i)), hw = klemm(0, 1, w('hw', i)), { X, Y } = SEITE[i], h = HAND[i];
-      if (fw > .001) { greife(H, G.O, G.K, X, [V_[0] + w('fx', i), V_[1] + w('fy', i), V_[2] + w('fz', i)], [1, .35, -G.v * .30], fw); const k = z_(w('fn', i)); R[X] = misch(R[X], mal(k, fussR[i][0]), fw); R[Y] = misch(R[Y], mal(k, fussR[i][1]), fw); folge(H, Y); }
-      if (hw > .001) { greife(H, G.A, G.U, h.X, [V_[0] + w('hx', i), V_[1] + w('hy', i), V_[2] + w('hz', i)], [-.75, -.15, -G.v * .8], hw);
-        const fr = dreh(handR[i], eins(minus(H[h.F], H[h.X]))), nr = dreh(handR[i], [0, 0, G.v]), ruhe = rahmen(fr, nr), soll = rahmen([.94, -.28, G.v * .18], [-.28, -.96, 0]), alt = R[h.X], neu = misch(alt, mal(mal(soll, gegen(ruhe)), handR[i]), hw); um_(h.X, mal(neu, gegen(alt))); const ax = um(0, 0, 1, -.95 * hw * w('griff', i)); R[h.F1] = mal(ax, R[h.F1]); for (const c of UNTER[h.X]) if (c !== h.X) folge(H, c); } });
+      if (fw > .001) { greife(H, G.O, G.K, X, [V_[0] + w('fx', i), V_[1] + w('fy', i), V_[2] + w('fz', i)], d_(1 - .75 * w('kp', i), .35 - .6 * w('kp', i), -G.v * (.30 + .9 * w('kp', i))), fw); const k = mal(um(0, 1, 0, w('fd', i)), z_(w('fn', i))); R[X] = misch(R[X], mal(k, fussR[i][0]), fw); R[Y] = misch(R[Y], mal(k, fussR[i][1]), fw); folge(H, Y); }
+      if (hw > .001) { greife(H, G.A, G.U, h.X, [V_[0] + w('hx', i), V_[1] + w('hy', i), V_[2] + w('hz', i)], d_(-.75, -.15, -G.v * .8), hw);
+        const fr = dreh(handR[i], eins(minus(H[h.F], H[h.X]))), nr = dreh(handR[i], [0, 0, G.v]), ruhe = rahmen(fr, nr), soll = rahmen(d_(.94, -.28, G.v * .18), d_(-.28, -.96, 0)), alt = R[h.X], neu = misch(alt, mal(mal(soll, gegen(ruhe)), handR[i]), hw); um_(h.X, mal(neu, gegen(alt))); const ax = um(0, 0, 1, -.95 * hw * w('griff', i)); R[h.F1] = mal(ax, R[h.F1]); for (const c of UNTER[h.X]) if (c !== h.X) folge(H, c); } });
     z.y = W.y; z.oy = W.y; z.x = W.x; z.z = W.z; z.a = W.a; z.f.forEach(s => { s.g = W.y; s.p = null; }); return fertig(W, H);
   }
-  // Weicher Wechsel zwischen den drei Rechnungen: das letzte Bild klingt aus
+  /** Sitzt auf dem Sattel oder am Steuer (aufsteigen.js): fertige Knochenmatrizen m der Aufnahme wie beim Fahren, W.wasser = { clip, m, sitz, o } */
+  function sitzt(f, W) {
+    const H = f.kopf, { m, sitz, o } = W.wasser; if (n_.da !== 3) { weich(.22); n_.da = 3; } const co = Math.cos(W.a), si = Math.sin(W.a), dx = o[0] - W.x, dz = o[2] - W.z;
+    for (let b = 0; b < nb; b++) { const q = b * 12, a = m[q], e = m[q + 5], i = m[q + 10], t = a + e + i; let v; if (t > 0) { const s = Math.sqrt(t + 1) * 2; v = [(m[q + 9] - m[q + 6]) / s, (m[q + 2] - m[q + 8]) / s, (m[q + 4] - m[q + 1]) / s, s / 4]; } else if (a > e && a > i) { const s = Math.sqrt(1 + a - e - i) * 2; v = [s / 4, (m[q + 1] + m[q + 4]) / s, (m[q + 2] + m[q + 8]) / s, (m[q + 9] - m[q + 6]) / s]; } else if (e > i) { const s = Math.sqrt(1 + e - a - i) * 2; v = [(m[q + 1] + m[q + 4]) / s, s / 4, (m[q + 6] + m[q + 9]) / s, (m[q + 2] - m[q + 8]) / s]; } else { const s = Math.sqrt(1 + i - a - e) * 2; v = [(m[q + 2] + m[q + 8]) / s, (m[q + 6] + m[q + 9]) / s, s / 4, (m[q + 4] - m[q + 1]) / s]; } const l = Math.hypot(...v) || 1; R[b] = v.map(x => x / l); }
+    P[0] = [0, 1, 2].map(k => m[k * 4] * H[0][0] + m[k * 4 + 1] * H[0][1] + m[k * 4 + 2] * H[0][2] + m[k * 4 + 3] + sitz[k]); P[0] = plus(P[0], [co * dx - si * dz, o[1] - W.y, si * dx + co * dz]); for (let b = 1; b < nb; b++) folge(H, b);
+    z.y = W.y; z.oy = W.y; z.x = W.x; z.z = W.z; z.a = W.a; z.f.forEach(s => { s.g = W.y; s.p = null; }); return fertig(W, H);
+  }
+  // Weicher Wechsel zwischen den vier Rechnungen: das letzte Bild klingt aus
   const e_ = { t: 0, d: 0, R: null, P: null, a: 0, da: false }; function weich(d) { if (e_.da) { e_.t = e_.d = d; e_.R = e_.lR; e_.P = e_.lP; e_.a = e_.la; } }
   function fertig(W, H) {
     if (e_.da && Math.hypot(e_.x - W.x, e_.z - W.z) > 3) { e_.da = false; e_.t = 0; }
@@ -125,5 +132,5 @@ export function haltung(J, QG, HG) {
     for (let b = 0; b < nb; b++) schreib(b, R[b], P[b], H[b]); return aus;
   }
   function schreib(b, q, p, h) { const [x, y, z_, w] = q, o = b * 12, m = [1 - 2 * (y * y + z_ * z_), 2 * (x * y - z_ * w), 2 * (x * z_ + y * w), 2 * (x * y + z_ * w), 1 - 2 * (x * x + z_ * z_), 2 * (y * z_ - x * w), 2 * (x * z_ - y * w), 2 * (y * z_ + x * w), 1 - 2 * (x * x + y * y)]; for (let k = 0; k < 3; k++) { for (let j = 0; j < 3; j++) aus[o + k * 4 + j] = m[k * 3 + j]; aus[o + k * 4 + 3] = p[k] - (m[k * 3] * h[0] + m[k * 3 + 1] * h[1] + m[k * 3 + 2] * h[2]); } }
-  return { rechne, z, ARM, spine: I.Spine1, neu() { z.y = null; } };
+  return { rechne, z, ARM, spine: I.Spine1, neu() { z.y = null; }, /** nichts überblenden: die Figur erscheint in einer fremden Haltung */ frisch() { e_.da = false; e_.t = 0; n_.da = 0; } };
 }
