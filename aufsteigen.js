@@ -1,6 +1,7 @@
 // Aufs Velo steigen, ins Auto einsteigen und wieder hinaus. Schlüsselbilder mit festen Griffen und Tritten wie am Geländer (klettern.js),
 // gerechnet im Rahmen des Fahrzeugs: x voraus, y hoch ab Boden, z rechts, in Metern. Hinaus läuft dieselbe Bewegung rückwärts.
 import { spur, feld as F } from './klettern.js';
+import { insBoot, SITZ as BSITZ } from './insboot.js';
 const klemm = (a, b, x) => Math.max(a, Math.min(b, x)), winkel = a => Math.atan2(Math.sin(a), Math.cos(a)), sanft = u => { u = klemm(0, 1, u); return u * u * (3 - 2 * u); }, D = Math.hypot;
 /** Türe je Bauart (bau/autos.py, Tabelle KL): h hintere, a vordere Fuge, b halbe Breite, g Gürtellinie, zs Unterkante, bo Boden, o Oberkante, sv/so vordere Dachsäule unten und oben */
 export const TUER = (() => { const o = {}; for (const [n, L, W, H, u, r, ws, we, b0, b1, pf, schwarz, kasten] of [['klein', 3.70, 1.68, 1.50, .72, .305, .82, .12, .93, .98, -.16], ['kompakt', 4.28, 1.79, 1.46, .85, .325, .93, .12, .92, .97, -.20], ['kombi', 4.69, 1.83, 1.47, .92, .330, 1.02, .16, .92, .98, -.17], ['limo', 4.72, 1.84, 1.43, .84, .335, 1.06, .16, .92, .985, -.14], ['strom', 4.72, 1.86, 1.44, .84, .345, 1.28, .14, .90, .985, -.14], ['suv', 4.50, 1.84, 1.65, .90, .355, .98, .20, 1.05, 1.10, -.17, 1], ['suvg', 4.88, 1.95, 1.73, .86, .385, 1.10, .30, 1.12, 1.17, -.12, 1], ['bus', 5.10, 1.92, 1.97, .92, .345, 1.88, 1.20, 1.10, 1.12, .62, 0, 1]]) { const xv = L / 2 - u, ra = r + .045; o[n] = { h: pf, a: kasten ? xv - ra - .05 : Math.min(ws - .10, xv - ra - .09), b: W / 2, H, g: (b0 + b1) / 2, zs: (schwarz ? .30 : .255) + .03, bo: schwarz ? .38 : .30, o: H - (kasten ? .17 : .085), sv: ws - (kasten ? .31 : .33), so: we - .07, lang: L / 2, spiegel: ws - (kasten ? .30 : .36) }; } return o; })();
@@ -51,49 +52,60 @@ export function einstieg(w) {
     else { const T = TUER[z.a], S = w.fz().SITZ(z.a, h); q.T = T; q.spur = insAuto(B, k, T, [S[0], S[1] + .095 * gr, S[2]], S[1]); q.sitz = { clip: 'auto', t: .5 * volk.V_.clips.auto.n / volk.V_.clips.auto.fps, sitz: S }; q.start = q.spur.zu; }
     q.sitz.o = q.o; return q;
   }
+  /** Boot an der Lage L (anlegen.js). Es gleitet dorthin, während die Figur ans Ufer geht */
+  function baueBoot(z, L) { const [B, k, h] = mass(), gr = h / 1.72, q = { art: 'boot', e: z.q, L, o: [L.x, L.y + .02, L.z], dx: Math.cos(L.a), dz: -Math.sin(L.a), a: L.a, hn: 0, t: 0, B, k, spur: insBoot(L, B, k, gr), sitz: { clip: 'boot', t: .5 * volk.V_.clips.boot.n / volk.V_.clips.boot.fps, sitz: BSITZ }, von: [z.x, z.z, L.a - L.dreh], tb: 0, zeit: klemm(.5, 3.2, L.e / 1.7) }; q.sitz.o = q.o; q.start = q.spur.start; return q; }
+  const gleite = (q, dt) => { q.tb = Math.min(q.zeit, q.tb + dt); const u = sanft(q.tb / q.zeit); return [q.von[0] + (q.L.x - q.von[0]) * u, q.von[1] + (q.L.z - q.von[1]) * u, q.von[2] + q.L.dreh * u]; };
   /** Weg um das Auto herum bis zur Fahrertüre, null: kein Durchkommen */
   function weg(q, p) {
     const [x, z] = lokal(q, p.x, p.z), [sx, sz] = q.start; if (q.art === 'velo' || z < -(q.T.b + .1)) return [[sx, sz]]; const b = q.T.b + .45, l = q.T.lang + .5, um = v => { const r = []; if (z > -.3 && Math.abs(x) < q.T.lang + .2) r.push([v * l, Math.max(.5, Math.min(z, b))]); r.push([v * l, -b + .1], [sx, sz]); return r; };
     let best = null, bl = 1e9; for (const v of [1, -1]) { const r = um(v); let L = 0, [a, c] = [x, z], ok = true; for (const [u, e] of r) { const d = D(u - a, e - c); for (let i = .5; i < d; i += .5) if (!steht(q, a + (u - a) * i / d, c + (e - c) * i / d)) ok = false; L += d; a = u; c = e; } if (ok && L < bl) { bl = L; best = r; } } return bl < 8.5 ? best : null;
   }
   /** Das eigene Fahrzeug hält die Kamera nicht auf */
-  const durch = q => { const l = (q.T?.lang || 1) + .7, b = (q.T?.b || .4) + .7; s.durch = (x, z) => { const [u, v] = lokal(q, x, z); return Math.abs(u) < l && Math.abs(v) < b; }; };
+  const durch = q => { const l = q.L ? 3.6 : (q.T?.lang || 1) + .7, b = q.L ? 1.9 : (q.T?.b || .4) + .7; s.durch = (x, z) => { const [u, v] = lokal(q, x, z); return Math.abs(u) < l && Math.abs(v) < b; }; };
   /** Einsteigen. z: das eben übernommene Fahrzeug, das noch steht. false: hier ohne Bewegung (kein Platz, Sicht aus den Augen) */
   function hinein(z) {
-    if (an || s.ego || z.art === 'boot' || s.traegt) return false; const p = lokal({ o: [z.x, 0, z.z], dx: z.dx, dz: z.dz }, pos.x, pos.z); const seite = p[1] < 0 ? -1 : 1; if (z.art === 'auto' && !TUER[z.a]) return false;
+    if (an || s.ego || s.traegt) return false;
+    if (z.art === 'boot') { const L = (z.heim = [pos.x, pos.y - 1.7, pos.z], w.fz().ufer(z, z.heim)); if (!L || L.e > 7.5) return false; z.heim = L.land; const q = baueBoot(z, L), [X, Z] = welt(q, ...q.start); if (D(X - pos.x, Z - pos.z) > 7) return false; for (let i = 1; i < 8; i++) { const x = pos.x + (X - pos.x) * i / 8, z_ = pos.z + (Z - pos.z) * i / 8; if (D(x - L.land[0], z_ - L.land[2]) > .9 && !w.frei(x, z_, pos.y - 1.7, true)) return false; } /* die letzte Handbreit vor der Kante zählt nicht als begehbar */ q.weg = [q.start]; an = { ...q, ph: 'heran', x: pos.x, z: pos.z, y: pos.y - 1.7, tempo: Math.max(1.4, Math.min(3, s.v || 0)), lange: 0, z_: z }; durch(an); z.steigt = true; s.cb ||= 'geh1'; s.akt = null; s.inLuft = false; s.luft = 0; return true; }
+    const p = lokal({ o: [z.x, 0, z.z], dx: z.dx, dz: z.dz }, pos.x, pos.z); const seite = p[1] < 0 ? -1 : 1; if (z.art === 'auto' && !TUER[z.a]) return false;
     let q = baue(z, seite, .60); if (z.art === 'velo') { let da = false; for (const [v, z0] of [[1, .60], [-1, .60], [1, .42], [-1, .42]]) { q = baue(z, seite * v, z0); if (da = steht(q, ...q.start, z0 < .5)) break; } if (!da) return false; } /* im Veloständer bleibt nur die enge Lücke zum Nachbarn */ else if (!steht(q, ...q.start) || !steht(q, q.T.h + .55, -(q.T.b + .75))) return false;
     q.weg = weg(q, pos); if (!q.weg) return false; an = { ...q, ph: 'heran', x: pos.x, z: pos.z, y: pos.y - 1.7, tempo: Math.max(1.6, Math.min(4.4, s.v || 0)), lange: 0, z_: z }; an.sitz.o = an.o; durch(an); z.steigt = true; if (z.art === 'velo') { z.roll = .10; z.rv = 0; } s.cb ||= 'geh1'; s.akt = null; s.inLuft = false; s.luft = 0; return true;
   }
   /** Aussteigen. z: das Fahrzeug, wie es eben noch fuhr, p: Platz zum Stehen [x, y, z] */
   function hinaus(z, p) {
-    if (an || s.ego || z.art === 'boot' || !p) return false; const l = lokal({ o: [z.x, 0, z.z], dx: z.dx, dz: z.dz }, p[0], p[2]), q = baue(z, l[1] < 0 ? -1 : 1, .85); if (D(l[0] - q.start[0], l[1] - q.start[1]) > .35 || z.art === 'auto' && !steht(q, q.T.h + .55, -(q.T.b + .75))) return false;
+    if (an || s.ego || !p) return false;
+    if (z.art === 'boot') { const L = w.fz().ufer(z, p); if (!L || L.e > 12) return false; const q = baueBoot(z, L); an = { ...q, o: [z.x, L.y + .02, z.z], ph: 'docken', t: q.spur.ende, p: w.boden(L.land[0], L.land[2], L.land[1]) === null ? p : L.land }; an.sitz.o = an.o; durch(an); volk.V_.halt.frisch(); s.cb ||= 'geh1'; s.akt = null; s.inLuft = false; s.luft = 0; return true; }
+    const l = lokal({ o: [z.x, 0, z.z], dx: z.dx, dz: z.dz }, p[0], p[2]), q = baue(z, l[1] < 0 ? -1 : 1, .85); if (D(l[0] - q.start[0], l[1] - q.start[1]) > .35 || z.art === 'auto' && !steht(q, q.T.h + .55, -(q.T.b + .75))) return false;
     an = { ...q, ph: 'sitz', t: q.spur.ende, p }; an.sitz.o = an.o; durch(an); volk.V_.halt.frisch(); s.cb ||= 'geh1'; s.akt = null; s.inLuft = false; s.luft = 0; if (z.art === 'velo') z.q.lehn = 0; return true;
   }
   /** Figur nach den Zahlen v hinstellen. Auf geneigter Strasse steigt alles mit */
   function stelle(q, v, dt) {
     if (v) { const n = q.hn; v[F.by] += n * v[F.bx]; for (const i of [0, 1]) { v[F['hy' + i]] += n * v[F['hx' + i]]; v[F['fy' + i]] += n * v[F['fx' + i]]; } q.x = q.o[0] + q.dx * v[F.bx] - q.dz * v[F.bz]; q.z = q.o[2] + q.dz * v[F.bx] + q.dx * v[F.bz]; q.gier = v[F.gier]; s.wasser = { v, o: q.o }; } else s.wasser = { ...q.sitz };
-    s.ort.set(q.x, q.o[1], q.z); s.a = q.a; s.dt = dt; s.v = 0; s.wy = q.o[1]; pos.set(q.x, q.o[1] + 1.7, q.z);
+    const y = q.L && v ? q.o[1] + Math.max(0, v[F.by] - q.B) : q.o[1]; /* über dem Boot steigt auch die Kamera mit */ s.ort.set(q.x, y, q.z); s.a = q.a; s.dt = dt; s.v = 0; s.wy = q.o[1]; pos.set(q.x, y + 1.7, q.z);
   }
+  const laut = q => { const n = Math.floor(q.t / .42); if (n !== q.n_) { q.n_ = n; ton('tuch', .22); } };
   const tuer = (q, t) => { if (!q.T) return; const e = q.e, v = e.tuer || 0; e.tuer = q.spur.tuer(t); e.tuerLos = false; if (v < .02 && e.tuer >= .02) ton('tuer_auf', .35); if (v > .05 && e.tuer <= .05) ton('tuer_zu'); };
-  const fertig = () => { const q = an; an = null; s.wasser = null; s.durch = null; if (q.z_) { q.z_.steigt = false; if (q.art === 'velo') q.z_.roll = 0; if (q.T && q.e.tuer > .02) q.e.tuerLos = true; } return q; };
+  const fertig = () => { const q = an; an = null; s.wasser = null; s.durch = null; if (q.z_) { q.z_.steigt = false; if (q.art === 'velo') q.z_.roll = 0; if (q.T && q.e.tuer > .02) q.e.tuerLos = true; if (q.L) w.fz().setze(q.z_, q.L.x, q.L.z, q.L.a); } return q; };
   /** Gibt { drin: true } zurück, sobald gefahren werden kann, { raus: {x, y, z, a} }, wenn man draussen steht. e: { gas, sofort } */
   function schritt(dt, e = {}) {
     const q = an; if (!q) return null; q.lange += dt;
+    if (q.ph === 'docken') { const [x, z, a] = gleite(q, e.sofort ? 9 : dt); q.o[0] = q.e[0] = x; q.o[2] = q.e[2] = z; q.e[3] = a; q.a = a; q.dx = Math.cos(a); q.dz = -Math.sin(a); const v = q.spur(q.spur.ende); q.x = x + q.dx * v[F.bx] - q.dz * v[F.bz]; q.z = z + q.dz * v[F.bx] + q.dx * v[F.bz]; stelle(q, null, dt); if (q.tb >= q.zeit) { q.ph = 'ab'; ton('tuch', .3); if (!e.sofort) return null; } else return null; }
+    if (q.L && q.z_) { const [x, z, a] = gleite(q, dt); w.fz().setze(q.z_, x, z, a); }
     if (q.ph === 'heran') {
       const [u, c] = q.weg[0], [X, Z] = welt(q, u, c), d = D(X - q.x, Z - q.z), letzt = q.weg.length === 1, ziel = letzt ? 1.9 : 4.4; q.tempo += (Math.max(ziel, letzt ? d * 3 : 0) - q.tempo) * (1 - Math.exp(-dt * 9)); q.tempo = Math.min(q.tempo, 4.6);
-      const r = Math.min(d, q.tempo * dt), soll = q.T ? q.a - 1.25 : q.a; if (d > 1e-4) { q.x += (X - q.x) / d * r; q.z += (Z - q.z) / d * r; } const nah = letzt && d < .45, v = d > .03 ? { x: (X - q.x) / (d || 1) * q.tempo, z: (Z - q.z) / (d || 1) * q.tempo } : { x: 0, z: 0 }; q.y = w.boden(q.x, q.z, q.o[1]) ?? q.o[1];
-      s.wasser = null; fig.ablauf(dt, HIER.set(q.x, q.y, q.z), v, 0, nah ? soll : null); pos.set(q.x, q.y + 1.7, q.z); if (d < (letzt ? .04 : .25)) { if (!letzt) q.weg.shift(); else if (Math.abs(winkel(s.a - soll)) < .35) { q.ph = 'rein'; q.t = 0; if (q.art === 'velo') ton('gras1', .4); } }
+      const r = Math.min(d, q.tempo * dt), soll = q.L ? q.a + q.spur.blick : q.T ? q.a - 1.25 : q.a; if (d > 1e-4) { q.x += (X - q.x) / d * r; q.z += (Z - q.z) / d * r; } const nah = letzt && d < .45, v = d > .03 ? { x: (X - q.x) / (d || 1) * q.tempo, z: (Z - q.z) / (d || 1) * q.tempo } : { x: 0, z: 0 }; q.y = q.L ? w.boden(q.x, q.z, q.y) ?? q.L.land[1] : w.boden(q.x, q.z, q.o[1]) ?? q.o[1];
+      s.wasser = null; fig.ablauf(dt, HIER.set(q.x, q.y, q.z), v, 0, nah ? soll : null); pos.set(q.x, q.y + 1.7, q.z); if (d < (letzt ? .04 : .25)) { if (!letzt) q.weg.shift(); else if (Math.abs(winkel(s.a - soll)) < .35 && !(q.L && q.tb < q.zeit)) { q.ph = 'rein'; q.t = 0; if (q.art === 'velo') ton('gras1', .4); } }
       if (e.sofort || q.lange > 5) return fertig(), { drin: true }; return null;
     }
     if (q.ph === 'rein') {
-      q.t += dt * (q.T ? 1.12 : 1.05); const T = q.spur.ende; if (q.art === 'velo') q.z_.roll = .10 * (1 - sanft(q.t / .7)); tuer(q, Math.min(q.t, T)); if (e.sofort || q.t > q.spur.los && e.gas > .5) return fertig(), { drin: true };
+      q.t += dt * (q.L ? q.spur.tempo : q.T ? 1.12 : 1.05); if (q.L) laut(q); const T = q.spur.ende; if (q.art === 'velo') q.z_.roll = .10 * (1 - sanft(q.t / .7)); tuer(q, Math.min(q.t, T)); if (e.sofort || q.t > q.spur.los && e.gas > .5) return fertig(), { drin: true };
       if (q.t < T) stelle(q, q.spur(q.t), dt); else { stelle(q, null, dt); if (q.t > T + .22) return fertig(), { drin: true }; } return null;
     }
     if (q.ph === 'sitz') { const v = q.spur(q.spur.ende); q.x = q.o[0] + q.dx * v[F.bx] - q.dz * v[F.bz]; q.z = q.o[2] + q.dz * v[F.bx] + q.dx * v[F.bz]; stelle(q, null, dt); q.ph = 'ab'; return null; }
-    q.t -= dt * (q.T ? 1.2 : 1.1); if (q.art === 'velo') q.e.lehn = .10 * (1 - sanft(q.t / .5)); tuer(q, Math.max(0, q.t)); if (q.t > 0 && !e.sofort && !(q.t < .22 && e.lauf)) { stelle(q, q.spur(q.t), dt); return null; }
-    if (q.T) { q.e.tuer = 0; } else q.e.lehn = undefined; const v = q.spur(0); fertig(); return { raus: { x: q.p[0], y: q.p[1], z: q.p[2], a: q.a + v[F.gier] } };
+    q.t -= dt * (q.L ? q.spur.tempo * 1.05 : q.T ? 1.2 : 1.1); if (q.L) laut(q); if (q.art === 'velo') q.e.lehn = .10 * (1 - sanft(q.t / .5)); tuer(q, Math.max(0, q.t)); if (q.t > 0 && !e.sofort && !(q.t < .22 && e.lauf)) { stelle(q, q.spur(q.t), dt); return null; }
+    if (q.T) { q.e.tuer = 0; } else if (!q.L) q.e.lehn = undefined; const v = q.spur(0); fertig(); return { raus: { x: q.p[0], y: q.p[1], z: q.p[2], a: q.a + v[F.gier] } };
   }
   /** Blickrichtung der Kamera, aus der man sieht, was geschieht: von der Strassenseite schräg auf die Türe. null: die jetzige passt */
-  function blick(yaw) { const q = an; if (!q?.T) return null; const c = Math.sin(yaw) * -q.dx + Math.cos(yaw) * -q.dz, a = Math.sin(yaw) * q.dz - Math.cos(yaw) * q.dx, w = Math.atan2(a, c), z = klemm(.50, 2.1, w < -2 ? w + 6.2832 : w); return Math.abs(z - w) < .01 ? null : yaw + (w - z); }
-  return { blick, get an() { return an; }, hinein, hinaus, schritt, aus() { if (!an) return; if (an.T) an.e.tuer = 0; else an.e.lehn = undefined; fertig(); } };
+  function blick(yaw) { const q = an; if (q?.L && q.spur.leiter) { /* an der Leiter: vom Wasser her schräg auf die Mauer */ if (q.ph !== 'heran' && q.t > q.spur.leiter[1] + .3 || q.ph === 'docken') return null; const w = winkel(yaw - Math.atan2(-q.L.n[0], -q.L.n[1])), z = klemm(.75, 1.15, Math.abs(w)) * (w < 0 ? -1 : 1); return Math.abs(z - w) < .01 ? null : yaw + z - w; }
+    if (!q?.T) return null; const c = Math.sin(yaw) * -q.dx + Math.cos(yaw) * -q.dz, a = Math.sin(yaw) * q.dz - Math.cos(yaw) * q.dx, w = Math.atan2(a, c), z = klemm(.50, 2.1, w < -2 ? w + 6.2832 : w); return Math.abs(z - w) < .01 ? null : yaw + (w - z); }
+  return { blick, get an() { return an; }, hinein, hinaus, schritt, aus() { if (!an) return; if (an.T) an.e.tuer = 0; else if (an.L) { if (!an.z_) { an.e[0] = an.L.x; an.e[2] = an.L.z; an.e[3] = an.L.a; } } else an.e.lehn = undefined; fertig(); } };
 }
