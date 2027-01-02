@@ -48,7 +48,7 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
 
   /** Vor dem Zeichnen der Menschen aufgerufen, siehe leben.js */
   function zeichne(cam, setzeSchirm) {
-    fleck.visible = !!(s.sichtbar && s.cb); if (!s.cb || !s.sichtbar && !volk.ich.raum?.spiegelt) return;
+    fleck.visible = !!(s.sichtbar && s.cb && !s.fort); if (!s.cb || s.fort || !s.sichtbar && !volk.ich.raum?.spiegelt) return;
     { const { x, y, z } = s.ort, g = boden(x, z, y) ?? y, h = Math.max(0, y - g), d = .3, f = (a, b) => (b ?? g) - (a ?? g); nn.set(-f(boden(x - d, z, y), boden(x + d, z, y)), 2 * d, -f(boden(x, z - d, y), boden(x, z + d, y))).normalize(); fleck.quaternion.copy(q1.setFromUnitVectors(oben, nn)).multiply(q2.setFromAxisAngle(oben, s.a)); fleck.position.set(x, g + .025, z); const w = 1 + s.v * .06 + h * .5; fleck.scale.set(.95 * w, 1, .72 * w); fleck.material.opacity = Math.max(.12, 1 - h * .8); }
     const zeit = c => s.phase * C[c].n / C[c].fps, k = kleid(), { x, y, z } = s.ort, t = s.pt;
     const hand = s.traegt === 'kopf' && !s.glas, still = q => hand ? 'tragen' : s.traegt && ABGELENKT.test(q) ? 'warten' : s.schirm > .5 && ABGELENKT.test(q) ? 'warten2' : q, L = [];

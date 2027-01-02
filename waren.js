@@ -12,7 +12,7 @@ export const LEUTE = {
 export const DANKE = [['Merci vilmal!', 'Vielen Dank!'], ['Merci, en Schöne!', 'Danke, einen schönen Tag!'], ['Das isch e gueti Wahl.', 'Das ist eine gute Wahl.']];
 export const ZU_WENIG = ['Da fähled no es paar Franke.', 'Da fehlen noch ein paar Franken.'];
 export const EIGENKAFI = ['Die Maschine zischt, die Nachbarn beneiden dich.', 'Crème, wie es sich gehört. Dario wäre stolz.', 'Selber gemacht, null Franken. Nach elf Tassen hat sie sich gelohnt.'], KATZENWORT = ['Sie schnurrt. Du gehörst jetzt ihr.', 'Ein Auge geht auf und wieder zu. Das ist ein Ja.', 'Sie streckt sich und schläft weiter. Gute Arbeit.'];
-export const NAME = { cafe: 'Café Zytlos', laden: 'Chrämerlade', kleider: 'Chopf & Chrage', wohnung: 'Dihei', zimmer: 'Ammann' };
+export const NAME = { cafe: 'Café Zytlos', laden: 'Chrämerlade', kleider: 'Chopf & Chrage', wohnung: 'Dihei', zimmer: 'Ammann', wasch: 'Wöschchuchi' };
 
 /** Der Besitz auf diesem Gerät. kaufe() prüft und zahlt */
 export function besitz(geld, speicher = localStorage) {

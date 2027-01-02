@@ -236,7 +236,10 @@ button:hover{background:#1d3550}button:focus-visible,input:focus-visible,a:focus
 #wahl button{display:flex;align-items:center;gap:12px;min-height:50px;padding:9px 18px;text-align:left;font-size:19px;font-weight:700;line-height:1.2;color:#fff;background:#0b1a2bf0;border:2px solid transparent;border-radius:var(--rund);cursor:pointer}
 #wahl small{display:block;font-size:14px;font-weight:500;color:#c9d3e0}#wahl button.an,#wahl button:hover{border-color:var(--licht);background:#16304c}#wahl kbd{font:700 16px "Archivo Narrow",sans-serif;background:var(--licht);color:#0b1a2b;border-radius:7px;padding:3px 10px}
 @media(max-height:480px){#wahl{flex-direction:row;width:min(640px,calc(100vw - 28px))}#wahl button{flex:1;font-size:16px;min-height:46px;padding:7px 12px}}
-@media(pointer:coarse) and (orientation:portrait){#wahl button{min-height:54px}#rede:has(+#wahl:not([hidden])){padding-bottom:16px}}
+@media(min-width:900px) and (min-height:481px) and (orientation:landscape){.brettschau #wahl{left:28px!important;bottom:28px!important;width:min(284px,25vw)!important}}
+.brettschau #mini{opacity:0}
+@media(max-height:480px){.brettschau #wahl{left:14px!important;width:calc(100vw - 28px)!important;gap:6px}.brettschau #wahl small{display:none}.brettschau #wahl button{font-size:15px;padding:5px 10px;gap:8px;min-width:0}}
+@media(pointer:coarse) and (orientation:portrait){.brettschau #wahl{gap:6px}.brettschau #wahl button{min-height:46px!important;padding:5px 14px}#wahl button{min-height:54px}#rede:has(+#wahl:not([hidden])){padding-bottom:16px}}
 #spur{z-index:1}
 
 /* Meteo im Handy */
