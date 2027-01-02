@@ -115,7 +115,7 @@ export function fahren({ zuege, schiffe, scene, U, volk, kern, teile, wasser, W,
   /** Sitz über dem Boden des Fahrzeugs; Grosse sitzen etwas tiefer */
   const SITZ = (a, hoehe) => [MASS[a].sitz[0], MASS[a].sitz[1] - Math.max(0, hoehe - 1.70) * .6, -.36];
 
-  const freiOben = (x, z) => groundAt(x, z) !== null && !blocked(x, z), uferW = anlegen({ wasserAt: (x, z) => seeZu(x, z) ? null : wasserAt(x, z), groundAt, frei: freiOben, boote: () => D.boot }), leiter = leitern({ scene, ufer: uferW, wasserAt, groundAt, frei: freiOben, mobil });
+  /* Auch schmale Bootsstege zählen als Ufer: ihr Boden steht in der unteren Ebene */ const uferBoden = (x, z) => { const g = groundAt(x, z); return bodenBei(x, z, g ?? 7); }, freiOben = (x, z) => { const g = uferBoden(x, z); return g !== null && !festBei(x, z, g); }, uferW = anlegen({ wasserAt: (x, z) => seeZu(x, z) ? null : wasserAt(x, z), groundAt: uferBoden, frei: freiOben, boote: () => D.boot }), leiter = leitern({ scene, ufer: uferW, wasserAt, groundAt: uferBoden, frei: freiOben, mobil });
   /** Wie liegt das Boot z am Ufer, wenn jemand bei p ein- oder aussteigt? null: dort geht es nicht mit Bewegung */
   function ufer(z, p) { const k = uferW.kante(z.x, z.z, p, 4); if (!k || k.H < -.1 || k.H > 3.7) return null; const a = Math.atan2(-z.dz, z.dx), l = k.H > TRITT && leiter.nah(k.x, k.z, 7); return l && uferW.lage(z.x, z.z, a, l, z.q, true) || uferW.lage(z.x, z.z, a, k, z.q); }
   /** Stehendes Boot verschieben, auch im Kern */

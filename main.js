@@ -40,7 +40,7 @@ import { hoefe } from './hoefe.js';
 import { spital } from './spital.js';
 import { hochstrasse } from './hochstrasse.js';
 import { schiffsstege } from './stege.js';
-import { stegwasser, ohneDamm } from './stegwasser.js'; import { stegfeld, stegnetz } from './bootsstege.js';
+import { stegwasser, ohneDamm } from './stegwasser.js'; import { stegfeld, stegnetz, stegebene, treppenfelder, treppennetz, bootsraum } from './bootsstege.js';
 import { mittagsplatzBau, terrasseBau } from './verweilen.js';
 import { seebadBau } from './seebad.js';
 import { suedrandBau } from './suedrand.js'; import { wandbilder } from './kahl.js';
@@ -323,7 +323,7 @@ function uhrenBauen(liste) {
 /** Der grosse Zeiger von St. Peter springt von Minute zu Minute, wie in Wirklichkeit */
 const uhrzeit = h => { for (const [b, art, k] of zeiger) { let u = h; if (k === 'peter') { u = (h * 60 + peterNach) / 60; if (peterNach === Math.round(peterNach)) u = Math.floor(u * 60 + 1e-4) / 60; u += 24; } b.rotation.z = -Math.PI * 2 * (art === 'm' ? u % 1 : u % 12 / 12); } };
 // Spielkern (Rust als WebAssembly): dieselben Bewegungsregeln laufen später auf dem Server und auf anderen Plattformen.
-let kern = null;
+let kern = null, stegT = null;
 async function kernLaden() {
   try {
     const { instance: { exports: k } } = await WebAssembly.instantiate(await gz('data/kern.txt')), h = k.kern_speicher(W * H * 2), b = k.kern_speicher(W * H * 4);
@@ -333,7 +333,7 @@ async function kernLaden() {
       for (let i = 0; i < m; i++) for (let j = 0, v = 0; j < 36; j++) { v = v + (d[o + j * m + i] | d[o + (j + 36) * m + i] << 8) & 65535; h[i * 36 + j] = v; }
       const p = k.kern_speicher(m * 76); new Uint32Array(k.memory.buffer, p, m).set(nr); new Uint16Array(k.memory.buffer, p + m * 4, m * 36).set(h); k.kern_stufen(karte, p, p + m * 4, m); k.kern_frei(p, m * 76);
       flick = new Uint8Array(W * H / 8); nr.forEach((n, i) => { flick[n >> 3] |= 1 << (n & 7); stufen.set(n, h.subarray(i * 36, i * 36 + 36)); }); }
-    { const lagen = []; for (const datei of ['data/tief.txt', 'data/unten.txt']) { const d = await gz(datei), n = new DataView(d.buffer, d.byteOffset).getUint32(0, true), nr = new Uint32Array(d.slice(4, 4 + n * 4).buffer), h = new Uint16Array(d.slice(4 + n * 4, 4 + n * 6).buffer), art = d.slice(4 + n * 6); for (let i = 1; i < n; i++) nr[i] += nr[i - 1];
+    { const lagen = []; for (const datei of ['data/tief.txt', 'data/unten.txt']) { const d = await gz(datei); let n = new DataView(d.buffer, d.byteOffset).getUint32(0, true), nr = new Uint32Array(d.slice(4, 4 + n * 4).buffer), h = new Uint16Array(d.slice(4 + n * 4, 4 + n * 6).buffer), art = d.slice(4 + n * 6); for (let i = 1; i < n; i++) nr[i] += nr[i - 1]; if (datei === 'data/unten.txt' && stegT) { ({ nr, h, art } = stegebene(stegT, { nr, h, art }, W, H, blocked, treppenfelder(groundAt))); n = nr.length; }
       const p = k.kern_speicher(n * 7); new Uint32Array(k.memory.buffer, p, n).set(nr); new Uint16Array(k.memory.buffer, p + n * 4, n).set(h); new Uint8Array(k.memory.buffer, p + n * 6, n).set(art); k.kern_unten(karte, p, p + n * 4, p + n * 6, n); k.kern_frei(p, n * 7); lagen.push({ nr, h, art }); } tief = ebene({ lagen, W, H, groundAt, blocked }); }
     kern = { k, karte, stadt: karte, figur: k.kern_figur(), rest: 0, vor: new Float32Array(3), letzt: new V3(1e9, 0, 0) };
   } catch (e) { console.error('Spielkern nicht verfügbar, einfache Bewegung aktiv:', e.message); }
@@ -374,7 +374,7 @@ async function build() {
     orteBauen = () => orte_ ??= orteLaden(O).catch(e => { orte_ = null; throw e; }); }
   hb = JSON.parse(new TextDecoder().decode(await hbRoh)); hb.lage = bahnhofLage(hb); for (const k of ['schilder', 'nase']) gassen[k] = gassen[k].filter(q => !inHaus(q[0], q[2]) && !hb.lage.drin(q[0], q[2], 1.5)); for (const k of ['stuetze', 'bench', 'street_lamp', 'fountain', 'waste_basket', 'traffic_signals', 'drinking_water', 'baumscheibe']) C[k] &&= C[k].filter(q => !hb.lage.drin(q[0], q[2], .5)); for (const k in gassen) if (Array.isArray(gassen[k]?.[0]) && !['entwurf', 'laden', 'fassade', 'hausfarbe'].includes(k)) gassen[k] = gassen[k].filter(q => !hb.lage.drin(q[0], q[2], 1)); C.rail = C.rail.flatMap(l => { const T = [[]]; for (let i = 0; i + 2 < l.length; i += 3) if (hb.lage.drin(l[i], l[i + 2], 1)) T.push([]); else T[T.length - 1].push(l[i], l[i + 1], l[i + 2]); return T.filter(t => t.length > 3); }); for (const k of ['bench', 'street_lamp', 'fountain', 'waste_basket', 'traffic_signals']) C[k] = C[k].filter(q => !inPoly(bau.weg_moebel, q[0], q[2])); buf = auspacken(p0, j.ablage); delete j.ablage;
   walk = new Uint16Array(W * H); for (let i = 0; i < W * H; i++) walk[i] = wp.data[i * 4] << 8 | wp.data[i * 4 + 1];
-  stegfeld(ohneDamm(arr(Float32Array, C.jetty)), walk, W, H);
+  stegT = ohneDamm(arr(Float32Array, C.jetty)); stegfeld(stegT, walk, W, H); stegT = stegT.slice();
   block = new Uint8Array(W * H * 4); for (let i = 0; i < block.length; i++) block[i] = bp.data[i * 4];
   await luft(); const shared = { tSurf: { value: surf }, tGround: { value: gmap }, tZieg: { value: bauM.ziegel.map }, uKapp: { value: [0, 1, 2].map(i => new THREE.Vector4(...(bau.kapp[i] || [0, -999, 1, 0]).slice(0, 4))) }, uKappL: { value: [0, 1, 2].map(i => new THREE.Vector2(bau.kapp[i]?.[4] || 0, bau.kapp[i]?.[5] ?? 999)) } };
   { const K = C.street_lamp.map(q => [q[0] + Math.cos(q[3]) * .65, q[1] + 5.9, q[2] - Math.sin(q[3]) * .65, 1.05]); for (const q of gassen.laterne) K.push([q[0] + Math.cos(q[3]) * .55, q[1] - .3, q[2] - Math.sin(q[3]) * .55, .95]); for (const q of bau.lampen) K.push([...q, 1.15]); K.push(...brueckenlampen(groundAt)); for (let i = K.length; i--;) if (hb.lage.drin(K[i][0], K[i][2])) K.splice(i, 1); { const l = (u, v, y, g) => { const [x, z] = hb.lage.welt(u, v); K.push([x, y, z, g]); }; for (const v of hb.PV) for (let u = 6; u < 272; u += 14) l(u, v, 14, .5); for (let u = -150; u < -30; u += 14) for (const v of [52, 64, 76]) l(u, v, 15, .5); for (let v = -6; v < 132; v += 12) l(-16, v, 14, .5); for (let v = 8; v < 42; v += 9) l(-96.8, v, 14, .5); for (let v = 90; v < 124; v += 9) l(-96.8, v, 13, .5); }
@@ -432,7 +432,7 @@ async function build() {
   const stone = (col, sc) => { const m = new THREE.MeshStandardMaterial({ color: col, roughness: .92, side: THREE.DoubleSide }); m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + GL_N).replace('#include <map_fragment>', `float hh=(vW.x+vW.z)*.8;float ro=floor(vW.y/${sc});vec2 q=vec2(hh/${sc * 1.9}+.5*mod(ro,2.),vW.y/${sc});vec2 f=abs(fract(q)-.5);float px=fwidth(vW.y)+fwidth(hh);diffuseColor.rgb*=mix(1.,(.8+.35*h21(floor(q)))*(1.-.45*smoothstep(.44,.49,max(f.x,f.y))),1.-smoothstep(.05,.3,px))*(.8+.35*vn(vec2(hh*.3,vW.y)));`); }; m.customProgramCacheKey = () => 'st' + sc; return m; };
-  await luft(); add(soup(schere ? schere.liste(ohneDamm(ohneAlte(arr(Float32Array, C.deckside)))) : ohneDamm(C.deckside)), stone(0x9a958a, '0.60'), true); add(...stegnetz(schere ? schere.liste(ohneDamm(arr(Float32Array, C.jetty))) : ohneDamm(arr(Float32Array, C.jetty)), U), true);
+  await luft(); add(soup(schere ? schere.liste(ohneDamm(ohneAlte(arr(Float32Array, C.deckside)))) : ohneDamm(C.deckside)), stone(0x9a958a, '0.60'), true); add(...stegnetz(schere ? schere.liste(ohneDamm(arr(Float32Array, C.jetty))) : ohneDamm(arr(Float32Array, C.jetty)), U), true); add(...treppennetz(U), true);
   // Wasser
   const wmat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .07, metalness: .0, envMapIntensity: .85 });
   Object.assign(U, { tVor: { value: bild.vor.texture }, uVP: { value: bild.vp } }); uf_.anisotropy = 4;
@@ -904,7 +904,7 @@ let hof = null;
 let umlandHoehe = null, randWald = null; async function randLaden() { randWald = await stadtrand({ U, hoehen: umlandHoehe, wald: gruen.wald, mobil: mobile }); }
 async function hoefeLaden() { hof = hoefe({ scene, volk, groundAt, belag: bauM.belag, fest: festeZelle, falsch: q => { const g = groundAt(q[0], q[2]); return g === null || Math.abs(g - q[1]) > .6 || bau.neu?.(q) || hb.lage.drin(q[0], q[2], .6) || torweg(q[0], q[2], .9, q[1] + .5) || schere?.genau(q[0], q[2], 1) || bauzone(q[0], q[2]); } }); schatten.dirty = true; }
 /** Unispital: Vorfahrt, Notaufnahme, Landeplatz, Park (spital.js) */
-let usz = null, bauplatz = null, hochbau = null, unten64 = null, bad = null, landung = null, terrasse = null, mittag = null, suedrand = null; async function spitalLaden() { usz = spital({ scene, volk, groundAt, belag: bauM.belag, fest: festeZelle, nacht: () => U.uNight.value }); await naechstesBild(); bauplatz = await baustelle({ ruhe: luft, scene, fest: festeZelle, nacht: () => U.uNight.value }); await naechstesBild(); landung = schiffsstege({ scene, volk, U, nacht: () => U.uNight.value }); await naechstesBild(); terrasse = terrasseBau({ scene, volk, U, nacht: () => U.uNight.value }); if (rund?.bild) wandbilder(scene, rund.bild, tex).catch(e => console.error('Wandbilder fehlen:', e.message)); schatten.dirty = true; }
+let usz = null, bauplatz = null, hochbau = null, unten64 = null, bad = null, landung = null, terrasse = null, mittag = null, suedrand = null; async function spitalLaden() { usz = spital({ scene, volk, groundAt, belag: bauM.belag, fest: festeZelle, nacht: () => U.uNight.value }); await naechstesBild(); bauplatz = await baustelle({ ruhe: luft, scene, fest: festeZelle, nacht: () => U.uNight.value }); await naechstesBild(); landung = schiffsstege({ scene, volk, U, nacht: () => U.uNight.value }); bootsraum(volk.D.boot); await naechstesBild(); terrasse = terrasseBau({ scene, volk, U, nacht: () => U.uNight.value }); if (rund?.bild) wandbilder(scene, rund.bild, tex).catch(e => console.error('Wandbilder fehlen:', e.message)); schatten.dirty = true; }
 /** Marroni, Flohmarkt, freie Stühle, Strassenkunst, Wasserspiel und die Leute dazu (plaetze.js) */
 async function plaetzeLaden() {
   const [d, t] = await Promise.all([gz('data/platz.txt'), gz('data/platz_teile.txt')]), raus = {}, zelle = (x, z) => Math.floor((H / 2 - z) * 4) * W * 4 + Math.floor((x + W / 2) * 4); volk.ich.platz = raus;
