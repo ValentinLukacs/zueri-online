@@ -5,10 +5,11 @@ import { SREIHE, SNAME, SUNTER, SLOHN, SGELD, SSTART, SBEGINN, SZIEL, soffen, sg
 import * as UHR from './uhrregeln.js';
 import * as ZIMMER from './zimmerregeln.js';
 import * as TRAM from './tramregeln.js';
+import * as UFER from './uferregeln.js';
 import * as ZAEME from './zaemeregeln.js';
 
 /** Zusammenhängende Geschichten in Kapiteln. Jede bringt Texte, Lohn und Regeln selbst mit; Reihenfolge wie in der Auftragsliste */
-export const GESCHICHTEN = [ZIMMER, TRAM, UHR, { REIHE: SREIHE, NAME: SNAME, UNTER: SUNTER, LOHN: SLOHN, GELD: SGELD, START: SSTART, BEGINN: SBEGINN, ZIEL: SZIEL, offen: soffen, gueltig: sgueltig, schritt: sschritt }, ZAEME];
+export const GESCHICHTEN = [ZIMMER, UFER, TRAM, UHR, { REIHE: SREIHE, NAME: SNAME, UNTER: SUNTER, LOHN: SLOHN, GELD: SGELD, START: SSTART, BEGINN: SBEGINN, ZIEL: SZIEL, offen: soffen, gueltig: sgueltig, schritt: sschritt }, ZAEME];
 /** Zu welcher Geschichte ein Kapitel gehört, undefined bei den drei Aufträgen der Innenstadt */
 export const geschichte = id => GESCHICHTEN.find(g => g.REIHE.includes(id));
 const alle = k => Object.assign({}, ...GESCHICHTEN.map(g => g[k]));

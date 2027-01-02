@@ -7,7 +7,7 @@ const klemm = (a, b, x) => Math.max(a, Math.min(b, x)), weich = u => { u = klemm
 export const MASS = { hin: 1.8, hol: .38, reich: .42, halt: .26, los: .42, buck: .55, griff: .2, ein: .55, nah: .96, nahGross: 1.16, nahKopf: 1.5, haltKopf: .75, boden: .46, weit: 1.75 };
 /** So weit schwenkt die Kamera neben die Achse der beiden (Bogenmass) */
 const SEITE = 1.05;
-const GROSS = /kopf|torte/, MAPPE = /^(red\d|lachen|handy)$/;
+const GROSS = /kopf|torte|waehe/, MAPPE = /^(red\d|lachen|handy)$/;
 
 /** w: { fig, V_, pos, ton, leute: Personen in der Nähe, zu: (x, z) => Wand? } */
 export function handreichung(w) {
@@ -27,7 +27,7 @@ export function handreichung(w) {
   function fremde(M, e) { const f = e[0], W = e.wo, k = c => FG[f].name === 'ivo' && MAPPE.test(c) ? 'hoer1' : c; if (!W) { const o = welt(e[1], e[2], e[3], e[4], knochen(f, 'RightHandFinger1', k(e[5]), (w.zeit?.() ?? 0) + e[6], new THREE.Vector3())); return lage(M, o.x, o.y, o.z, e[4] + Math.PI); }
     const o = knochen(f, 'RightHandFinger1', k(W[4]), W[5], new THREE.Vector3()); if (W[6] && W[8] > .001) o.lerp(knochen(f, 'RightHandFinger1', k(W[6]), W[7], new THREE.Vector3()), Math.min(1, W[8])); welt(W[0], W[1], W[2], W[3], o); return lage(M, o.x, o.y, o.z, W[3] + Math.PI); }
   /** Was man mit beiden Armen trägt: Mitte vor der Brust */
-  const brust = (M, f, x, y, z, a, was) => { const t = was === 'torte' ? [.46, .42] : [.52, .30], o = welt(x, y, z, a, new THREE.Vector3(t[0], FG[f].kopf[NR.LeftArm][1] - t[1] * FG[f].hoehe / 1.72, 0)); return lage(M, o.x, o.y, o.z, a); };
+  const brust = (M, f, x, y, z, a, was) => { const t = /torte|waehe/.test(was) ? [.46, .42] : [.52, .30], o = welt(x, y, z, a, new THREE.Vector3(t[0], FG[f].kopf[NR.LeftArm][1] - t[1] * FG[f].hoehe / 1.72, 0)); return lage(M, o.x, o.y, o.z, a); };
   const brustVon = (M, e, was) => { const W = e.wo || [e[1], e[2], e[3], e[4]]; return brust(M, e[0], W[0], W[1], W[2], W[3], was); };
   function pendeln() { const t = V_.zeit.value, dt = t - pend.t; if (dt <= 0) return; pend.t = t; const o = welt(s.ort.x, y0(), s.ort.z, s.a, knochen(fig.wahl.f, 'LeftHandFinger1', 'warten', 0, new THREE.Vector3())), ux = (o.x - pend.hx) / dt, uz = (o.z - pend.hz) / dt; if (dt > .12 || Math.hypot(ux, uz) > 14) Object.assign(pend, { x: 0, z: 0, vx: 0, vz: 0, ux: 0, uz: 0 }); else { const bx = klemm(-9, 9, (ux - pend.ux) / dt), bz = klemm(-9, 9, (uz - pend.uz) / dt), c = Math.cos(s.a), e = Math.sin(s.a), vor = c * bx - e * bz, re = e * bx + c * bz; pend.vx += (-34 * pend.x - 7 * pend.vx - vor * 1.3) * dt; pend.vz += (-34 * pend.z - 7 * pend.vz + re * 1.3) * dt; pend.x = klemm(-.42, .42, pend.x + pend.vx * dt); pend.z = klemm(-.3, .3, pend.z + pend.vz * dt); pend.ux = ux; pend.uz = uz; } pend.hx = o.x; pend.hz = o.z; }
 
