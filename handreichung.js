@@ -12,7 +12,7 @@ const GROSS = /kopf|torte/, MAPPE = /^(red\d|lachen|handy)$/;
 /** w: { fig, V_, pos, ton, leute: Personen in der Nähe, zu: (x, z) => Wand? } */
 export function handreichung(w) {
   const { fig, V_, pos } = w, FG = V_.figuren, s = fig.s, M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), A = new THREE.Matrix4(), B = new THREE.Matrix4(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), g1 = new THREE.Vector3(), E = new THREE.Euler(), EINS = new THREE.Vector3(1, 1, 1);
-  const NR = Object.fromEntries(['LeftHandFinger1', 'RightHandFinger1', 'LeftHand', 'RightHand', 'LeftArm'].map(n => [n, V_.J.knochen.indexOf(n)]));
+  const NR = Object.fromEntries(['LeftHandFinger1', 'RightHandFinger1', 'LeftHand', 'RightHand', 'LeftArm', 'Head'].map(n => [n, V_.J.knochen.indexOf(n)]));
   let G = null, leer = null; const fass = [0, 1].map(hand => ({ x: 0, y: 0, z: 0, k: 0, hand, bk: .05, knie: 0 })), pend = { x: 0, z: 0, vx: 0, vz: 0, hx: 0, hz: 0, ux: 0, uz: 0, t: -1 };
 
   /** Punkt eines Knochens in Achsen der Figur */
@@ -48,6 +48,12 @@ export function handreichung(w) {
     /** Aufheben. F: Lage des Griffs am Boden; ein: danach in die Tasche stecken */
     auf(was, F, dann, { ein = false } = {}) { if (!frei()) return gleich(dann); return los('auf', was, { F: F.clone(), dann, ein }); },
     ab(was, F, dann) { if (!frei()) return gleich(dann); return los('ab', was, { F: F.clone(), dann }); },
+    /** Mit der rechten Hand eine Folge von Stellen berühren: hingehen bis D vor ziel, dann je Schritt { o: v => v.set(…), t: Weg, h: Halten, bk, knie, dann }. Was vor einem steht, hält einen auf */
+    folge(ziel, S, { D = .55, sonst } = {}) { if (!frei() || Math.hypot(ziel[0] - pos.x, ziel[1] - pos.z) > 4.2) { if (typeof S !== 'function') { fig.greifen(); for (const q of S) q.dann?.(); } return false; } return los('folge', '', { F: new THREE.Matrix4().setPosition(ziel[0], s.ort.y + 1, ziel[1]), S: typeof S === 'function' ? S : () => S, D, sonst, i: 0, alt: new THREE.Vector3(), neu: new THREE.Vector3(), hand: 1, zu: 9, fest: 0 }); },
+    /** Eine Stelle kurz anfassen: Briefkasten, Schalter, Stecker */
+    druck(p, dann, mehr) { return this.folge([p[0], p[2]], [{ o: v => v.set(...p), t: .38, h: .22, dann }], mehr); },
+    /** Der eigene Mund, so wie die Figur gerade steht */
+    mund(v) { return welt(s.ort.x, y0(), s.ort.z, s.a, knochen(fig.wahl.f, 'Head', 'warten', 0, v).add(g1.set(.125, -.075, .02))); },
     /** Der Auftrag ist weiter: wer es bekommen hat, behält es */
     fertig() { leer = null; }, zurueck() { if (leer?.p) leer.p.hat = null; leer = null; }, aus,
     /** Lage des Griffs in der Welt, gleich wer ihn gerade hält */
@@ -63,8 +69,11 @@ export function handreichung(w) {
     /** Gibt die Laufrichtung zurück, solange die Figur geführt wird, sonst null. ein: eigene Eingabe [x, z] */
     schritt(dt, ein) {
       if (!G) return null; const T = MASS, l = Math.hypot(...ein), e = G.p; G.t += dt; if (l < .3) G.frei = true; if (e?.weg || s.inLuft && G.ph === 'hin') { aus(); return null; } const W = e && (e.wo || [e[1], e[2], e[3], e[4]]), x = e ? W[0] : G.F.elements[12], z = e ? W[2] : G.F.elements[14]; let weg = [0, 0];
-      const D = e ? G.was === 'kopf' ? T.nahKopf : G.gross ? T.nahGross : T.nah : T.boden, HA = G.was === 'kopf' ? T.haltKopf : T.halt, weiter = ph => { G.ph = ph; G.t = 0; }, [hin, fehl, d] = vor(x, z, D); if (d > 5) { aus(); return null; }
-      if (G.ph === 'hin') { if (l > .4 && G.frei) { aus(); return null; } weg = hin; const schief = Math.abs(winkel(s.dahin - s.a)) + (e ? Math.abs(winkel(W[3] - Math.atan2(-(pos.z - z), pos.x - x))) : 0); if (fehl < .05 && schief < .5 || G.t > T.hin) { if (d > T.weit) { const q = G; aus(); if (q.art === 'gib') { q.p.hat = q.was; leer = { was: q.was, p: q.p }; } gleich(q.dann); return null; } weiter(G.viele ? 'hol' : 'reich'); if (G.viele) G.hol = 0; } }
+      const D = e ? G.was === 'kopf' ? T.nahKopf : G.gross ? T.nahGross : T.nah : G.D ?? T.boden, HA = G.was === 'kopf' ? T.haltKopf : T.halt, weiter = ph => { G.ph = ph; G.t = 0; }, [hin, fehl, d] = vor(x, z, D); if (d > 5) { aus(); return null; }
+      if (G.ph === 'hin') { if (l > .4 && G.frei) { aus(); return null; } weg = hin; if (G.S) { if (d > G.zu - .004) G.fest += dt; else G.fest = 0; G.zu = Math.min(G.zu, d); } const schief = Math.abs(winkel(s.dahin - s.a)) + (e ? Math.abs(winkel(W[3] - Math.atan2(-(pos.z - z), pos.x - x))) : 0); if ((fehl < .05 || G.fest > .2 || G.S && d < D) && schief < .5 || G.t > T.hin) { if (d > T.weit) { const q = G; aus(); if (q.art === 'gib') { q.p.hat = q.was; leer = { was: q.was, p: q.p }; } if (q.S) { fig.greifen(); if (q.sonst) q.sonst(); else for (const o of q.S()) o.dann?.(); return null; } gleich(q.dann); return null; } weiter(G.viele ? 'hol' : 'reich'); if (G.viele) G.hol = 0; } }
+      if (G.S && G.ph !== 'hin') { G.list ??= G.S() || [{ o: v => welt(s.ort.x, y0(), s.ort.z, s.a, v.set(.45, 1.05, .15)), t: .3, h: .1, dann: G.sonst }]; if (l > .4 && G.frei) { aus(); return null; } const q = fass[1], S = G.list[G.i], n = G.list.length; if (G.i >= n) { const v = 1 - weich(G.t / .4); q.k = v; q.bk = G.bk * v; q.knie = G.kn * v; if (G.t > .4) { aus(); return null; } return [0, 0]; }
+        const o = S.o(G.neu), v = weich(G.t / S.t), tu = klemm(0, 1, (.95 - (o.y - y0())) / .75), /* was über die Armlänge hinausgeht, kommt aus dem Rücken */ fehlt = Math.hypot(o.x - s.ort.x, o.z - s.ort.z, 1.4 * FG[fig.wahl.f].hoehe / 1.72 - o.y + y0()) - .5, bk = S.bk ?? klemm(.08, 1.15, .06 + fehlt * 2), kn = S.knie ?? .02 + .28 * tu * tu; if (G.i === 0) { G.alt.copy(o); q.k = v; } else q.k = 1; q.x = G.alt.x + (o.x - G.alt.x) * v; q.y = G.alt.y + (o.y - G.alt.y) * v; q.z = G.alt.z + (o.z - G.alt.z) * v; q.bk = (G.bk ?? 0) + (bk - (G.bk ?? 0)) * v; q.knie = (G.kn ?? 0) + (kn - (G.kn ?? 0)) * v; fass[0].k = 0;
+        if (G.t > S.t && !S.da) { S.da = true; S.dann?.(); if (!G) return null; } if (G.t > S.t + S.h) { G.alt.copy(o); G.bk = bk; G.kn = kn; G.i++; G.t = 0; } return [0, 0]; }
       const u = G.t, da = G.ph !== 'los' && G.ph !== 'ein' && G.ph !== 'hin';
       if (e) { // ---------- von Hand zu Hand
         if (G.ph === 'hol') { G.hol = klemm(0, 1, (u - .2) / (T.hol - .2)); const o = new THREE.Vector3(.27, .96 * FG[fig.wahl.f].hoehe / 1.72, -.02); welt(s.ort.x, y0(), s.ort.z, s.a, o); fuehre(0, o, weich(u / .2)); o.y += .02; fuehre(1, o, weich(u / .2)); if (u > T.hol) { G.hol = 1; G.von = o.clone(); weiter('reich'); } }

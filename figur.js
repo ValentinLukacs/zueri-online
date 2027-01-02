@@ -10,7 +10,7 @@ const PAUSEN = ['warten2', 'handy', 'warten3', 'schauen', 'warten', 'foto', 'war
 export const HAENDE = { hoch: 1.55, seite: .46, weit: 3.3, fov: 62 }; // Kamera: Höhe des Drehpunkts, Versatz zur Schulter, Abstand, Bildwinkel
 
 /** volk: Strassenleben mit den Figuren, dicht(x, z): steht dort ein Haus, boden(x, z), eng(): Höchstabstand im Innern oder null */
-export function figur({ volk, dicht, boden, decke = () => null, unten = () => false, U, scene, baeume = [], eng = () => null, fest = () => true }) {
+export function figur({ volk, dicht, boden, decke = () => null, unten = () => false, U, scene, baeume = [], eng = () => null, fest = () => true, hebt = () => 0 }) {
   // Weicher Kontaktschatten: hält die Figur am Boden, auch im Schatten der Häuser und nachts
   const fleck = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 3; m.layers.enable(1); scene.add(m); return m; })(), oben = new THREE.Vector3(0, 1, 0), nn = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
@@ -30,7 +30,7 @@ export function figur({ volk, dicht, boden, decke = () => null, unten = () => fa
 
   /** Bewegungsablauf nachführen. ort: Füsse, v: Geschwindigkeit, vy: senkrecht, ziel: gewünschte Blickrichtung oder null */
   function ablauf(dt, ort, v, vy, ziel) {
-    s.ort.copy(ort); s.dt = dt; const tempo = Math.hypot(v.x, v.z), g = boden(ort.x, ort.z, ort.y) ?? ort.y; s.v = nah(s.v, tempo, 1 - Math.exp(-dt * 14));
+    s.ort.copy(ort); s.dt = dt; const tempo = Math.hypot(v.x, v.z), g = boden(ort.x, ort.z, ort.y) ?? ort.y; if (ort.y - g < .1) s.ort.y += hebt(ort.x, ort.z, ort.y); s.v = nah(s.v, tempo, 1 - Math.exp(-dt * 14));
     if (s.dahin !== undefined) { if (tempo > .6 && !s.fass || s.greif < 0 && !s.halten) s.dahin = undefined; else ziel = s.dahin; } if (ziel === null && tempo > .4) ziel = Math.atan2(-v.z, v.x); if (ziel !== null) s.a = winkel(s.a + winkel(ziel - s.a) * (1 - Math.exp(-dt * (s.inLuft ? 3 : 11))));
     // Sprung: das Bild folgt der Steiggeschwindigkeit, nach der Landung läuft die Aufnahme aus
     const oben = vy > .5 || ort.y - g > (s.inLuft ? .05 : .4), c = C.sprung; if (oben) { s.inLuft = true; s.lt = klemm(0, 1, (4.6 - vy) / 9.2) * c.luft / c.fps; s.luft = Math.min(1, s.luft + dt * 11); }

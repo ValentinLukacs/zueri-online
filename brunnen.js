@@ -2,6 +2,8 @@
 // Je Form ein Satz Instanzen, zwei Stufen für die Ferne. Stein und Metall teilen sich ein Shader-Programm, Wasserflächen und Strahlen je eines.
 import * as THREE from 'three';
 import { HELDEN, HOEFE } from './brunnenregeln.js';
+/** Form: [Höhe, Radius] der Stufe am Fuss, aus dem Netz gemessen */
+const STUFE = { stuessi: [.07, 2.2], hedwig: [.07, 2.9], herkules: [.07, 2], hecht: [.07, 1.9], klaus: [.07, 2.1], frosch: [.07, 2.2], augustin: [.07, 2.1], amazone: [.07, 2.1], nike: [.07, 2.2], juno: [.14, 2.1] };
 const D2 = Math.hypot, ART = { trog: 1, schale: 1, quader: 1, notwasser: 1, obelisk: 1 };
 
 /** Kleine Geometrie lesen: Punkte als Differenzen, Bytes getrennt gepackt */
@@ -69,5 +71,12 @@ export function brunnenwelt(w) {
   /** Aussenquartiere: wechselnde Liste aus gebiet.js */
   function neueKacheln(L) { const alt = new Map(sued.map(q => [q.x + '_' + q.z, q])); sued = L.map(([x, y, z]) => { const k = alt.get(x + '_' + z); if (k) return k; const r = richtung(x, z, 1.25); return dazu(form_(x, z, 'd', r.eng), x, z, r.a, null, y); }).filter(Boolean); um = true; }
   const nahe = (x, z, weit) => { let b = null, g = weit; for (const L of [alle, sued]) for (const q of L) { const d = D2(q.x - x, q.z - z) - q.r; if (d < g) { g = d; b = q; } } return b; };
-  return { bild, neueKacheln, nahe, get alle() { return alle; }, get sued() { return sued; }, held: id => alle.find(q => q.held?.id === id), M, S, F, stoffe: () => { for (const n in F) satz(n); } };
+  /** Höhe der flachen Stufe rund um die berühmten Brunnen, damit die Füsse darauf stehen. b: Gehhöhe dort */
+  const MIT = alle.filter(q => STUFE[q.n]); function sockel(x, z, b) { for (const q of MIT) { const [h, r] = STUFE[q.n], dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz < r * r && Math.abs(q.y + h - b) < .5) return q.y + h; } return undefined; }
+  /** Wo die Hand hinkommt: Strahl, sonst Wasser dicht am Rand. y: Füsse. Ohne x, z nur der nächste Randpunkt zum Hingehen */
+  function schoepf(q, x, z, y) { if (!q.f) return null; const c = Math.cos(q.a), s = Math.sin(q.a), dx = x - q.x, dz = z - q.z, X = dx * c - dz * s, Y = -dx * s - dz * c, welt = (a, b, h) => [q.x + a * c - b * s, q.y + h, q.z - a * s - b * c], gut = h => q.y + h - y > .3 && q.y + h - y < 1.45; let b = null, g = .74;
+    for (const t of q.f.st) for (let u = .1; u < .95; u += .1) { const h = t[2] + (t[5] - t[2]) * u, a = t[0] + (t[3] - t[0]) * u, e = t[1] + (t[4] - t[1]) * u, d = D2(a - X, e - Y); if (gut(h) && d < g) { g = d; b = { art: 'strahl', o: welt(a, e, h) }; } }
+    let r = null, n = 9; for (const f of q.f.fl) { const h = f.at(-1), l = f.slice(0, -1); if (!gut(h)) continue; let mx = 0, my = 0; for (const v of l) { mx += v[0] / l.length; my += v[1] / l.length; } for (let i = 0; i < l.length; i++) { const A = l[i], B = l[(i + 1) % l.length], ex = B[0] - A[0], ey = B[1] - A[1], u = Math.max(0, Math.min(1, ((X - A[0]) * ex + (Y - A[1]) * ey) / (ex * ex + ey * ey || 1))), a = A[0] + ex * u, e = A[1] + ey * u, d = D2(a - X, e - Y); if (d < n) { n = d; const m = D2(mx - a, my - e) || 1, w = Math.min(.14, m) / m; r = { art: 'wasser', d, o: welt(a + (mx - a) * w, e + (my - e) * w, h) }; } } }
+    return b || r; }
+  return { bild, neueKacheln, nahe, schoepf, sockel, get alle() { return alle; }, get sued() { return sued; }, held: id => alle.find(q => q.held?.id === id), M, S, F, stoffe: () => { for (const n in F) satz(n); } };
 }
