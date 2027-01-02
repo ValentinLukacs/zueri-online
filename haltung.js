@@ -27,7 +27,7 @@ export function haltung(J, QG, HG) {
   function rechne(f, L, W) {
     if (W.wasser) return W.wasser.v ? zielen(f, W) : W.wasser.clip ? sitzt(f, W) : nass(f, W); if (n_.da) { weich(.24); n_.da = 0; }
     const H = f.kopf, g = f.g, dt = Math.min(.05, W.dt || .016), neu = z.y === null || Math.hypot(W.x - z.x, W.z - z.z) > 1.2 || Math.abs(W.y - z.y) > 1.6;
-    let hx = 0, hy = 0, hz = 0; L.forEach((s, i) => { const c = C[s.c], r = zeile(c, s.t), qs = s.arm ? lies(g, r, I.Spine1) : null, u = i ? s.w : 1; if (s.arm) { const zu = mal(R[I.Spine1], gegen(qs)); for (const b of s.arm === 'R' ? RECHTS : ARM) R[b] = misch(R[b], mal(zu, lies(g, r, b)), u); return; }
+    let hx = 0, hy = 0, hz = 0; L.forEach((s, i) => { const c = C[s.c], r = zeile(c, s.t), qs = s.arm ? lies(g, r, I.Spine1) : null, u = i ? s.w : 1; if (s.arm) { const zu = mal(R[I.Spine1], gegen(qs)); for (const b of s.arm === 'R' ? RECHTS : s.arm === 'L' ? LINKS : ARM) R[b] = misch(R[b], mal(zu, lies(g, r, b)), u); return; }
       for (let b = 0; b < nb; b++) { const q = lies(g, r, b); R[b] = i ? misch(R[b], q, u) : q; } const h = HG[g], j = Math.floor(r), k = r - j, x = o => h[j * 3 + o] * (1 - k) + (k ? h[j * 3 + 3 + o] * k : 0); hx += (x(0) * f.bein - hx) * u; hz += (x(2) * f.bein - hz) * u; hy += (bei(f.tief, r) - hy) * u; });
     P[0] = [hx, H[0][1] - hy, hz]; for (let b = 1; b < nb; b++) folge(H, b);
     // Fusspunkte der Aufnahme über ebenem Boden: Ferse, Ballen, Spitze
@@ -53,7 +53,7 @@ export function haltung(J, QG, HG) {
     z.x = W.x; z.z = W.z; z.a = W.a;
     // Oberkörper neigen, Kopf und Schultern zum Blick
     let bl = 0, bh = 0; if (W.blick !== null && W.blick !== undefined) { const d = winkel(W.blick - W.a); if (Math.abs(d) < 2.2) { bl = klemm(-1.15, 1.15, d); bh = klemm(-.45, .40, W.hoch || 0) * .7; } } const kb = 1 - Math.exp(-dt * 5); z.bl += (bl - z.bl) * kb; z.bh += (bh - z.bh) * kb;
-    const steil = W.v > .4 && !luft ? klemm(-.07, .20, z.vy / Math.max(1, W.v) * .34) : 0; z.st = (z.st || 0) + (steil - (z.st || 0)) * kn; /* Bücken, um einen Hund zu streicheln: je tiefer der Kopf des Hundes, desto tiefer */ const hg = W.greif ? Array.isArray(W.greif) ? W.greif : [W.greif] : [], gr = hg[0], tu = gr ? klemm(0, 1, (.95 - (gr.y - W.y)) / .75) : 0, bk = gr ? gr.k * (gr.bk ?? .42 + .62 * tu) : 0, vor = z.nei + z.st + z.hocke * 1.5 + bk, hb = P[0][1]; for (let b = 0; b < nb; b++) { const o = OBEN[b]; if (!o) continue; let q = R[b]; if (BLICK[b]) q = mal(um(0, 1, 0, z.bl * BLICK[b]), q); if (b === I.Head || b === I.Neck1) q = mal(q, um(0, 0, 1, z.bh * (b === I.Head ? 1 : .4))); R[b] = mal(mal(um(0, 0, 1, -vor * o), um(1, 0, 0, z.rol * o)), q); }
+    const steil = W.v > .4 && !luft ? klemm(-.07, .20, z.vy / Math.max(1, W.v) * .34) : 0; z.st = (z.st || 0) + (steil - (z.st || 0)) * kn; /* Bücken, um einen Hund zu streicheln: je tiefer der Kopf des Hundes, desto tiefer */ const hg = W.greif ? Array.isArray(W.greif) ? W.greif : [W.greif] : [], gr = hg[0], tu = gr ? klemm(0, 1, (.95 - (gr.y - W.y)) / .75) : 0, bk = gr ? gr.k * (gr.bk ?? .42 + .62 * tu) : 0, vor = z.nei + z.st + z.hocke * 1.5 + bk, hb = P[0][1]; for (let b = 0; b < nb; b++) { const o = OBEN[b]; if (!o) continue; let q = R[b]; if (BLICK[b]) q = mal(um(0, 1, 0, z.bl * BLICK[b]), q); if (b === I.Head || b === I.Neck1) q = mal(q, um(0, 0, 1, z.bh * (b === I.Head ? 1 : .4))); R[b] = mal(mal(um(0, 0, 1, -vor * o), um(1, 0, 0, (z.rol + (W.last || 0) * .045) * o)), q); }
     P[0][0] += Math.sin(vor - bk * .9) * hb * .30 - z.hocke * .25 - bk * .20; P[0][2] += Math.sin(z.rol) * hb * .55;
     // Ziele der Knöchel, dann das Becken so tief, dass beide Beine reichen
     const T = F.map((q, i) => { const s = z.f[i], dx = co * s.x - si * s.z, dz = si * s.x + co * s.z, hub = s.st >= 0 ? Math.sin(Math.PI * Math.min(1, s.st)) * .06 : 0; return [q.X[0] + dx, q.X[1] + s.g - z.y + hub, q.X[2] + dz]; });
@@ -132,5 +132,5 @@ export function haltung(J, QG, HG) {
     for (let b = 0; b < nb; b++) schreib(b, R[b], P[b], H[b]); return aus;
   }
   function schreib(b, q, p, h) { const [x, y, z_, w] = q, o = b * 12, m = [1 - 2 * (y * y + z_ * z_), 2 * (x * y - z_ * w), 2 * (x * z_ + y * w), 2 * (x * y + z_ * w), 1 - 2 * (x * x + z_ * z_), 2 * (y * z_ - x * w), 2 * (x * z_ - y * w), 2 * (y * z_ + x * w), 1 - 2 * (x * x + y * y)]; for (let k = 0; k < 3; k++) { for (let j = 0; j < 3; j++) aus[o + k * 4 + j] = m[k * 3 + j]; aus[o + k * 4 + 3] = p[k] - (m[k * 3] * h[0] + m[k * 3 + 1] * h[1] + m[k * 3 + 2] * h[2]); } }
-  return { rechne, z, ARM, spine: I.Spine1, neu() { z.y = null; }, /** nichts überblenden: die Figur erscheint in einer fremden Haltung */ frisch() { e_.da = false; e_.t = 0; n_.da = 0; } };
+  return { rechne, z, ARM, weich, spine: I.Spine1, neu() { z.y = null; }, /** nichts überblenden: die Figur erscheint in einer fremden Haltung */ frisch() { e_.da = false; e_.t = 0; n_.da = 0; } };
 }
